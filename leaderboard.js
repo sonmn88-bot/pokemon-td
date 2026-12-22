@@ -20,6 +20,8 @@ window.Leaderboard = (function () {
       firebase.initializeApp(cfg);
       db = firebase.firestore();
       enabled = true;
+      // 관리자 로그인은 새로고침하면 풀리게 함 (기기에 저장하지 않음)
+      if (firebase.auth) firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE).catch(() => {});
       console.log('[랭킹] Firebase 연결 완료.');
     } catch (e) {
       console.warn('[랭킹] 초기화 실패:', e);
@@ -69,6 +71,28 @@ window.Leaderboard = (function () {
     } catch (e) { console.warn('[랭킹] 일일 조회 실패:', e); return []; }
   }
 
+  // 관리자 로그인: 누가 관리자인지는 Firestore 규칙만 앎. 관리자 전용 문서를 읽을 수 있으면 관리자.
+  // 클릭 이벤트 안에서 바로 호출해야 로그인 팝업이 차단되지 않음
+  async function adminSignIn() {
+    if (!enabled || !firebase.auth) return { ok: false, reason: 'disabled' };
+    let user;
+    try {
+      user = (await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())).user;
+      await db.collection('pokemontd_admin').doc('check').get({ source: 'server' });
+      return { ok: true };
+    } catch (e) {
+      console.warn('[랭킹] 관리자 로그인 실패:', e);
+      if (user) adminSignOut();
+      if (user && e.code === 'permission-denied') return { ok: false, reason: 'not-admin', uid: user.uid };
+      const cancelled = e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request';
+      return { ok: false, reason: cancelled ? 'cancelled' : e.message };
+    }
+  }
+
+  function adminSignOut() {
+    if (enabled && firebase.auth) firebase.auth().signOut().catch(() => {});
+  }
+
   // v27-42: 관리자 기능 (요청2) - 항목 하나 삭제
   async function deleteEntry(id) {
     if (!enabled) return { ok: false };
@@ -112,5 +136,5 @@ window.Leaderboard = (function () {
   window.addEventListener('error', e => log('error', { where: 'window', msg: String(e.message).slice(0, 200), src: `${(e.filename || '').split('/').pop()}:${e.lineno}` }));
 
   init();
-  return { submitScore, log, fetchTop, fetchDaily, deleteEntry, clearAll, isEnabled: () => enabled };
+  return { submitScore, log, fetchTop, fetchDaily, adminSignIn, adminSignOut, deleteEntry, clearAll, isEnabled: () => enabled };
 })();

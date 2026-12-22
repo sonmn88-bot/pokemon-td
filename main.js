@@ -217,8 +217,9 @@ class App {
     overlay.appendChild(closeBtn);
     document.body.appendChild(overlay);
 
-    let isAdmin = false;
-    const ADMIN_PASSWORD = window.ADMIN_PASSWORD || 'pokemontd2026'; // v27-42: firebase-config.js 등에서 재정의 가능
+    let isAdmin = false; // 화면 표시용. 실제 삭제 권한은 Firestore 규칙(firestore.rules)이 판정
+    const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    closeBtn.addEventListener('click', () => { if (isAdmin) window.Leaderboard.adminSignOut(); });
 
     const renderRows = async () => {
       const body = overlay.querySelector('#rank-list-body');
@@ -229,16 +230,17 @@ class App {
       body.style.cssText = 'max-width:380px;max-height:50vh;overflow-y:auto;color:#ddd;font-size:12px;';
       body.innerHTML = rows.map((r, i) => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:rgba(255,255,255,0.05);border-radius:8px;margin-bottom:6px;">
-          <span>#${i+1} ${r.name}</span>
+          <span>#${i+1} ${esc(r.name)}</span>
           <span style="color:#ffc24b">${fmtNum(r.score||0)}</span>
-          <span style="color:#5b9dff">Wave ${r.wave}</span>
-          ${isAdmin ? `<button data-rank-del="${r.id}" style="font-size:10px;padding:2px 6px;border-radius:5px;border:none;background:#ff5c7a;color:#fff;cursor:pointer;">삭제</button>` : ''}
+          <span style="color:#5b9dff">Wave ${esc(r.wave)}</span>
+          ${isAdmin ? `<button data-rank-del="${esc(r.id)}" style="font-size:10px;padding:2px 6px;border-radius:5px;border:none;background:#ff5c7a;color:#fff;cursor:pointer;">삭제</button>` : ''}
         </div>`).join('');
       if (isAdmin) {
         body.querySelectorAll('[data-rank-del]').forEach(btn => {
           btn.addEventListener('click', async () => {
             btn.textContent = '...';
-            await window.Leaderboard.deleteEntry(btn.dataset.rankDel);
+            const res = await window.Leaderboard.deleteEntry(btn.dataset.rankDel);
+            if (!res.ok) alert('삭제하지 못했습니다.');
             renderRows();
           });
         });
@@ -249,20 +251,23 @@ class App {
     const clearBtn = overlay.querySelector('#rank-clear-btn');
     // v27-49: 눈에 띄는 관리자 버튼 대신, 제목을 5번 빠르게 연속 탭하면 진입 (요청5 - 잘 안 보이는 곳에)
     let tapCount = 0, tapTimer = null;
-    rankTitle.addEventListener('click', () => {
+    rankTitle.addEventListener('click', async () => {
       if (isAdmin) return;
       tapCount++;
       clearTimeout(tapTimer);
       tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
       if (tapCount < 5) return;
       tapCount = 0;
-      const pw = prompt('관리자 비밀번호를 입력하세요');
-      if (pw === ADMIN_PASSWORD) {
+      const res = await window.Leaderboard.adminSignIn();
+      if (res.ok) {
+        if (!overlay.isConnected) return window.Leaderboard.adminSignOut();
         isAdmin = true;
         clearBtn.style.display = 'inline-block';
         renderRows();
-      } else if (pw !== null) {
-        alert('비밀번호가 틀렸습니다.');
+      } else if (res.reason === 'not-admin') {
+        alert(`관리자 계정이 아닙니다.\n이 계정의 UID: ${res.uid}`);
+      } else if (res.reason !== 'cancelled') {
+        alert('관리자 로그인에 실패했습니다.');
       }
     });
     clearBtn.addEventListener('click', async () => {
@@ -271,7 +276,7 @@ class App {
       const res = await window.Leaderboard.clearAll();
       clearBtn.textContent = '전체 초기화';
       renderRows();
-      if (res.ok) alert(`${res.count}개 기록이 삭제되었습니다.`);
+      alert(res.ok ? `${res.count}개 기록이 삭제되었습니다.` : '초기화하지 못했습니다.');
     });
 
     if (!window.Leaderboard || !window.Leaderboard.isEnabled()) {
