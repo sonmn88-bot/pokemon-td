@@ -187,7 +187,7 @@ Object.assign(App.prototype, {
   },
 
   _rollMegaStone(en) {
-    const e = this.engine, w = e.currentWave;
+    const e = this.engine, w = e.pw; // v6 환산 웨이브
     const chance = en._isKing ? 1 : Math.min(0.95, megaStoneChance(w) + (e._cardMods ? e._cardMods.stoneAdd : 0) + (e._vsStoneAdd || 0));
     let n = Math.random() < chance ? 1 : 0;
     if (n && w >= 100 && Math.random() < 0.25) n = 2;
@@ -201,9 +201,10 @@ Object.assign(App.prototype, {
   },
 
   _megaWaveClear(wave) {
-    if (wave === 50) this.buildHeroSkillBar && this.buildHeroSkillBar(); // 메가스톤 교환 버튼 노출
-    if (wave >= 60) this._dropHeroItem('천장'); // v3.7: 60까지 못 얻었으면 확정
-    else if (wave >= 50 && Math.random() < 0.05) this._dropHeroItem('웨이브');
+    const pw = paceWave(wave); // v6 환산 웨이브
+    if (paceWave(wave - 1) < 50 && pw >= 50) this.buildHeroSkillBar && this.buildHeroSkillBar(); // 메가스톤 교환 버튼 노출
+    if (pw >= 60) this._dropHeroItem('천장'); // v3.7: 60까지 못 얻었으면 확정
+    else if (pw >= 50 && Math.random() < 0.05 * paceMul(wave)) this._dropHeroItem('웨이브');
   },
 
   _dropHeroItem(from) {
@@ -268,7 +269,7 @@ Object.assign(App.prototype, {
     const n = this.engine._megaStones || 0;
     el.style.display = n > 0 ? '' : 'none';
     const v = el.querySelector('span'); if (v) v.textContent = n;
-    if ((this.engine.currentWave || 0) >= 50) this.buildHeroSkillBar && this.buildHeroSkillBar();
+    if ((this.engine.pw || 0) >= 50) this.buildHeroSkillBar && this.buildHeroSkillBar();
   },
 
   // 타워 패널에 붙일 버튼 HTML + 이벤트

@@ -2,13 +2,26 @@
 
 // 난이도별 적 스탯/보상/제한시간 배율
 const DifficultyMods = {
-  easy:   { name:'이지',  hpMul:0.72, speedMul:0.88, rewardMul:1.20, livesStart:26, goldStart:300, timeBonus:12 },
-  normal: { name:'노말',  hpMul:1.00, speedMul:1.00, rewardMul:1.00, livesStart:20, goldStart:300, timeBonus:0  },
-  hard:   { name:'하드',  hpMul:1.40, speedMul:1.15, rewardMul:0.88, livesStart:15, goldStart:220, timeBonus:-8 },
+  easy:   { name:'이지',  hpMul:0.72, speedMul:0.88, rewardMul:1.20, livesStart:26, goldStart:450, timeBonus:12 },
+  normal: { name:'노말',  hpMul:1.00, speedMul:1.00, rewardMul:1.00, livesStart:20, goldStart:450, timeBonus:0  },
+  hard:   { name:'하드',  hpMul:1.40, speedMul:1.15, rewardMul:0.88, livesStart:15, goldStart:330, timeBonus:-8 },
 };
 window.DifficultyMods = DifficultyMods;
 
+// v6 원정 페이스: 한 판 24웨이브(3지역×8, 약 22분)가 예전 90웨이브 밸런스 곡선을 그대로 압축해서 따라감.
+// 체력·보상·해금 공식은 '환산 웨이브'(pw)를 쓰고, 화면 표시·순서는 실제 웨이브(currentWave)를 씀.
+// 24웨이브(왕) 뒤 무한 도전은 예전처럼 한 웨이브 = 환산 1웨이브.
+const RUN_WAVES = 24, OLD_RUN_WAVES = 90, PACE = OLD_RUN_WAVES / RUN_WAVES; // 3.75
+const PACE_COUNT = 0.5;      // 웨이브당 마릿수 = 예전 같은 환산웨이브 마릿수의 절반 (웨이브 45초)
+const WAVE_SECONDS = 45;
+function paceWave(n) { n = n || 0; return n <= RUN_WAVES ? n * PACE : OLD_RUN_WAVES + (n - RUN_WAVES); }
+function paceMul(n) { return (n || 0) <= RUN_WAVES ? PACE : 1; }            // 웨이브당 받는 것(클리어 보너스·이자)
+function paceKillMul(n) { return paceMul(n) / PACE_COUNT; }                   // 킬 골드·경험치 (마릿수 줄인 만큼 보전)
+function paceCrossed(n, every) { return every > 0 ? Math.floor(paceWave(n) / every) - Math.floor(paceWave(n - 1) / every) : 0; } // '예전 N웨이브마다' 이벤트가 이번 웨이브에 몇 번 걸리는지
+Object.assign(window, { RUN_WAVES, PACE, PACE_COUNT, WAVE_SECONDS, paceWave, paceMul, paceKillMul, paceCrossed });
+
 class GameEngine {
+  get pw() { return paceWave(this.currentWave); } // v6 환산 웨이브 (밸런스 공식용)
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -536,7 +549,7 @@ class GameEngine {
     if (enemy._elite === 'gold') {
       this.onEliteKill && this.onEliteKill(enemy);
       // v27-16: 골드 엘리트 고유 기믹 (요청4) - 처치시 주변 적에게 폭발 데미지 (클러스터 정리 보상)
-      const novaDmg = 25 + this.currentWave * 0.8;
+      const novaDmg = 25 + this.pw * 0.8;
       let hitCount = 0;
       for (const e2 of this.enemies) {
         if (e2 === enemy || e2.dead || e2.reachedEnd) continue;
@@ -549,14 +562,14 @@ class GameEngine {
     }
     if (enemy._isKing) this.onKingDefeated && this.onKingDefeated();
     // v28 (설계서 §5): 킬 골드가 웨이브에 따라 성장 (기본보상 × (1 + 웨이브/30))
-    let baseReward = Math.max(1, Math.round(enemy.reward * (1.5 + this.currentWave / 20))); // v3.0: 처치 골드 상향 (웨이브10 기준 ×1.33→×2.0)
+    let baseReward = Math.max(1, Math.round(enemy.reward * (1.5 + this.pw / 20))); // v3.0: 처치 골드 상향 (웨이브10 기준 ×1.33→×2.0)
     if (this._vsGoldMul) baseReward = Math.round(baseReward * this._vsGoldMul); // v3.17 대전 배율 (반올림 뒤에 곱해야 초반 1~2골드 몹에도 적용됨)
     const traitGoldMul = this._runTrait?.key === 'goldBoom' ? 1.2 : 1;
     const effectiveGoldMul = this._globalGoldMul * (this._goldenTimeActive ? this._goldenTimeGoldMul : 1) * traitGoldMul;
     const bonus = Math.floor(baseReward * (effectiveGoldMul - 1));
     // v27-16: 현상금 몬스터 보너스 (요청2)
     let bountyBonus = 0;
-    if (enemy._bounty) { bountyBonus = 40 + Math.round(this.currentWave * 1.5); this.spawnFloatingText(`현상금 +${bountyBonus}g!`, enemy.x, enemy.y - 30, '#ffc24b'); }
+    if (enemy._bounty) { bountyBonus = 40 + Math.round(this.pw * 1.5); this.spawnFloatingText(`현상금 +${bountyBonus}g!`, enemy.x, enemy.y - 30, '#ffc24b'); }
     this.addGold(baseReward + bonus + bountyBonus);
     this.spawnFloatingText(`+${baseReward + bonus}g`, enemy.x, enemy.y - 10, '#ffc24b');
 
@@ -653,14 +666,17 @@ class GameEngine {
     // 곱연산으로 성장하는 타워 화력을 못 따라가서 "너무 쉬워지는" 근본 원인이었음.
     // 초반(5웨이브까지)은 기존과 동일하게 유지 - 1~2성 구간의 아슬아슬함은 그대로.
     if (!item.isKing && !item.bossTier) {
-      let waveHpMul = Math.pow(1.045, Math.max(0, this.currentWave - 5));
-      if (this.currentWave > 90) waveHpMul *= Math.pow(1.06, this.currentWave - 90) / Math.pow(1.045, this.currentWave - 90); // v3.8: 1.07→1.06 (후반 갑자기 끝나는 절벽 완화)
+      const pw = this.pw;
+      let waveHpMul = Math.pow(1.045, Math.max(0, pw - 5));
+      if (pw > 90) waveHpMul *= Math.pow(1.06, pw - 90) / Math.pow(1.045, pw - 90); // v3.8: 1.07→1.06 (후반 갑자기 끝나는 절벽 완화)
       if (this._runTrait?.key === 'swarm') waveHpMul *= 0.88;
       enemy.maxHp = Math.round(enemy.maxHp * waveHpMul);
       enemy.hp = enemy.maxHp;
     }
     // v28: 방어력 (타격당 고정 차감) - 등급 격차를 실제로 체감되게 만드는 핵심 장치
-    enemy.armor = Math.floor(this.currentWave / 6);
+    enemy.armor = Math.floor(this.pw / 6);
+    // v6: 일반 몹 킬 골드·경험치는 줄어든 마릿수만큼 보전 (보스는 따로)
+    if (!item.isKing && !item.bossTier) enemy.reward = enemy.reward * paceKillMul(this.currentWave);
 
     // v27-5: 이벤트웨이브 배율 (요청: 초반 다채로움) - 왕/보스는 제외
     if (!item.isKing && !item.bossTier) {
@@ -712,8 +728,8 @@ class GameEngine {
     }
 
     // v27-4: 왕(90웨이브) 처치 후 무한강화 구간 - 20웨이브마다 새로운 능력 순차 추가 (item 10)
-    if (!enemy.isBoss && this.currentWave > 90) {
-      const postKing = this.currentWave - 90;
+    if (!enemy.isBoss && this.pw > 90) {
+      const postKing = this.pw - 90;
       if (postKing >= 20 && Math.random() < 0.18) {
         // 1단계(110웨이브+): 방어막 (기존 뮤츠 방어막 시스템 재사용)
         enemy.shieldActive = true;
@@ -738,7 +754,7 @@ class GameEngine {
     this.state = 'idle';
     // v28 (설계서 §5): 웨이브 클리어 보너스 10 + 웨이브×1.5 (최대 150). 위험보너스는 이자와 역할이
     // 겹쳐서 제거 (단순화).
-    let bonus = Math.round(Math.min(220, Math.round(25 + this.currentWave * 3)) * (this._waveBonusMul || 1) * (this._cardMods ? this._cardMods.waveGold : 1) * (this._vsGoldMul || 1)); // v3.0: 10+1.5w→25+3w · v3.5 카드 · v3.17 대전 배율
+    let bonus = Math.round(Math.min(220, Math.round(25 + this.pw * 3)) * paceMul(this.currentWave) * (this._waveBonusMul || 1) * (this._cardMods ? this._cardMods.waveGold : 1) * (this._vsGoldMul || 1)); // v3.0: 10+1.5w→25+3w · v3.5 카드 · v3.17 대전 배율
     if (this._nextWaveGoldMul) { bonus = Math.round(bonus * this._nextWaveGoldMul); this._nextWaveGoldMul = null; }
     this._peakFieldCount = 0;
     this.addGold(bonus);
@@ -757,7 +773,7 @@ class GameEngine {
     if (!cleared && (this._waveElapsed || 0) < 20) return 0;
     const cc = this._cardMods ? this._cardMods.interestCap : 0; // v3.5 카드 '저축왕'
     const cap = Math.min(45 + cc, 30 + (this._interestCapBonus || 0) + cc);
-    const interest = Math.min(cap, Math.floor(this.gold / 10));
+    const interest = Math.round(Math.min(cap, Math.floor(this.gold / 10)) * paceMul(this.currentWave)); // v6 웨이브 수 압축 보전
     if (interest > 0) {
       this.gold = Math.round(this.gold + interest); // 이자는 골드 배율(토게피 등) 미적용
       this.onGoldChange && this.onGoldChange(this.gold);

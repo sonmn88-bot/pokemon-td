@@ -204,7 +204,7 @@ const HeroDefs = {
             for (const e of engine.enemies) { if (!e.dead&&!e.reachedEnd) e.applyStatus('stun',1.5,0); }
             engine.spawnFloatingText('전체 스턴!', hero.x, hero.y-32, '#ba68c8');
           } else {
-            const g = 80 + (engine.currentWave || 0) * 12; // v3.7: 웨이브 비례
+            const g = 80 + (engine.pw || 0) * 12; // v6 환산 웨이브 // v3.7: 웨이브 비례
             engine.addGold(g);
             engine.spawnFloatingText(`골드 획득! +${g}g`, hero.x, hero.y-32, '#ffc24b');
           }
@@ -357,7 +357,7 @@ class Hero {
     const burst = (this._burstTimer > 0) ? 1.4 : 1, gmax = this._gmaxTimer > 0 ? 1.5 : 1;
     const base = (a.baseDamage + (this.level-1)*a.damagePerLevel) * (1 + this._skillVal('atkDmg', 0) + (this._multiTargetDmgBonus || 0)) * (this._evoDmgMul || 1) * burst;
     // v3.2: 적 체력이 웨이브마다 지수로 오르니 영웅도 같은 곡선으로 성장 (예전엔 레벨 비례 직선이라 후반에 무의미)
-    const w = window.app?.engine?.currentWave || 0;
+    const w = window.app?.engine?.pw || 0; // v6 환산 웨이브
     const waveScale = Math.pow(1.026, Math.max(0, w - 5)); // v3.8: 1.04 → 1.033 / v4: 시뮬(이상적 플레이 9판)에서 1.033이면 영웅 비중 피카츄 39~51%·이브이 37~69% → 1.026(120웨이브 ×19)으로 20~30% 목표
     return base * this._typeUpgradeDmgMul() * waveScale * (this._formMul || 1) * gmax * (window.app?.engine?._cardMods?.heroDmg || 1);
   }

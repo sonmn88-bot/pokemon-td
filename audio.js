@@ -80,7 +80,7 @@
     _pick(mapId) {
       if (mapId === 'battle') return 'battle' + (1 + Math.floor(Math.random() * 3)); // 포켓몬 배틀: 3곡 중 무작위
       if (mapId === 'boss' || mapId === 'infinite') return 'boss';
-      const w = window.app?.engine?.currentWave || 0;
+      const w = window.app?.engine?.pw || 0; // v6 환산 웨이브
       if (w >= 90) return 'boss';
       return (mapId === 'cave' || mapId === 'city') ? 'field2' : 'field';
     },

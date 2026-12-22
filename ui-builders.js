@@ -318,7 +318,7 @@ Object.assign(App.prototype, {
       }
       // v3.7 메가스톤 2개 → 최종 각성 아이템 교환 (웨이브 50+, 레벨 진화 후)
       const eng = this.engine;
-      if (!eng._heroItemGot && hero.evolved && (eng.currentWave || 0) >= 50 && (eng._megaStones || 0) >= 2 && this._dropHeroItem) {
+      if (!eng._heroItemGot && hero.evolved && (eng.pw || 0) >= 50 && (eng._megaStones || 0) >= 2 && this._dropHeroItem) {
         const xb = document.createElement('button');
         xb.className = 'skill-btn stone-ex-btn';
         xb.innerHTML = `<span class="skill-emoji">${ICON('gem', 20)}</span><span class="skill-cd">2</span>`;

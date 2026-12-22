@@ -145,7 +145,7 @@ Object.assign(App.prototype, {
   },
 
   _rollCards(guaranteeRare) {
-    const e = this.engine, w = e.currentWave, owned = e._cards, tagCnt = this._cardTagCounts();
+    const e = this.engine, w = e.pw, owned = e._cards, tagCnt = this._cardTagCounts();
     const fieldTypes = {}; for (const t of e.towers) if (t.def) fieldTypes[t.def.type] = (fieldTypes[t.def.type] || 0) + 1;
     const topType = Object.keys(fieldTypes).sort((a, b) => fieldTypes[b] - fieldTypes[a])[0];
     // 웨이브가 오를수록 높은 등급 확률 상승
@@ -191,7 +191,8 @@ Object.assign(App.prototype, {
 
   _offerCards(wave) {
     const e = this.engine;
-    const guarantee = wave % 20 === 0 || e._cardCommonStreak >= 3 || e._cardSkipBank; // v3.15: 건너뛰면 다음 카드 희귀 이상 확정
+    const guarantee = wave % 6 === 0 || // v6: 원정 페이스 (예전 20웨이브 ≒ 6웨이브)
+       e._cardCommonStreak >= 3 || e._cardSkipBank; // v3.15: 건너뛰면 다음 카드 희귀 이상 확정
     e._cardSkipBank = false;
     const cards = this._rollCards(guarantee);
     if (!cards.length) return false;
@@ -207,8 +208,8 @@ Object.assign(App.prototype, {
     document.querySelector('.card-overlay')?.remove();
     const ov = document.createElement('div');
     ov.className = 'card-overlay';
-    const rerollCost = e._cardRerolls === 0 ? 0 : Math.round((80 + e.currentWave * 6) * e._cardRerolls);
-    const skipGold = 150 + e.currentWave * 12; // v3.15: 건너뛰기 = 골드 + 몬스터 적응 없음 + 다음 카드 희귀 이상 확정
+    const rerollCost = e._cardRerolls === 0 ? 0 : Math.round((80 + e.pw * 6) * e._cardRerolls);
+    const skipGold = Math.round((150 + e.pw * 12) * 2); // v6: 카드 간격(3웨이브 ≒ 예전 11웨이브) 보전으로 ×2 // v3.15: 건너뛰기 = 골드 + 몬스터 적응 없음 + 다음 카드 희귀 이상 확정
     const adapt = Math.round((Math.pow(1 + ADAPT_PER_CARD, e._cardCount) - 1) * 100);
     ov.innerHTML = `<div class="co-head"><span class="co-kicker">웨이브 ${e.currentWave} 보상</span><b>${e._cardDoppel ? '도플갱어 — 3장 모두 획득' : '강화 카드 1장 선택'}</b>
         <small>카드를 고를수록 몬스터 체력이 적응해요 <em>+${adapt}%</em> → <em>+${Math.round((Math.pow(1 + ADAPT_PER_CARD, e._cardCount + 1) - 1) * 100)}%</em></small></div>

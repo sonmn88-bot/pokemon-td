@@ -1,12 +1,12 @@
 // ===== MAIN.JS - 화면 관리 + HUD + 절차적 웨이브 생성(엔드리스) + 타워/영웅/상점 통합 =====
 
-const WAVES_PER_ZONE = 30; // v27: 30웨이브씩 3존 순환(1~90), 90에서 왕 조우 후엔 존 전환 없이 그 자리에서 무한 강화
+const WAVES_PER_ZONE = 8; // v6 원정: 8웨이브씩 3지역(1~24), 24에서 왕 → 이후 무한 도전. (이전 v27: 30웨이브씩 3존 순환(1~90), 90에서 왕 조우 후엔 존 전환 없이 그 자리에서 무한 강화
 const ZONE_MAPS = ['forest', 'cave', 'city']; // 1~30 태초마을 숲 / 31~60 라벤더 동굴(우주 성운 테마) / 61~90 홍련체육관 도시(화산)
 const ZONE_LABELS = ['초원 지대', '우주 동굴', '화산 도시'];
-const KING_WAVE = 90;
+const KING_WAVE = 24; // v6: 예전 90 → 원정 24 (밸런스는 engine.js paceWave로 환산)
 // v27-4: 90웨이브부터는 존 전환 없이 마지막 존(화산 도시)에 고정 - "왕 조우 후 무한강화" 구조 (item 9)
 function zoneIndexForWave(n) { return n >= KING_WAVE ? ZONE_MAPS.length - 1 : Math.floor((n - 1) / WAVES_PER_ZONE) % ZONE_MAPS.length; }
-function zoneCycleForWave(n) { return n < KING_WAVE ? 0 : Math.floor((n - KING_WAVE) / WAVES_PER_ZONE); } // v27-39 버그수정: 90웨이브 이전에도 30웨이브마다 증가하고 있었음 - wave44에서 이미 물량이 248마리로 계산되던 진짜 원인 (요청4 - "한번에 너무 많이 나온다"는 반복 지적)
+function zoneCycleForWave(n) { return n < KING_WAVE ? 0 : Math.floor((n - KING_WAVE) / 30); } // v6: 왕 뒤 무한 도전은 예전처럼 30웨이브마다 한 단계 // v27-39 버그수정: 90웨이브 이전에도 30웨이브마다 증가하고 있었음 - wave44에서 이미 물량이 248마리로 계산되던 진짜 원인 (요청4 - "한번에 너무 많이 나온다"는 반복 지적)
 
 // 웨이브 진행도에 따라 열리는 적 티어 (기존 20웨이브 손수 작성 대신 공식으로 생성 - 튜닝 비용 최소화)
 const ENEMY_TIERS = {
@@ -22,12 +22,13 @@ const BOSS_POOL = ['lugia', 'raikou', 'entei', 'hooh']; // v3.1: 스이쿤·라�
 // (10라운드째에도 5단계까지 다 잡히던 문제 - 고정배율만으론 후반에 상대적으로 계속 약해지므로 웨이브연동 필수)
 const BOSS_TIERS = [
   { tier: 1, type: 'gyarados', label: '링곰',   hpMul: 1.4, rewardMul: 42,  minWave: 1  }, // v27-46: 잡기 어려워진 만큼 보상 추가 인상
-  { tier: 2, type: 'dragonite', label: '마기라스',    hpMul: 2.0, rewardMul: 75, minWave: 15 },
-  { tier: 3, type: 'lugia',    label: '스이쿤',      hpMul: 2.8, rewardMul: 115, minWave: 35 },
-  { tier: 4, type: 'hooh',     label: '칠색조',        hpMul: 3.8, rewardMul: 170, minWave: 55 },
-  { tier: 5, type: 'mewtwo',   label: '루기아(각성)',  hpMul: 5.2, rewardMul: 250, minWave: 75 },
+  { tier: 2, type: 'dragonite', label: '마기라스',    hpMul: 2.0, rewardMul: 75, minWave: 4 }, // v6 minWave = 실제 웨이브 (예전 15/35/55/75 ÷ 3.75)
+  { tier: 3, type: 'lugia',    label: '스이쿤',      hpMul: 2.8, rewardMul: 115, minWave: 10 },
+  { tier: 4, type: 'hooh',     label: '칠색조',        hpMul: 3.8, rewardMul: 170, minWave: 15 },
+  { tier: 5, type: 'mewtwo',   label: '루기아(각성)',  hpMul: 5.2, rewardMul: 250, minWave: 20 },
 ];
-const BOSS_SUMMON_COOLDOWN = 180; // v27-42: 60→180(3배) - 스킵 대비 정면승부 보상을 늘리기 위해 쿨다운도 늘림
+const BOSS_SUMMON_COOLDOWN = 45; // v6: 한 판이 짧아져 180→45, 대신 소환 보스 보상 ×BOSS_SUMMON_REWARD_MUL (판당 총보상 유지)
+const BOSS_SUMMON_REWARD_MUL = 1.8; // v27-42: 60→180(3배) - 스킵 대비 정면승부 보상을 늘리기 위해 쿨다운도 늘림
 // v27-46 버그수정: 이전엔 (티어배율)×(웨이브배율) 형태로 곱연산되어 있어서 지수적으로 폭주하고 있었음
 // (예: 루기아가 웨이브35에 도달 가능한 시점에 이미 체력 90만+ 였음 - "루기아부터 거의 못 잡는다"는
 // 지적의 원인). 곱연산 대신 통제된 덧셈식 공식으로 전면 재설계.
@@ -67,7 +68,8 @@ function previewWaveTypes(n) {
 }
 
 function generateWave(n) {
-  const posInZone = ((n - 1) % WAVES_PER_ZONE) + 1; // 1~30, 존이 바뀌어도 난이도 곡선은 동일 패턴 반복
+  const posInZone = ((n - 1) % WAVES_PER_ZONE) + 1; // 1~8, 존이 바뀌어도 난이도 곡선은 동일 패턴 반복
+  const pw = paceWave(n); // v6 환산 웨이브 (마릿수·간격 공식은 예전 웨이브 기준)
   const cycle = zoneCycleForWave(n); // 90웨이브 넘어가서 같은 존이 다시 나올 때마다 +1씩 계속 강해짐
   const progress = posInZone / WAVES_PER_ZONE;
   let pool = [...ENEMY_TIERS.t1];
@@ -79,12 +81,12 @@ function generateWave(n) {
   const plan = typeof EnemyTypes !== 'undefined' ? waveTypePlan(n) : null;
 
   // 웨이브가 진행될수록 더 많이, 더 빽빽하게 스폰 (계속 돌면서 잡는 느낌). cycle이 늘수록(90웨이브 이후 반복) 한번 더 강화
-  let enemyCount = Math.min(140, Math.round(18 + n * 1.0)) + cycle * 10; // v28 (설계서 §2): 18+웨이브, 최대 140 (+90 이후 사이클당 10) // v27-39: 선형계수 4.6→1.3 대폭 하향 (요청4 - wave44에 이미 228마리로 계산되어 단일 웨이브가 필드상한을 넘어서던 근본 문제)
+  let enemyCount = Math.max(8, Math.round((Math.min(140, Math.round(18 + pw * 1.0)) + cycle * 10) * PACE_COUNT)); // v6: 45초 웨이브라 예전 마릿수 × 0.5 // v28 (설계서 §2): 18+웨이브, 최대 140 (+90 이후 사이클당 10) // v27-39: 선형계수 4.6→1.3 대폭 하향 (요청4 - wave44에 이미 228마리로 계산되어 단일 웨이브가 필드상한을 넘어서던 근본 문제)
   if (window.app?.engine?._runTrait?.key === 'swarm') enemyCount = Math.round(enemyCount * 1.25);
-  const baseInterval = Math.max(0.30, 0.85 - n * 0.014); // v28: 최소 간격 0.30초
-  const streams = 1 + Math.min(4, Math.floor(n / 6));
+  const baseInterval = Math.max(0.30, 0.85 - pw * 0.014); // v28: 최소 간격 0.30초
+  const streams = 1 + Math.min(4, Math.floor(pw / 6));
   // v3.10: 40마리가 처음 20초에 몰려 들어와 필드 수가 계단식으로 튀던 문제 → 약 50초에 고르게 분산 (웨이브당 마릿수는 그대로)
-  const spread = Math.max(baseInterval, 50 / Math.max(1, enemyCount));
+  const spread = Math.max(baseInterval, 28 / Math.max(1, enemyCount)); // v6: 45초 웨이브 → 약 28초에 분산
 
   const arr = [];
   for (let s = 0; s < streams; s++) {
@@ -103,12 +105,12 @@ function generateWave(n) {
   // v27-4: 90웨이브 = 왕(King) 조우, 이후엔 존전환 없이 무한강화만 계속 (item 9)
   if (n === KING_WAVE) {
     arr.push({ type: 'mewtwo', delay: lastDelay + 5, isKing: true });
-  } else if (n % 30 === 0) {
+  } else if (n % WAVES_PER_ZONE === 0) { // v6: 지역 끝(8·16) = 체육관 보스
     // v27-32 버그수정: 존보스가 소환보스와 달리 별도 체력배율이 전혀 없어서 일반몹 수준(예: 갸라도스
     // 기본체력 489)으로 취급되고 있었음 - "초반 보스가 너무 빨리 죽는다"는 문제의 진짜 원인이었을 가능성 높음
-    arr.push({ type: BOSS_POOL[Math.floor(Math.random() * BOSS_POOL.length)], delay: lastDelay + 4, bossTier: true, hpMul: 12 + n * 0.4, rewardMul: 6, megaDrop: n % 20 === 0 }); // v27-46: 보상 추가 인상
-  } else if (n % 10 === 0) {
-    arr.push({ type: MINIBOSS_POOL[Math.floor(Math.random() * MINIBOSS_POOL.length)], delay: lastDelay + 4, bossTier: true, hpMul: 8 + n * 0.3, rewardMul: 3.5, megaDrop: n % 20 === 0 }); // v27-46: 보상 추가 인상
+    arr.push({ type: BOSS_POOL[Math.floor(Math.random() * BOSS_POOL.length)], delay: lastDelay + 4, bossTier: true, hpMul: 12 + pw * 0.4, rewardMul: 6, megaDrop: true }); // v27-46: 보상 추가 인상
+  } else if (n % 4 === 0) { // v6: 지역 중간(4·12·20) = 중간보스
+    arr.push({ type: MINIBOSS_POOL[Math.floor(Math.random() * MINIBOSS_POOL.length)], delay: lastDelay + 4, bossTier: true, hpMul: 8 + pw * 0.3, rewardMul: 3.5, megaDrop: n >= 12 }); // v27-46: 보상 추가 인상
   }
 
   return arr;
@@ -124,7 +126,7 @@ function seq(type, count, interval, pathIdx = 0, startDelay = 0) {
 // 여유시간은 실제 트랙 한 바퀴 길이(화면 크기에 비례)를 기준으로 계산 — 큰 화면일수록 트랙이 길어지므로 시간도 늘어나야 함
 function waveTimeLimit(wave, difficulty, engine) {
   // v27-10: 복잡한 랩타임 기반 계산 대신 100초 고정으로 단순화 (요청: 웨이브 시간이 너무 길었음)
-  return 100;
+  return WAVE_SECONDS; // v6: 100 → 45초 (원정 한 판 약 22분)
 }
 
 // ===== APP CONTROLLER =====
@@ -371,16 +373,16 @@ class App {
       ['성장', [
         ['upgrade', '강화 · 상점', '하단 화살표 버튼. 타입 강화는 그 타입 타워 전부(등급별 고정 데미지 + 6%). 상점은 몬스터볼 같은 긴급 아이템. 열어둔 채로 플레이할 수 있어요.'],
         ['coin', '골드', '처치 골드 + 웨이브 클리어 보너스 + <b>이자</b>(10골드당 1, 최대 30). 모아두면 이자가 붙어요.'],
-        ['card', '강화 카드', '10웨이브마다 3장 중 1장(노말·레어·에픽·레전드·신화). 고른 계열이 더 잘 나오고, 같은 카드는 레벨업, 두 계열을 모으면 조합 카드. 카드 1장마다 몬스터 체력 +4%. 상단 카드 아이콘으로 목록 확인.'],
+        ['card', '강화 카드', '3웨이브마다 3장 중 1장(노말·레어·에픽·레전드·신화). 고른 계열이 더 잘 나오고, 같은 카드는 레벨업, 두 계열을 모으면 조합 카드. 카드 1장마다 몬스터 체력 +4%. 상단 카드 아이콘으로 목록 확인.'],
         ['disc', '기술머신', '에픽·레전드 타워를 누르면 1500골드에 특성 1개를 배워요(타워당 1번).'],
       ]],
       ['영웅', [
         ['medal', '영웅', '맵에 놓고 길 근처로 옮겨요(하단 맨 왼쪽 버튼). 레벨이 오르면 스킬 포인트로 스킬트리를 찍어요.'],
-        ['upgrade', '진화', 'Lv10(웨이브 30쯤)에 진화해요. 피카츄→라이츄, 토게피→토게틱, 이브이는 부스터(보스 딜)·쥬피썬더(연쇄)·샤미드(팀 서포터) 중 선택.'],
-        ['sparkle', '최종 각성', '진화 후 웨이브 50부터 전용 아이템이 떨어지고, 60까지 못 얻으면 확정. 메가스톤 2개로 바꿀 수도 있어요. 피카츄=거다이맥스 스킬, 토게틱=토게키스, 이브이 계열=갈래 특기 강화.'],
+        ['upgrade', '진화', 'Lv10(웨이브 8쯤)에 진화해요. 피카츄→라이츄, 토게피→토게틱, 이브이는 부스터(보스 딜)·쥬피썬더(연쇄)·샤미드(팀 서포터) 중 선택.'],
+        ['sparkle', '최종 각성', '진화 후 웨이브 14부터 전용 아이템이 떨어지고, 16까지 못 얻으면 확정. 메가스톤 2개로 바꿀 수도 있어요. 피카츄=거다이맥스 스킬, 토게틱=토게키스, 이브이 계열=갈래 특기 강화.'],
       ]],
       ['보스·메가', [
-        ['monster', '보스', '왼쪽 아래 <b>보스</b> 버튼으로 직접 소환하면 큰 보상. 15웨이브마다 배경·음악이 바뀌고, 30웨이브마다 전설 보스, 90웨이브엔 왕 루기아가 나와요.'],
+        ['monster', '보스', '왼쪽 아래 <b>보스</b> 버튼으로 직접 소환하면 큰 보상. 한 판은 3지역 × 8웨이브 원정이에요. 4웨이브마다 중간보스, 8웨이브마다 체육관 보스, 24웨이브엔 왕 루기아가 나오고 이기면 무한 도전으로 이어져요.'],
         ['gem', '각성 · 메가진화', '에픽·레전드·히든은 <b>먹이기</b>로 ★이 올라요(★당 +35%, 히든은 +80%, 최대 ★5). 먹이는 같은 종 (일반 에픽만 같은 타입 에픽도 가능). 메가 원본(리자몽·거북왕 등 12종)은 <b>★5 + 메가스톤</b>이면 메가진화(★1부터 시작). 메가는 <b>★5로 키운 원본</b>을 먹여야 ★이 올라요. 메가스톤은 20웨이브마다 나오는 보스에서 확률 드롭. 가능한 타워는 골드 링, 먹이기 가능하면 초록 점선 링.'],
         ['prism', '이번 판 편성', '시작 때 많이 나오는 몬스터 특성과 추천 메가를 알려줘요. 유니크·메가는 같은 종 1마리만. 서로 다른 타입 4·5·6종이면 전체 공격력 +10·20·30%.'],
       ]],
@@ -1011,10 +1013,10 @@ class App {
     };
     this.engine.onWaveComplete = (wave, bonus, timedOut) => {
       this._megaWaveClear && this._megaWaveClear(wave);
-      if (wave % 10 === 0 && this._offerCards && !(window.Versus && Versus.active)) this._offerCards(wave); // v3.5: 10웨이브마다 강화 카드 (대전은 versus.js가 시계 기준으로)
+      if (wave % 3 === 0 && this._offerCards && !(window.Versus && Versus.active)) this._offerCards(wave); // v6: 원정 24웨이브 → 3웨이브마다 (판당 8장, 예전 9장과 비슷) // v3.5: 10웨이브마다 강화 카드 (대전은 versus.js가 시계 기준으로)
       // v28: 토게피 '황금알' - N웨이브마다 무료 프리미엄 뽑기
       const every = this.engine._freePullEvery || 0;
-      if (every > 0 && wave % every === 0) {
+      for (let k = paceCrossed(wave, every); k > 0; k--) { // v6: '예전 N웨이브마다'를 환산 웨이브로
         const d = window.rollTower('premium');
         this._addToStorage([d]);
         setTimeout(() => this.showWaveAnnounce(`황금알! ${d.name} 획득 → 보관함`, '#ffc24b'), 700);
@@ -1348,8 +1350,8 @@ class App {
       this.showWaveAnnounce(`${tierDef.label}은(는) 웨이브 ${tierDef.minWave} 이후에 소환 가능`, '#ff5c7a');
       return;
     }
-    const waveMul = bossWaveScaleMul(e.currentWave);
-    e._spawnEnemy({ type: tierDef.type, bossTier: tier, hpMul: tierDef.hpMul * waveMul, rewardMul: tierDef.rewardMul });
+    const waveMul = bossWaveScaleMul(e.pw); // v6 환산 웨이브
+    e._spawnEnemy({ type: tierDef.type, bossTier: tier, hpMul: tierDef.hpMul * waveMul, rewardMul: tierDef.rewardMul * BOSS_SUMMON_REWARD_MUL });
     e._bossSummonCooldown = BOSS_SUMMON_COOLDOWN;
     this.showWaveAnnounce(`${tierDef.label}(${tier}성) 소환!`, '#ff5c7a');
     if (this.missionTracker) { this.missionTracker.stats.bossSummons = (this.missionTracker.stats.bossSummons||0) + 1; this.missionTracker.check(); }
@@ -1660,7 +1662,7 @@ class App {
     const nextWave = waveIdx + 1;
 
     // v3.8: 맵(배경·음악)은 15웨이브마다 순환, 90 이후에도 계속 (난이도용 존 계산과 분리)
-    const nextZone = Math.floor((nextWave - 1) / 15) % ZONE_MAPS.length;
+    const nextZone = nextWave <= KING_WAVE ? zoneIndexForWave(nextWave) : Math.floor((nextWave - 1) / WAVES_PER_ZONE) % ZONE_MAPS.length; // v6: 지역 = 8웨이브 (왕 뒤에도 8웨이브마다 순환)
     if (nextZone !== this._currentZone) {
       this._currentZone = nextZone;
       const zoneMapId = ZONE_MAPS[nextZone];
@@ -1675,7 +1677,7 @@ class App {
 
     // v27-5: 랜덤 이벤트 웨이브 (요청: 다채로움) - 보스/왕 웨이브는 제외, 15% 확률
     e._globalGoldMul = 1; e._waveSpeedMul = 1; e._waveHpMul = 1;
-    const isBossWave = nextWave === KING_WAVE || nextWave % 10 === 0;
+    const isBossWave = nextWave === KING_WAVE || nextWave % 4 === 0;
     if (!isBossWave && nextWave >= 3 && Math.random() < 0.15) {
       const events = [
         { name:'골드 러쉬', color:'#ffc24b', apply:()=>{ e._globalGoldMul = 2.2; } },
@@ -1693,14 +1695,14 @@ class App {
     // 보스 웨이브 경고
     if (nextWave === KING_WAVE) {
       this.showWaveAnnounce(`왕이 기다리고 있습니다... (Wave ${nextWave})`, '#ffc24b');
-    } else if (nextWave % 30 === 0) {
-      this.showWaveAnnounce(`존 보스 등장! (Wave ${nextWave})`, '#ff5c7a');
-    } else if (nextWave % 10 === 0) {
+    } else if (nextWave % WAVES_PER_ZONE === 0) {
+      this.showWaveAnnounce(`체육관 보스 등장! (Wave ${nextWave})`, '#ff5c7a');
+    } else if (nextWave % 4 === 0) {
       this.showWaveAnnounce(`중간보스 등장! (Wave ${nextWave})`, '#ffab40');
     }
 
     // v27-9: 왕/보스 웨이브는 시간제한을 짧게 고정 - 못 잡아도 빠르게 다음 웨이브로 넘어가도록 (요청3)
-    const isBossOrKingWave = nextWave === KING_WAVE || nextWave % 10 === 0;
+    const isBossOrKingWave = nextWave === KING_WAVE || nextWave % 4 === 0;
     const timeLimit = isBossOrKingWave ? 22 : waveTimeLimit(wave, this.difficulty, this.engine);
     if (e.startWave(wave, timeLimit)) {
       this.SFX.play('wave_start');

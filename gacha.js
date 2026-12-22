@@ -1001,10 +1001,10 @@ const MissionDefs = [
   {id:'type_all5',   name:'만능 조련사',   desc:'6개 타입 모두 강화 1단계 이상',   reward:150,
     condition:(s)=>Object.keys(window.TypeUpgrades||{}).every(t=>(s.typeUpgrades?.[t]||0)>=1)},
   {id:'boss1',       name:'보스 사냥',     desc:'보스 처치',                       reward:200, condition:(s)=>s.bossKills>=1},
-  {id:'wave10',      name:'웨이브 10',     desc:'웨이브 10 클리어',                reward:80,  condition:(s)=>s.wavesCleared>=10},
-  {id:'wave30',      name:'웨이브 30',     desc:'웨이브 30 클리어',                reward:250, condition:(s)=>s.wavesCleared>=30},
-  {id:'wave60',      name:'웨이브 60',     desc:'웨이브 60 클리어',                reward:500, condition:(s)=>s.wavesCleared>=60},
-  {id:'wave90',      name:'3존 완주',      desc:'웨이브 90 도달',                  reward:800, condition:(s)=>s.wavesCleared>=90},
+  {id:'wave10',      name:'첫 걸음',       desc:'웨이브 3 클리어',                 reward:80,  condition:(s)=>s.wavesCleared>=3}, // v6 원정 24웨이브 기준
+  {id:'wave30',      name:'첫 체육관',     desc:'웨이브 8 클리어',                 reward:250, condition:(s)=>s.wavesCleared>=8},
+  {id:'wave60',      name:'두 번째 체육관', desc:'웨이브 16 클리어',                reward:500, condition:(s)=>s.wavesCleared>=16},
+  {id:'wave90',      name:'원정 완주',     desc:'웨이브 24 도달',                  reward:800, condition:(s)=>s.wavesCleared>=24},
 ];
 
 class MissionTracker {

@@ -4,7 +4,7 @@
 function shopItemCost(item, engine) {
   if (item.costFn) return item.costFn(engine); // v3.16 대전 아이템: 웨이브 수입 기준 가격
   // v28 (설계서 §5): 웨이브 연동 가격 - 몹 체력은 지수로 오르는데 즉사형 아이템 가격이 고정이면 후반 정답템이 됨
-  if (item.perWaveCost) return Math.round(item.cost + (engine.currentWave || 0) * item.perWaveCost);
+  if (item.perWaveCost) return Math.round(item.cost + (engine.pw || 0) * item.perWaveCost); // v6 환산 웨이브
   if (item.key === 'luckycoin') return Math.round(item.cost * (1 - (engine._coinDiscount || 0))); // 토게피 '동전 수집'
   if (!item.scaling) return item.cost;
   const n = (engine._shopBuyCount && engine._shopBuyCount[item.key]) || 0;
@@ -99,7 +99,7 @@ const GlobalSpells = {
   // v27-46: 포켓몬센터(데미지버프)는 영웅스킬 "행복의알"과 정확히 겹치는 효과라 의미가 옅었음.
   // "훈련소"로 교체 - 공속을 올려서 데미지 버프와는 다른 결의 효과, 여전히 영웅스킬과 안 겹침.
   trainingCamp: {
-    name: '훈련소', icon:'dumbbell', emoji: '🏋️', cooldown: 150,
+    name: '훈련소', icon:'dumbbell', emoji: '🏋️', cooldown: 60, // v6: 판 단축 150→60
     desc: '모든 타워 6초간 공격속도 +25%',
     cast(engine) {
       for (const t of engine.towers) {
@@ -113,7 +113,7 @@ const GlobalSpells = {
   // "그물망 함정"으로 교체 - 데미지 없이 강력한 스턴만 걸어서, 그 사이 타워들이 자유롭게 몰아치게
   // 해주는 순수 유틸 스킬로 차별화.
   netTrap: {
-    name: '그물망 함정', icon:'web', emoji: '🕸️', cooldown: 100,
+    name: '그물망 함정', icon:'web', emoji: '🕸️', cooldown: 40, // v6: 판 단축 100→40
     desc: '전체 적 2.5초 확정 스턴 (데미지 없음)',
     cast(engine) {
       let n = 0;
