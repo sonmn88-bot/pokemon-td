@@ -22,7 +22,8 @@
    "Enemy 이동: 물가 비물 타입 -12%, 바위 구간 땅 타입 +10% 등",
    "임시 표시: 슬롯 테두리 색+작은 아이콘 (최종 그림은 ART_BRIEF)"
   ],
-  "passes": false
+  "passes": false,
+  "note": "c3: 코드 반영(engine.assignTerrain·terrainAt·shoreMul, cards 지형 보너스, 임시 색 고리 표시). 숲 맵 49칸 = 풀숲13·바위12·물가12·전깃줄12. 브라우저 검증 전"
  },
  {
   "id": "rulecards",
@@ -67,7 +68,8 @@
    "나머지 생성",
    "게임 연결"
   ],
-  "passes": false
+  "passes": false,
+  "note": "c4: 이펙트 시트 코드 준비됨 — assets/v6/fx/manifest.json 에 {\"fire\":{\"fly\":{\"src\":..,\"frames\":8,\"fps\":16,\"scale\":1.6},\"hit\":{\"src\":..,\"frames\":10,\"fps\":24,\"size\":56}}} 넣으면 투사체·명중 이펙트 자동 교체(가산 합성, 가로 프레임 줄)"
  },
  {
   "id": "motion",
@@ -81,7 +83,8 @@
   "category": "소리",
   "description": "타입별 공격음 6×3, 명중음 6, 처치 2, 진화·보스 경고, 지역 배경음 3+보스 2 (CC0 녹음 위주)",
   "steps": [],
-  "passes": false
+  "passes": false,
+  "note": "c4: 코드 준비됨 — assets/audio/v6/manifest.json 에 {\"atk_fire\":[\"a.mp3\",...],\"hit_fire\":[...],\"_vol\":{}} 넣으면 타입별 공격·명중음 자동 사용. 지금은 빈 목록이라 기존 소리 그대로. 할 일: CC0 샘플 구해 넣기"
  },
  {
   "id": "qa",

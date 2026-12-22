@@ -41,3 +41,5 @@ James가 읽는 글은 전부 한국어, 결론 먼저.
 ## 진행 기록
 - 12-22 c1: 페이스 코어 반영 (engine.js paceWave 등, main.js 24웨이브·보스 4/8/24·카드 3웨이브, 쿨·시작골드, 미션·도움말 문구). node test-core 통과. 브라우저 검증·시뮬 아직.
 - 12-22 c2: 규칙 카드 12장(cards.js RULES, gacha.js 타워 update 훅, engine 웨이브시작·스폰·사망·틱 훅, enemies 열기 반경·예지 표식, towers PuddleFx). 타입별 '힘'(노말)·'극의'(레전드)는 유지.
+- 12-22 c3: 지형 칸 (features.json terrain 참고). c4: 타입별 소리·이펙트 시트 연결 코드 (manifest 두 개, 지금은 빈 목록 → 기존 그대로). 소리 샘플은 CC0(Kenney 등)만, 출처는 assets/audio/CREDITS.txt에 추가.
+- 다음 세션 우선순위: ① test-play로 1~3웨이브 실제 동작·콘솔 오류 확인(카드 고르기 포함) ② sim.js 갱신 후 페이스 검증 ③ 하단 5칸 ④ 적 행동 4종 ⑤ 소리 샘플.

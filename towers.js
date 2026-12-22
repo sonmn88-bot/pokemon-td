@@ -10,6 +10,35 @@ const TowerSpriteImages = {
 };
 
 // ===== 발사체 =====
+// v6 이펙트 시트: assets/v6/fx/manifest.json 에 타입별 생성 그림(가로로 이어 붙인 프레임)이 등록되면 그걸 쓰고, 없으면 지금 그림 그대로.
+// 형식: { "fire": { "fly": {"src":"fire_fly.png","frames":8,"fps":16,"scale":1.6}, "hit": {"src":"fire_hit.png","frames":10,"fps":24,"size":56} }, ... }
+const FXSheets = {
+  _m: null,
+  load() {
+    if (typeof fetch === 'undefined') return;
+    fetch('assets/v6/fx/manifest.json').then(r => r.ok ? r.json() : null).then(m => {
+      if (!m) return; this._m = m;
+      for (const ty in m) for (const k in m[ty]) { const e = m[ty][k], im = new Image(); im.onload = () => { e._ok = true; }; im.src = 'assets/v6/fx/' + e.src; e._im = im; }
+    }).catch(() => {});
+  },
+  get(ty, kind) { const e = this._m && this._m[ty] && this._m[ty][kind]; return e && e._ok ? e : null; },
+  draw(ctx, e, t, x, y, size, rot, loop = true) {
+    const n = e.frames || 1; let f = Math.floor(t * (e.fps || 16)); if (loop) f %= n; else if (f >= n) return false;
+    const fw = e._im.width / n, fh = e._im.height;
+    ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.globalCompositeOperation = e.blend || 'lighter';
+    ctx.drawImage(e._im, f * fw, 0, fw, fh, -size / 2, -size / 2 * (fh / fw), size, size * (fh / fw)); ctx.restore(); return true;
+  },
+};
+FXSheets.load();
+window.FXSheets = FXSheets;
+// 명중 이펙트 한 번 재생 (시트가 있을 때만 쓰임)
+class SheetFx {
+  constructor(x, y, e) { this.x = x; this.y = y; this.e = e; this.t = 0; this.dead = false; }
+  update(dt) { this.t += dt; if (this.t * (this.e.fps || 24) >= (this.e.frames || 1)) this.dead = true; }
+  draw(ctx) { FXSheets.draw(ctx, this.e, this.t, this.x, this.y, this.e.size || 56, 0, false); }
+}
+window.SheetFx = SheetFx;
+
 class Projectile {
   constructor(x, y, target, opts) {
     this.x = x; this.y = y; this.target = target;
@@ -172,6 +201,9 @@ class Projectile {
       ctx.restore();
       return;
     }
+    // v6: 생성 이펙트 시트가 있으면 그걸로 (꼬리·모양 포함)
+    const sheet = FXSheets.get(ty, 'fly');
+    if (sheet) { FXSheets.draw(ctx, sheet, this.life, this.x, this.y, this.size * 3.4 * (sheet.scale || 1.6), Math.atan2(this.vy, this.vx)); return; }
     // 꼬리: 지나온 점들을 한 번에 이어 그림 (점 6개 원 → 선 1획)
     const tr = this.trail;
     if (tr.length > 1) {

@@ -43,6 +43,12 @@
   function preloadSfx() {
     if (loading || !ensureCtx()) return; loading = true;
     SFX_LIST.forEach(n => loadBuf(n + '.mp3').then(b => { buffers[n] = b; }).catch(() => {}));
+    // v6: 타입별 공격·명중음 등 추가 샘플 (assets/audio/v6/manifest.json, 형식 { "atk_fire": ["atk_fire_1.mp3", ...], "_vol": { "atk_fire": 0.3 } }). 없으면 기존 소리 그대로
+    fetch(BASE + 'v6/manifest.json').then(r => r.ok ? r.json() : null).then(m => {
+      if (!m) return;
+      Object.assign(VOL, m._vol || {});
+      for (const k in m) { if (k[0] === '_' || !Array.isArray(m[k])) continue; const arr = []; buffers[k] = arr; m[k].forEach(f => loadBuf('v6/' + f).then(b => arr.push(b)).catch(() => {})); if (!THROTTLE[k]) THROTTLE[k] = 60; if (!VARY[k]) VARY[k] = 0.08; }
+    }).catch(() => {});
   }
   // 첫 터치에 잠금 해제 + 미리 로드
   const unlock = () => { ensureCtx(); preloadSfx(); if (BGM._want && !BGM._src) BGM._play(BGM._want); };
@@ -57,7 +63,7 @@
   const SFX = {
     play(name, opt) {
       if (!settings.sfx || !ctx || ctx.state !== 'running') return;
-      const buf = buffers[name]; if (!buf) return;
+      let buf = buffers[name]; if (Array.isArray(buf)) buf = buf.length ? buf[Math.floor(Math.random() * buf.length)] : null; if (!buf) return; // v6 변형 여러 개면 무작위
       const now = performance.now(), gap = THROTTLE[name] || 30;
       if (lastPlay[name] && now - lastPlay[name] < gap) return;
       if (voices >= MAX_VOICES) return;
@@ -72,6 +78,9 @@
         src.start();
       } catch (_) {}
     },
+    // v6: 타입별 소리 ('atk'·'hit' + 타입). 그 타입 샘플이 없으면 fallback(없으면 소리 없음)
+    has(name) { const b = buffers[name]; return Array.isArray(b) ? b.length > 0 : !!b; },
+    playTyped(kind, ty, fallback, opt) { const n = kind + '_' + ty; if (ty && this.has(n)) this.play(n, opt); else if (fallback) this.play(fallback, opt); },
   };
 
   const BGM = {

@@ -909,7 +909,10 @@ class GameEngine {
   // ===== FX =====
   // v3.3 발열 최적화: 화면이 바쁠 때(파티클 많음)는 데미지 숫자·튀는 불꽃을 생략 - 중요한 안내(life 지정 X 큰 글씨)는 유지
   spawnFloatingText(text, x, y, color, opts={}) { if (opts.life && opts.life <= 0.6 && this.particles.length > 70) return; this.particles.push(new FloatingText(text,x,y,color,opts)); }
-  spawnHitParticle(x, y, color) { if (this.particles.length < 90) { const n = this.particles.length > 40 ? 1 : 3; for (let i=0;i<n;i++) this.particles.push(new Spark(x,y,color)); } this.onHitSound && this.onHitSound(); }
+  spawnHitParticle(x, y, color) {
+    const ty = this._dmgSrc && this._dmgSrc.def && this._dmgSrc.def.type; // v6 타입별 명중 이펙트·소리
+    const sh = ty && window.FXSheets && FXSheets.get(ty, 'hit');
+    if (sh) { if (this.particles.length < 90) this.particles.push(new SheetFx(x, y, sh)); this.onHitSound && this.onHitSound(ty); return; } if (this.particles.length < 90) { const n = this.particles.length > 40 ? 1 : 3; for (let i=0;i<n;i++) this.particles.push(new Spark(x,y,color)); } this.onHitSound && this.onHitSound(ty); }
   triggerScreenShake(amt=5, dur=0.2) { this.shakeAmt=amt; this.shakeTimer=dur; }
 
   // ===== DRAW =====

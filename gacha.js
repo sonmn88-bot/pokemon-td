@@ -724,6 +724,7 @@ function _createGachaTower(def, x, y, engine) {
         engine._dmgStrike = (this._cardStrike && this._shots % 3 === 0) ? this._cardStrike : (sun > 1 ? sun : 0);
         engine._dmgSrc = this; def.fire(this,engine); engine._dmgSrc = null; engine._dmgStrike = 0; // v3.2: 실제 데미지 귀속 (MVP 정확도)
         if (RU) RU.afterFire(this, engine); // v6 해일·연쇄 번개
+        const SF = window.app && window.app.SFX; if (SF && SF.playTyped) SF.playTyped('atk', def.type, null, { vol: 0.8 }); // v6 타입별 공격음 (샘플 있을 때만)
       }
     },
     draw(ctx){

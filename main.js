@@ -929,7 +929,7 @@ class App {
         this.missionTracker.check();
       }
     };
-    this.engine.onHitSound = () => { if (Math.random() < 0.35) this.SFX.play('hit'); }; // v4: 샘플·간격 제한은 audio.js
+    this.engine.onHitSound = (ty) => { if (Math.random() < 0.35) this.SFX.playTyped ? this.SFX.playTyped('hit', ty, 'hit') : this.SFX.play('hit'); }; // v6 타입별 명중음 (없으면 기존 hit) // v4: 샘플·간격 제한은 audio.js
     this.engine.onKillSound = (en) => { if (en.isBoss) { this.SFX.play('king_victory', { vol: .7 }); this.engine.hitStop && this.engine.hitStop(0.12); this.engine.triggerScreenShake && this.engine.triggerScreenShake(7, 0.3); } else this.SFX.play('pop'); };
     this.engine.onLivesChange = l => {
       // v27: 라이프 HUD 숨김 (필드누적 게임오버로 대체됨, 화면 안 씀)
