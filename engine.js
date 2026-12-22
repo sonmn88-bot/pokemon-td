@@ -484,8 +484,9 @@ class GameEngine {
       const e = this.enemies[i];
       try { e.update(this.dt); if (!isFinite(e.x) || !isFinite(e.y) || !isFinite(e.hp)) throw new Error('비정상 좌표/체력: ' + e.typeId); }
       catch (err) { this._logError('enemy', err); e.dead = true; e.reachedEnd = true; }
-      if (e.dead) { this._onEnemyDie(e); this.enemies.splice(i,1); }
+      if (e.dead) { this._onEnemyDie(e); this.enemies.splice(i,1); if (window.CARDS) CARDS.RULES.onDie(this, e); } // v6 들불
     }
+    if (window.CARDS) CARDS.RULES.tick(this, this.dt); // v6 웅덩이·과충전 시간
 
     // 보스 트래킹
     this.activeBoss = this.enemies.find(e => e.isBoss && !e.dead && !e.reachedEnd) || null;
@@ -619,6 +620,7 @@ class GameEngine {
     this.activeSpawns = this.spawnQueue.length;
     this._waveElapsed = 0;
     this._shopWaveUses = {}; // v28: 상점 웨이브당 사용 횟수 초기화
+    if (window.CARDS) CARDS.RULES.onWaveStart(this); // v6 규칙 카드 (과충전·예지·터줏대감)
     this.waveTimeRemaining = timeLimit || this.waveTimeLimit;
     this.onWaveChange && this.onWaveChange(this.currentWave, this.totalWaves);
     this.onWaveTimerChange && this.onWaveTimerChange(this.waveTimeRemaining, this.waveTimeRemaining);
@@ -745,6 +747,7 @@ class GameEngine {
       }
     }
 
+    if (window.CARDS) CARDS.RULES.onSpawn(this, enemy); // v6 예지 표식
     this.enemies.push(enemy);
     this.activeSpawns--;
     if (enemy.isBoss) this.onBossAppear && this.onBossAppear(enemy);

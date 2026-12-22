@@ -15,7 +15,7 @@ progress 맨 아래 줄·git log 읽기 → `node test-core.js` → `python3 -m 
 - 조절 손잡이(우선순위): engine.js PACE_COUNT·paceKillMul → main.js BOSS_SUMMON_COOLDOWN/REWARD_MUL → goldStart. 공식 자체는 건드리지 말 것.
 - 결과 숫자 한 표로 채널에 보고(한국어).
 
-## 2. 규칙형 카드 12장 (cards.js 타입 카드 30장 교체)
+## 2. 규칙형 카드 12장 — c2에서 코드 반영됨 (검증만: 카드 고르고 웨이브 돌려 효과 눈으로 확인, 시뮬 카드 점수 규칙 갱신)
 | 타입 | 카드 | 효과 (Lv↑ = LV_SCALE) |
 |---|---|---|
 | 불 | 들불 | 화상 걸린 적이 죽으면 가장 가까운 적 1마리에 화상 전이 (Lv당 연쇄 +1, 최대 3) |
@@ -40,3 +40,4 @@ James가 읽는 글은 전부 한국어, 결론 먼저.
 
 ## 진행 기록
 - 12-22 c1: 페이스 코어 반영 (engine.js paceWave 등, main.js 24웨이브·보스 4/8/24·카드 3웨이브, 쿨·시작골드, 미션·도움말 문구). node test-core 통과. 브라우저 검증·시뮬 아직.
+- 12-22 c2: 규칙 카드 12장(cards.js RULES, gacha.js 타워 update 훅, engine 웨이브시작·스폰·사망·틱 훅, enemies 열기 반경·예지 표식, towers PuddleFx). 타입별 '힘'(노말)·'극의'(레전드)는 유지.

@@ -21,14 +21,28 @@ const hasMegaBase = e => e.towers.some(t => t.def && window.MEGA_OF?.[t.def.id])
 const hasHero = e => (e.heroes || []).length > 0;
 
 const CARD_DEFS = [];
-// ---- 타입별 카드 (6타입 × 5장) ----
+// ---- 타입별 카드 (6타입 × 4장) ----
+// v6: 수치 카드는 '힘'(노말)·'극의'(레전드)만 남기고, 사거리·강타·연사 18장을 타입별 규칙 카드 2장씩(12장)으로 교체.
+// 규칙 카드도 같은 등급의 수치 카드만큼 세게(타입 공격력 보너스를 함께 줌) → 판마다 빌드가 갈리되 전력은 비슷.
+const RULE_CARDS = {
+  fire:     [ { k:'spread',  tier:'rare', name:'들불',     desc:lv => `화상 걸린 적이 쓰러지면 가장 가까운 적에게 불이 옮겨붙음 (연쇄 최대 ${Math.min(3, lv)}번) · 불꽃 공격력 +${Math.round(15 * LV_SCALE[lv])}%` },
+              { k:'heat',    tier:'epic', name:'열기',     desc:lv => `화상 폭발 범위 ${42 + 14 * lv}px (기본 42) · 불꽃 공격력 +${Math.round(20 * LV_SCALE[lv])}%` } ],
+  water:    [ { k:'puddle',  tier:'rare', name:'젖은 땅',  desc:lv => `물 공격이 맞은 자리에 2초 웅덩이: 위의 적 10% 감속, 전기 피해 ×${(1.4 + 0.15 * lv).toFixed(2)}` },
+              { k:'tide',    tier:'epic', name:'해일',     desc:lv => `물 타워 10번째 공격마다 적을 길 뒤로 ${20 + 10 * lv}px 밀어냄 (보스 제외) · 물 공격력 +${Math.round(15 * LV_SCALE[lv])}%` } ],
+  electric: [ { k:'chain',   tier:'rare', name:'연쇄 번개', desc:lv => `전기 타워 3번째 공격마다 옆 적 2마리에 ${Math.round(40 + 10 * lv)}% 피해가 튐` },
+              { k:'surge',   tier:'epic', name:'과충전',   desc:lv => `웨이브 시작 후 ${4 + lv}초 동안 전기 공격 속도 ×2 · 전기 공격력 +${Math.round(15 * LV_SCALE[lv])}%` } ],
+  grass:    [ { k:'sun',     tier:'rare', name:'광합성',   desc:lv => `공격을 쉰 시간만큼 다음 한 방이 강해짐 (최대 ×${(2 + 0.5 * lv).toFixed(1)})` },
+              { k:'vine',    tier:'epic', name:'덩굴',     desc:lv => `풀 공격이 적을 ${(1 + 0.25 * lv).toFixed(2)}초 묶음 (타워당 6초에 1번, 보스는 0.5초) · 풀 공격력 +${Math.round(15 * LV_SCALE[lv])}%` } ],
+  psychic:  [ { k:'foresee', tier:'epic', name:'예지',     desc:lv => `웨이브마다 처음 나오는 적 ${3 + 2 * lv}마리에 표식: 모든 타워 피해 ×1.5` },
+              { k:'tk',      tier:'rare', name:'염동',     desc:lv => `에스퍼 타워가 가장 빠른 적을 먼저 노리고 그 적에게 피해 +${Math.round(30 + 10 * lv)}%` } ],
+  normal:   [ { k:'anchor',  tier:'rare', name:'터줏대감', desc:lv => `3웨이브 이상 자리를 안 옮긴 노말 타워 사거리 +${Math.round(20 * LV_SCALE[lv])}% · 공격력 +${Math.round(15 * LV_SCALE[lv])}%` },
+              { k:'coop',    tier:'epic', name:'협동',     desc:lv => `노말 타워 사거리 안의 다른 타입 1종마다 노말 공격력 +${Math.round(8 * LV_SCALE[lv])}%` } ],
+};
 for (const ty of Object.keys(TYPE_KR)) {
   const K = TYPE_KR[ty], cond = e => hasType(e, ty);
   CARD_DEFS.push(
     { id:`dmg_${ty}`,   tier:'common', tags:[ty], icon:ty, name:`${K}의 힘`,     desc:lv => `${K} 타워 공격력 +${Math.round(30 * LV_SCALE[lv])}%`, cond },
-    { id:`rng_${ty}`,   tier:'common', tags:[ty], icon:ty, name:`${K}의 시야`,   desc:lv => `${K} 타워 사거리 +${Math.round(20 * LV_SCALE[lv])}%`, cond },
-    { id:`strike_${ty}`,tier:'rare',   tags:[ty], icon:ty, name:`${K} 강타`,     desc:lv => `${K} 타워 3번째 공격마다 ${(2 + lv * 0.5).toFixed(1)}배 강타`, cond },
-    { id:`spd_${ty}`,   tier:'epic',   tags:[ty], icon:ty, name:`${K} 연사`,     desc:lv => `${K} 타워 공격 속도 +${Math.round(35 * LV_SCALE[lv])}%`, cond },
+    ...RULE_CARDS[ty].map(r => ({ id:`r_${r.k}`, tier:r.tier, tags:[ty], icon:ty, name:r.name, desc:r.desc, cond })),
     { id:`ult_${ty}`,   tier:'legend', tags:[ty], icon:ty, name:`${K}의 극의`,   desc:lv => `${K} 타워 공격력 ×${(1 + 0.6 * LV_SCALE[lv]).toFixed(2)}`, cond },
   );
 }
@@ -68,11 +82,19 @@ function cardMods(e) {
   const m = { typeDmg:{}, typeRng:{}, typeSpd:{}, typeUlt:{}, strike:{} };
   for (const ty of Object.keys(TYPE_KR)) {
     m.typeDmg[ty] = 1 + 0.3 * S(`dmg_${ty}`);
-    m.typeRng[ty] = 1 + 0.2 * S(`rng_${ty}`);
-    m.typeSpd[ty] = 1 + 0.35 * S(`spd_${ty}`);
+    m.typeRng[ty] = 1;
+    m.typeSpd[ty] = 1;
     m.typeUlt[ty] = 1 + 0.6 * S(`ult_${ty}`);
-    m.strike[ty] = lv(`strike_${ty}`) ? 2 + lv(`strike_${ty}`) * 0.5 : 0;
+    m.strike[ty] = 0;
   }
+  // v6 규칙 카드 (레벨 = 0이면 꺼짐)
+  const R = m.rule = {};
+  for (const ty of Object.keys(RULE_CARDS)) for (const r of RULE_CARDS[ty]) R[r.k] = lv(`r_${r.k}`);
+  m.typeDmg.fire += 0.15 * S('r_spread') + 0.2 * S('r_heat');
+  m.typeDmg.water += 0.15 * S('r_tide');
+  m.typeDmg.electric += 0.15 * S('r_surge');
+  m.typeDmg.grass += 0.15 * S('r_vine');
+  m.heatR = R.heat ? 14 * R.heat : 0;
   if (lv('wildfire')) { m.typeDmg.fire += 0.25; m.typeDmg.grass += 0.25; }
   if (lv('shockwater')) { m.typeDmg.electric += 0.25; m.typeDmg.water += 0.25; }
   m.allDmg = 1 + 0.1 * S('all_dmg');
@@ -112,6 +134,18 @@ function applyCardsToTowers(e, towers) {
     t._cardRng = m.typeRng[d.type];
     t._cardSpd = m.typeSpd[d.type] * m.allSpd;
     t._cardStrike = m.strike[d.type];
+    // v6 터줏대감·협동 (노말)
+    if (t._homeX !== t.x || t._homeY !== t.y) { t._homeX = t.x; t._homeY = t.y; t._homeWave = e.currentWave || 0; }
+    if (d.type === 'normal' && m.rule) {
+      const S = LV_SCALE[m.rule.anchor] || 0;
+      if (S && (e.currentWave || 0) - (t._homeWave || 0) >= 3) { t._cardRng *= 1 + 0.2 * S; t._cardDmg *= 1 + 0.15 * S; }
+      const C = LV_SCALE[m.rule.coop] || 0;
+      if (C) {
+        const r2 = (d.range || 0) ** 2, kinds = new Set();
+        for (const o of towers) if (o !== t && o.def && o.def.type !== 'normal' && (o.x - t.x) ** 2 + (o.y - t.y) ** 2 <= r2) kinds.add(o.def.type);
+        t._cardDmg *= 1 + 0.08 * C * kinds.size;
+      }
+    }
   }
 }
 
@@ -124,10 +158,86 @@ function cardHitMul(e, en, src) {
   if (m.shockwater && src.def?.type === 'electric' && en.slowed > 0) mul *= 1.5;
   if (m.psybreak && en.isBoss && src.def?.type === 'psychic') mul *= 1 + Math.min(1, 1 - en.hp / en.maxHp);
   if (e._dmgStrike) mul *= e._dmgStrike;
+  // v6 규칙 카드: 맞는 순간
+  const R = m.rule;
+  if (R) {
+    const ty = src.def && src.def.type;
+    if (en._foreseen) mul *= 1.5;
+    if (R.tk && ty === 'psychic' && src._tkTarget === en) mul *= 1.3 + 0.1 * R.tk;
+    if (R.puddle && ty === 'electric' && RULES.inPuddle(e, en)) mul *= 1.4 + 0.15 * R.puddle;
+    if (R.puddle && ty === 'water') RULES.addPuddle(e, en, src);
+    if (R.vine && ty === 'grass' && !(src._vineCd > 0)) { src._vineCd = 6; en.applyStatus('stun', en.isBoss ? 0.5 : 1 + 0.25 * R.vine, 0); }
+  }
   return mul;
 }
 
-window.CARDS = { CARD_DEFS, CARD_TIERS, cardMods, applyCardsToTowers, cardHitMul, ADAPT_PER_CARD };
+// ===== v6 규칙 카드 동작 (gacha.js 타워 update · engine.js 웨이브/사망/틱에서 호출) =====
+const RULES = {
+  R(e) { return e && e._cardMods && e._cardMods.rule; },
+  // 쏘기 직전: 광합성 충전 배율
+  preFire(t, e) {
+    const R = this.R(e); if (!R || !R.sun || t.def.type !== 'grass') return 1;
+    const cap = 2 + 0.5 * R.sun, mul = Math.min(cap, 1 + (t._idle || 0) / 1.5);
+    t._idle = 0; return mul;
+  },
+  // 쏜 뒤: 해일·연쇄 번개
+  afterFire(t, e) {
+    const R = this.R(e); if (!R || !t.target) return;
+    const ty = t.def.type, tg = t.target;
+    if (R.tide && ty === 'water' && t._shots % 10 === 0 && !tg.isBoss && !tg.dead) {
+      tg.distTraveled = Math.max(0, tg.distTraveled - (20 + 10 * R.tide));
+    }
+    if (R.chain && ty === 'electric' && t._shots % 3 === 0) {
+      const near = [];
+      for (const o of e.enemies) { if (o === tg || o.dead || o.reachedEnd) continue; const d2 = (o.x - tg.x) ** 2 + (o.y - tg.y) ** 2; if (d2 <= 90 * 90) near.push([d2, o]); }
+      near.sort((a, b) => a[0] - b[0]);
+      const dmg = t.damage * (0.4 + 0.1 * R.chain);
+      e._dmgSrc = t;
+      for (const [, o] of near.slice(0, 2)) { o.takeDamage(dmg, 'special'); if (window.ChainBolt) e.particles.push(new ChainBolt(tg.x, tg.y, o.x, o.y)); }
+      e._dmgSrc = null;
+    }
+  },
+  // 염동: 에스퍼 타워는 사거리 안 가장 빠른 적
+  pickTarget(t, enemies) {
+    const R = this.R(t.engine); if (!R || !R.tk || t.def.type !== 'psychic') return undefined;
+    const r2 = t.range * t.range; let best = null, bs = -1;
+    for (const o of enemies) { if (o.dead || o.reachedEnd) continue; if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 > r2) continue; if (o.speed > bs) { bs = o.speed; best = o; } }
+    t._tkTarget = best; return best;
+  },
+  fireRateMul(t) { const e = t.engine, R = this.R(e); return (R && R.surge && t.def.type === 'electric' && (e._surgeT || 0) > 0) ? 2 : 1; },
+  onWaveStart(e) {
+    const R = this.R(e); e._surgeT = R && R.surge ? 4 + R.surge : 0;
+    e._foreseeLeft = R && R.foresee ? 3 + 2 * R.foresee : 0;
+    if (R && R.anchor && window.applyTowerSynergies) window.applyTowerSynergies(e.towers); // 터줏대감 웨이브 경과 갱신
+  },
+  onSpawn(e, en) { if ((e._foreseeLeft || 0) > 0 && !en.isBoss) { e._foreseeLeft--; en._foreseen = true; } },
+  // 들불: 화상 중 쓰러지면 옮겨붙음
+  onDie(e, en) {
+    const R = this.R(e); if (!R || !R.spread || !(en.burning > 0)) return;
+    const depth = (en._spreadDepth || 0) + 1; if (depth > Math.min(3, R.spread)) return;
+    let best = null, bd = 90 * 90;
+    for (const o of e.enemies) { if (o === en || o.dead || o.reachedEnd || (o._burnCooldown || 0) > 0) continue; const d2 = (o.x - en.x) ** 2 + (o.y - en.y) ** 2; if (d2 < bd) { bd = d2; best = o; } }
+    if (best) { best._spreadDepth = depth; best.applyStatus('burn', 3, en.burnDamage || 10); }
+  },
+  addPuddle(e, en, src) {
+    if ((src._puddleCd || 0) > 0) return; src._puddleCd = 1;
+    const P = e._puddles || (e._puddles = []);
+    if (P.length >= 12) P.shift().life = 0;
+    const p = { x: en.x, y: en.y, r: 34, life: 2 }; P.push(p);
+    if (window.PuddleFx) e.particles.push(new PuddleFx(p));
+  },
+  inPuddle(e, en) { const P = e._puddles; if (!P) return false; for (const p of P) if (p.life > 0 && (en.x - p.x) ** 2 + (en.y - p.y) ** 2 <= p.r * p.r) return true; return false; },
+  tick(e, dt) {
+    if (e._surgeT > 0) e._surgeT -= dt;
+    for (const t of e.towers) { if (t._vineCd > 0) t._vineCd -= dt; if (t._puddleCd > 0) t._puddleCd -= dt; }
+    const P = e._puddles; if (!P || !P.length) return;
+    for (const p of P) p.life -= dt;
+    e._puddles = P.filter(p => p.life > 0);
+    for (const en of e.enemies) if (!en.dead && this.inPuddle(e, en)) en.applyStatus('slow', 0.25, 0.9);
+  },
+};
+
+window.CARDS = { CARD_DEFS, CARD_TIERS, cardMods, applyCardsToTowers, cardHitMul, ADAPT_PER_CARD, RULES, RULE_CARDS };
 
 // ================= UI · 흐름 =================
 Object.assign(App.prototype, {

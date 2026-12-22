@@ -673,7 +673,7 @@ function _createGachaTower(def, x, y, engine) {
       const mul = window.typeEffectiveness ? window.typeEffectiveness(def.type, this.target && this.target.typeTag) : 1;
       return base * mul;
     },
-    get fireRate(){ return def.fireRate*Math.min(this._shopSpeedMul||1, BUFF_CAPS.speed)*(this._tempSpeedMul||1)*(this._heroSpeedMul||1)*(this._cardSpd||1); },
+    get fireRate(){ return def.fireRate*Math.min(this._shopSpeedMul||1, BUFF_CAPS.speed)*(this._tempSpeedMul||1)*(this._heroSpeedMul||1)*(this._cardSpd||1)*(window.CARDS&&this.engine?CARDS.RULES.fireRateMul(this):1); }, // v6 과충전
     upgradeCost(){ return null; },
     findTarget(enemies){
       // v27-62 최적화: Math.hypot(제곱근)을 거리² 비교로 대체 - 결과는 완전히 동일하고 sqrt 비용만 제거
@@ -712,13 +712,18 @@ function _createGachaTower(def, x, y, engine) {
         if(this._pokecenterTimer<=0){ this._tempDmgMul=1; this._tempSpeedMul=1; }
       }
       this._rotAngle+=dt*0.5;
-      this.target=this.findTarget(enemies);
+      const RU = window.CARDS && CARDS.RULES;
+      const tk = RU ? RU.pickTarget(this, enemies) : undefined; // v6 염동
+      this.target = tk !== undefined ? tk : this.findTarget(enemies);
+      if(!this.target) this._idle = (this._idle || 0) + dt; // v6 광합성 충전
       if(this.target&&this.cooldown<=0){
         this.cooldown=1/this.fireRate;
         this.fireFlash=0.1;
         this._shots = (this._shots || 0) + 1; // v3.5 카드 '강타': 3번째 공격마다 배율
-        engine._dmgStrike = (this._cardStrike && this._shots % 3 === 0) ? this._cardStrike : 0;
+        const sun = RU ? RU.preFire(this, engine) : 1;
+        engine._dmgStrike = (this._cardStrike && this._shots % 3 === 0) ? this._cardStrike : (sun > 1 ? sun : 0);
         engine._dmgSrc = this; def.fire(this,engine); engine._dmgSrc = null; engine._dmgStrike = 0; // v3.2: 실제 데미지 귀속 (MVP 정확도)
+        if (RU) RU.afterFire(this, engine); // v6 해일·연쇄 번개
       }
     },
     draw(ctx){

@@ -336,3 +336,14 @@ window.AoeBurst = AoeBurst;
 window.AoeBurst = AoeBurst;
 window.ChainBolt = ChainBolt;
 window.Projectile = Projectile;
+
+// v6 카드 '젖은 땅' 웅덩이 (그림 소재 오기 전 임시: 물빛 원판). 논리는 engine._puddles, 이건 보이기만.
+class PuddleFx {
+  constructor(p){ this.p=p; this.x=p.x; this.y=p.y; this.dead=false; }
+  update(){ if(this.p.life<=0) this.dead=true; }
+  draw(ctx){
+    const a=Math.min(1,this.p.life/0.4), d=this.p.r*2.2, sw=aoeWave('#4fc3f7');
+    ctx.save(); ctx.globalAlpha=0.55*a; ctx.drawImage(sw,this.x-d/2,this.y-d/2,d,d); ctx.restore();
+  }
+}
+window.PuddleFx = PuddleFx;

@@ -554,7 +554,7 @@ class Enemy {
           this.burning = duration;
           this.burnDamage = factor || 10;
           const total = duration * this.burnDamage;
-          const radius = 42; // v27-40: 55→42px로 축소 (밀집 클러스터에서 화상 폭발 누적효과 완화)
+          const radius = 42 + ((this.engine && this.engine._cardMods && this.engine._cardMods.heatR) || 0); // v6 카드 '열기' · v27-40: 55→42px로 축소 (밀집 클러스터에서 화상 폭발 누적효과 완화)
           if (this.engine) {
             let hitAny = false;
             for (const e of this.engine.enemies) {
@@ -684,6 +684,12 @@ class Enemy {
     const s = this.size;
 
     ctx.save();
+
+    // v6 카드 '예지' 표식: 보라 점선 고리 (그림 소재 오기 전 임시)
+    if (this._foreseen) {
+      ctx.save(); ctx.strokeStyle = 'rgba(177,140,255,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(this.x, drawY, s * 1.15, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
 
     // v27-16: 현상금 몬스터 시각효과 (요청2)
     if (this._bounty) {
