@@ -758,6 +758,7 @@ class App {
     this.engine.selectedTower = null;
 
     if (window.applyTowerSynergies) window.applyTowerSynergies(this.engine.towers);
+    if (tower._onTerrain && window.TERRAIN) this.engine.spawnFloatingText(`${TERRAIN[tower._onTerrain].name} 지형: 사거리 +20%`, slot.x, slot.y - 34, TERRAIN[tower._onTerrain].color); // v6 지형 칸
     this.refreshPullButtons();
   }
 

@@ -385,6 +385,7 @@ class Enemy {
         this.slowed -= dt;
         if (this.slowed <= 0) this.slowFactor = 1;
       }
+      if (this.engine && this.engine.shoreMul) spd *= this.engine.shoreMul(this); // v6 물가 구간 감속
       // 분노 스택
       if (this.def.special === 'rage') {
         spd *= (1 + this.rageStacks * 0.2);

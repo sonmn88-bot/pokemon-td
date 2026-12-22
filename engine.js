@@ -20,6 +20,20 @@ function paceKillMul(n) { return paceMul(n) / PACE_COUNT; }                   //
 function paceCrossed(n, every) { return every > 0 ? Math.floor(paceWave(n) / every) - Math.floor(paceWave(n - 1) / every) : 0; } // '예전 N웨이브마다' 이벤트가 이번 웨이브에 몇 번 걸리는지
 Object.assign(window, { RUN_WAVES, PACE, PACE_COUNT, WAVE_SECONDS, paceWave, paceMul, paceKillMul, paceCrossed });
 
+// v6 지형 칸: 길을 8구간으로 나눠 지역마다 지형 4종을 두 번씩 깔고, 가까운 칸이 그 지형을 가짐.
+// 맞는 타입 타워 = 사거리 +20%·공격력 +10%. 물가 구간에선 물·비행이 아닌 적이 10% 느려짐.
+const TERRAIN = {
+  grove:   { name:'풀숲',   type:'grass',    color:'#66bb6a' },
+  shore:   { name:'물가',   type:'water',    color:'#4fc3f7' },
+  rock:    { name:'바위',   type:'normal',   color:'#c2b49a' },
+  wire:    { name:'전깃줄', type:'electric', color:'#ffd54f' },
+  crystal: { name:'결정',   type:'psychic',  color:'#b18cff' },
+  lava:    { name:'용암',   type:'fire',     color:'#ff7043' },
+};
+const TERRAIN_BY_MAP = { forest:['grove','shore','rock','wire'], cave:['crystal','shore','rock','wire'], city:['lava','wire','rock','shore'] };
+const TERRAIN_RANGE = 1.2, TERRAIN_DMG = 1.1, SHORE_SLOW = 0.9;
+Object.assign(window, { TERRAIN, TERRAIN_BY_MAP, TERRAIN_RANGE, TERRAIN_DMG });
+
 class GameEngine {
   get pw() { return paceWave(this.currentWave); } // v6 환산 웨이브 (밸런스 공식용)
   constructor(canvas) {
@@ -390,6 +404,38 @@ class GameEngine {
         if (prevSlots[i]) this.towerSlots.push(prevSlots[i]);
       }
     }
+    this.assignTerrain();
+  }
+
+  // v6 지형 칸 배정 (길 비율 → 8구간 → 지역 지형 4종 ×2)
+  assignTerrain() {
+    const path = this.paths && this.paths[0];
+    if (!path || path.length < 2) return;
+    const defs = typeof MapDefs !== 'undefined' ? MapDefs : {}; // maps.js 최상위 const (window에 안 붙음)
+    const mapId = Object.keys(defs).find(k => defs[k] === this.currentMap) || 'forest';
+    const kinds = TERRAIN_BY_MAP[mapId] || TERRAIN_BY_MAP.forest;
+    const cum = [0];
+    for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+    const total = cum[cum.length - 1] || 1;
+    // 칸마다 가장 가까운 길 위치(비율) → 비율 순으로 줄 세워 8묶음(칸 수 균등) → 지형 4종을 두 번씩
+    const rs = this.towerSlots.map(s => {
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < path.length; i++) { const d = (path[i].x - s.x) ** 2 + (path[i].y - s.y) ** 2; if (d < bd) { bd = d; bi = i; } }
+      return { s, r: cum[bi] / total };
+    }).sort((a, b) => a.r - b.r);
+    const n = rs.length, groups = Array.from({ length: 8 }, () => []);
+    rs.forEach((o, i) => { const g = Math.min(7, Math.floor(i * 8 / n)); o.s.terrain = kinds[g % 4]; groups[g].push(o.r); });
+    // 물가 구간(적 감속) = 물가 묶음 칸들이 붙어 있는 길 비율 범위
+    this._shoreSegs = [];
+    groups.forEach((g, k) => { if (kinds[k % 4] === 'shore' && g.length) this._shoreSegs.push([Math.min(...g), Math.max(...g) + 0.02]); });
+    if (window.applyTowerSynergies && this.towers) window.applyTowerSynergies(this.towers);
+  }
+  terrainAt(x, y) { for (const s of this.towerSlots) if (Math.abs(s.x - x) < 2 && Math.abs(s.y - y) < 2) return s.terrain || null; return null; }
+  shoreMul(en) {
+    if (!this._shoreSegs || !en.totalLen || en.def.type === 'water' || en.def.special === 'flying') return 1;
+    const r = (en.distTraveled % en.totalLen) / en.totalLen;
+    for (const [a, b] of this._shoreSegs) if (r >= a && r < b) return SHORE_SLOW;
+    return 1;
   }
 
   start() { this.running = true; this.lastTime = performance.now(); requestAnimationFrame(t=>this.loop(t)); }
@@ -1190,6 +1236,9 @@ class GameEngine {
       const isMouseHover = this.hoveredSlotIdx === i && !isHov; // v27-49: 데스크탑 마우스 호버 표시 (배치모드 하이라이트와 안 겹치게)
 
       ctx.save();
+      // v6 지형 칸 표시 (그림 소재 오기 전 임시: 지형색 고리)
+      const tr = s.terrain && TERRAIN[s.terrain];
+      if (tr) { ctx.globalAlpha = 0.75; ctx.strokeStyle = tr.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(s.x, s.y, 24, 0, Math.PI * 2); ctx.stroke(); }
       // v28 세션E: 빈 슬롯 = '돌 받침대' (미리 구워둔 스프라이트 1장을 drawImage - 매 프레임 그라디언트 생성 없음)
       ctx.globalAlpha = (isHov || isMouseHover || isHL) ? 0.9 : 0.6; // v3.0: 평소엔 반투명 - 지형에 녹아들게
       ctx.drawImage(this._getPedestal(), s.x - 26, s.y - 24, 52, 52);

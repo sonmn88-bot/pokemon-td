@@ -134,6 +134,10 @@ function applyCardsToTowers(e, towers) {
     t._cardRng = m.typeRng[d.type];
     t._cardSpd = m.typeSpd[d.type] * m.allSpd;
     t._cardStrike = m.strike[d.type];
+    // v6 지형 칸: 맞는 타입이면 사거리·공격력 보너스
+    const tk = e.terrainAt ? e.terrainAt(t.x, t.y) : null;
+    t._onTerrain = (tk && window.TERRAIN && TERRAIN[tk].type === d.type) ? tk : null;
+    if (t._onTerrain) { t._cardRng *= TERRAIN_RANGE; t._cardDmg *= TERRAIN_DMG; }
     // v6 터줏대감·협동 (노말)
     if (t._homeX !== t.x || t._homeY !== t.y) { t._homeX = t.x; t._homeY = t.y; t._homeWave = e.currentWave || 0; }
     if (d.type === 'normal' && m.rule) {
