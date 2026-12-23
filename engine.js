@@ -12,13 +12,14 @@ window.DifficultyMods = DifficultyMods;
 // 체력·보상·해금 공식은 '환산 웨이브'(pw)를 쓰고, 화면 표시·순서는 실제 웨이브(currentWave)를 씀.
 // 24웨이브(왕) 뒤 무한 도전은 예전처럼 한 웨이브 = 환산 1웨이브.
 const RUN_WAVES = 24, OLD_RUN_WAVES = 90, PACE = OLD_RUN_WAVES / RUN_WAVES; // 3.75
-const PACE_COUNT = 0.5;      // 웨이브당 마릿수 = 예전 같은 환산웨이브 마릿수의 절반 (웨이브 45초)
-const WAVE_SECONDS = 52; // 45→52: 실제 시간당 화력과 환산 체력 균형(시뮬), 24웨이브까지 약 18분
+const PACE_COUNT = 0.5;      // 웨이브당 마릿수 = 예전 같은 환산웨이브 마릿수의 50% (처치 골드는 그만큼 올려 총량 유지)
+const WAVE_SECONDS = 60; // 45→52→60: 보스 웨이브 30초 포함 24웨이브 약 21분 (시뮬)
+const BOSS_WAVE_SECONDS = 30;
 function paceWave(n) { n = n || 0; return n <= RUN_WAVES ? n * PACE : OLD_RUN_WAVES + (n - RUN_WAVES); }
 function paceMul(n) { return (n || 0) <= RUN_WAVES ? PACE : 1; }            // 웨이브당 받는 것(클리어 보너스·이자)
 function paceKillMul(n) { return paceMul(n) / PACE_COUNT; }                   // 킬 골드·경험치 (마릿수 줄인 만큼 보전)
 function paceCrossed(n, every) { return every > 0 ? Math.floor(paceWave(n) / every) - Math.floor(paceWave(n - 1) / every) : 0; } // '예전 N웨이브마다' 이벤트가 이번 웨이브에 몇 번 걸리는지
-Object.assign(window, { RUN_WAVES, PACE, PACE_COUNT, WAVE_SECONDS, paceWave, paceMul, paceKillMul, paceCrossed });
+Object.assign(window, { RUN_WAVES, PACE, PACE_COUNT, WAVE_SECONDS, BOSS_WAVE_SECONDS, paceWave, paceMul, paceKillMul, paceCrossed });
 
 // v6 지형 칸: 길을 8구간으로 나눠 지역마다 지형 4종을 두 번씩 깔고, 가까운 칸이 그 지형을 가짐.
 // 맞는 타입 타워 = 사거리 +20%·공격력 +10%. 물가 구간에선 물·비행이 아닌 적이 10% 느려짐.
@@ -514,6 +515,7 @@ class GameEngine {
 
   update() {
     if (this.state !== 'wave' && this.state !== 'idle') return;
+    this.gameTime = (this.gameTime || 0) + (this.dt || 0); // v6: 게임 시계(초) — 배속·시뮬에서도 '게임 1초' 기준이 되게 (보스 초당 상한·타겟 재탐색)
 
     // v27-11: 스폰 처리를 'wave' 상태 여부와 무관하게 항상 진행 (요청5 - 스킵해도 남은 몬스터가 계속 나오게)
     if (this.spawnQueue.length > 0) this.updateSpawn();
@@ -727,6 +729,7 @@ class GameEngine {
       let waveHpMul = Math.pow(1.045, Math.max(0, pw - 5));
       if (pw > 90) waveHpMul *= Math.pow(1.06, pw - 90) / Math.pow(1.045, pw - 90); // v3.8: 1.07→1.06 (후반 갑자기 끝나는 절벽 완화)
       if (this._runTrait?.key === 'swarm') waveHpMul *= 0.88;
+      if (this.currentWave > 14 && this.currentWave <= RUN_WAVES && !item.isKing) waveHpMul *= 1 + (this.currentWave - 14) * 0.07; // v6 후반 긴장 유지: 15웨이브부터 웨이브당 +7% (24웨이브 ×1.7, 시뮬상 후반 필드가 거의 비어서)
       enemy.maxHp = Math.round(enemy.maxHp * waveHpMul);
       enemy.hp = enemy.maxHp;
     }
@@ -749,7 +752,7 @@ class GameEngine {
 
     // v27-4: 90웨이브 왕(King) - 일반 보스보다 훨씬 강력, 고유 표식
     if (item.isKing) {
-      enemy.maxHp = Math.round(enemy.maxHp * 60);
+      enemy.maxHp = Math.round(enemy.maxHp * (this.currentWave <= RUN_WAVES ? 12 : 60)); // v6: 원정 왕 ×12 (×60은 4웨이브, ×25도 2~3웨이브 걸림 — 왕 웨이브 60초 안에 끝나게, 시뮬)
       enemy.hp = enemy.maxHp;
       enemy.reward = Math.round(enemy.reward * 40);
       enemy.isBoss = true;

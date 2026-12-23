@@ -491,7 +491,7 @@ class Enemy {
     // v27-36: 보스 초당 데미지 상한 (요청 - "체력 올려도 중첩버그면 소용없다"는 지적이 맞음. 숨은 배율버그를
     // 못 찾아도 결과적으로 순삭을 물리적으로 차단하기 위해, 보스는 최대체력의 12%까지만 1초 안에 받도록 제한)
     if (this.isBoss && this.maxHp > 0) {
-      const now = performance.now();
+      const now = this.engine && this.engine.gameTime != null ? this.engine.gameTime * 1000 : performance.now(); // v6: 실제 시계 → 게임 시계 (2배속이면 게임 1초당 상한이 절반이 되던 문제)
       if (!this._dmgWindowStart || now - this._dmgWindowStart > 1000) {
         this._dmgWindowStart = now;
         this._dmgWindowTotal = 0;
@@ -780,14 +780,16 @@ class Enemy {
       // v27-10: 이미지 여백 자동크롭 적용
       const b = window.SpriteBoundsCache?.[imgPath];
       // v3.13 세워 그리기: 발끝 기준으로 세로 STAND_K배 + 발밑 그림자 (기울어진 판에서도 서 있어 보이게)
-      const SK = window.STAND_K || 1, dhS = drawSize * SK, dx = this.x - drawSize / 2, dy = drawY + drawSize / 2 - dhS;
+      // v6 맞을 때 눌림: 맞은 0.1초 동안 옆으로 퍼지고 위아래로 눌렸다 돌아옴 (발끝 고정)
+      const hk = this.flashTimer > 0 && window.JUICE ? Math.min(1, this.flashTimer / 0.1) * (JUICE.hitSquash || 0) : 0;
+      const SK = window.STAND_K || 1, dwS = drawSize * (1 + hk), dhS = drawSize * SK * (1 - hk * 0.7), dx = this.x - dwS / 2, dy = drawY + drawSize / 2 - dhS;
       ctx.save(); ctx.globalAlpha *= 0.35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(this.x, drawY + drawSize * 0.42, drawSize * 0.3, drawSize * 0.09, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      this._standLift = dhS - drawSize; // HP바를 머리 위로 올릴 만큼
-      if (b) ctx.drawImage(litSprite(img), b.x, b.y, b.w, b.h, dx, dy, drawSize, dhS);
-      else ctx.drawImage(litSprite(img), dx, dy, drawSize, dhS);
+      this._standLift = drawSize * SK - drawSize; // HP바를 머리 위로 올릴 만큼
+      if (b) ctx.drawImage(litSprite(img), b.x, b.y, b.w, b.h, dx, dy, dwS, dhS);
+      else ctx.drawImage(litSprite(img), dx, dy, dwS, dhS);
       // v3.6: 메인 캔버스에 source-atop을 쓰면 배경까지 칠해져 네모 박스가 보였음 → 오프스크린 실루엣을 덧그림
       const tint = this.flashTimer > 0 ? 'rgba(255,255,255,0.75)' : isDarkElite ? 'rgba(60,0,90,0.55)' : null;
-      if (tint) ctx.drawImage(tintedSprite(img, imgPath, b, tint), dx, dy, drawSize, dhS);
+      if (tint) ctx.drawImage(tintedSprite(img, imgPath, b, tint), dx, dy, dwS, dhS);
     } else {
       // 폴백: 도형 + 이모지
       ctx.beginPath();

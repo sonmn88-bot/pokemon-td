@@ -106,7 +106,8 @@ function generateWave(n) {
   const lastDelay = arr.length ? arr[arr.length - 1].delay : 0;
   // v27-4: 90웨이브 = 왕(King) 조우, 이후엔 존전환 없이 무한강화만 계속 (item 9)
   if (n === KING_WAVE) {
-    arr.push({ type: 'mewtwo', delay: lastDelay + 5, isKing: true });
+    arr.splice(Math.ceil(arr.length * 0.3)); // v6: 왕 웨이브 = 왕 + 호위 30%만 (잡몹이 많으면 타워가 잡몹만 노려 왕이 몇 웨이브씩 살아남았음, 시뮬)
+    arr.push({ type: 'mewtwo', delay: Math.min((arr.length ? arr[arr.length - 1].delay : 0) + 5, 12), isKing: true }); // v6: 왕은 웨이브 초반(최대 12초)에 등장 — 늦게 나와 다음 웨이브로 밀리던 문제
   } else if (n % WAVES_PER_ZONE === 0) { // v6: 지역 끝(8·16) = 체육관 보스
     // v27-32 버그수정: 존보스가 소환보스와 달리 별도 체력배율이 전혀 없어서 일반몹 수준(예: 갸라도스
     // 기본체력 489)으로 취급되고 있었음 - "초반 보스가 너무 빨리 죽는다"는 문제의 진짜 원인이었을 가능성 높음
@@ -1710,7 +1711,7 @@ class App {
 
     // v27-9: 왕/보스 웨이브는 시간제한을 짧게 고정 - 못 잡아도 빠르게 다음 웨이브로 넘어가도록 (요청3)
     const isBossOrKingWave = nextWave === KING_WAVE || nextWave % 4 === 0;
-    const timeLimit = isBossOrKingWave ? 22 : waveTimeLimit(wave, this.difficulty, this.engine);
+    const timeLimit = nextWave === KING_WAVE ? WAVE_SECONDS : isBossOrKingWave ? BOSS_WAVE_SECONDS : waveTimeLimit(wave, this.difficulty, this.engine);
     if (e.startWave(wave, timeLimit)) {
       this.SFX.play('wave_start');
       this.els.btnWave.disabled = false;

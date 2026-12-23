@@ -4,7 +4,8 @@ window.JUICE = {
   unitMaxScale: 2.0,  // 그래도 원래 크기의 최대 2배까지만 (옆 칸과 겹치지 않게)
   leanT: 0.09,        // 공격할 때 앞으로 숙였다 돌아오는 시간(초)
   leanPx: 5,          // 숙이는 거리(월드 px)
-  deathT: 0.26,       // 쓰러질 때 납작해지며 사라지는 시간(초)
+  deathT: 0.26,
+  hitSquash: 0.14,    // 적이 맞을 때 옆으로 퍼지는 정도 (0이면 끔)       // 쓰러질 때 납작해지며 사라지는 시간(초)
   // 화면 확대 배율에 맞춰 유닛 크기 배율
   unitScale(baseSize, zoom) { const px = baseSize * (zoom || 1); return px >= this.unitMinPx ? 1 : Math.min(this.unitMaxScale, this.unitMinPx / Math.max(1, px)); },
 };

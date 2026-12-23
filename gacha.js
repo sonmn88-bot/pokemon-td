@@ -684,7 +684,7 @@ function _createGachaTower(def, x, y, engine) {
       }
       // v27-25: 타겟이 없을 때의 전체스캔을 초당 최대 10회로 제한 (요청2 - 필드 밀집시 매프레임 O(타워x적)
       // 전수조사가 누적되어 모바일 프레임드랍 유발 가능성) - 유효 타겟 있을 때는 기존처럼 즉시 반환하니 반응성 손실 없음
-      const nowMs = performance.now();
+      const nowMs = this.engine && this.engine.gameTime != null ? this.engine.gameTime * 1000 : performance.now(); // v6: 게임 시계 기준
       if (this._lastScanAt && nowMs - this._lastScanAt < 100 && this._noTargetCache !== undefined) {
         return this._noTargetCache;
       }
