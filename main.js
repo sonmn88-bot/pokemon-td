@@ -2073,7 +2073,8 @@ function initTitleCanvas() {
 
   let frame = 0;
   function loop() {
-    if (!document.getElementById('title-screen')?.classList.contains('active')) return;
+    const ts = document.getElementById('title-screen');
+    if (!ts?.classList.contains('active') || ts.classList.contains('scene')) return; // v7: 풍경 장면이 켜지면 예전 별빛 배경은 멈춤
     requestAnimationFrame(loop);
     frame++;
     if (frame % 2 === 1) return; // v28: 타이틀은 장식용이라 30fps (방치 시 배터리 절약)

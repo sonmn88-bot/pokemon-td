@@ -2457,3 +2457,65 @@ html.ui7 #boss-summon-bar .bs-fold { color:var(--cream) !important; }
   /* 보상 카드 고르기 칩: 다음 웨이브 버튼과 같은 줄에서 겹치던 것 → 왼쪽으로 */
   .pick-chip { left: 8px !important; transform: none !important; }
 }
+
+/* ===== v7 첫 화면 풍경 장면 (assets/title/scene.json 이 있을 때만 .scene) =====
+   구도(실제 게임 6개 분석): 하늘엔 로고만, 아래 1/3 풀밭에 포켓몬을 작게, 큰 버튼 하나를 가운데 아래에. 시선은 로고 → 포켓몬 → 버튼 */
+#title-screen.scene { background:#7fc4e8; }
+#title-screen.scene #title-canvas { display:none; }
+#title-screen.scene .ts-bg, #title-screen.scene .ts-stage { position:absolute; inset:0; will-change:transform; }
+#title-screen.scene .ts-img { position:absolute; max-width:none; user-select:none; pointer-events:none; }
+#title-screen.scene .ts-fx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#title-screen.scene .ts-rays { position:absolute; inset:-20% -10% 30% -10%; pointer-events:none; mix-blend-mode:screen;
+  background:repeating-linear-gradient(105deg, rgba(255,250,220,0) 0 7%, rgba(255,248,214,.16) 9%, rgba(255,250,220,0) 13%);
+  -webkit-mask-image:radial-gradient(70% 90% at 18% 0%, #000 10%, transparent 70%); mask-image:radial-gradient(70% 90% at 18% 0%, #000 10%, transparent 70%);
+  animation:tsRays 9s ease-in-out infinite alternate; }
+@keyframes tsRays { from { opacity:.55; transform:translateX(-2%) } to { opacity:1; transform:translateX(2%) } }
+#title-screen.scene .ts-veil { position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(8,30,28,.38) 100%), linear-gradient(180deg, transparent 70%, rgba(10,32,22,.28)); }
+#title-screen.scene .ts-pk { position:absolute; object-fit:contain; transform-origin:50% 100%; animation:tsIdle 2.4s ease-in-out infinite;
+  filter:drop-shadow(0 3px 3px rgba(20,50,20,.35)); }
+#title-screen.scene .ts-pk.flip { scale:-1 1; }
+@keyframes tsIdle { 0%,100% { transform:translateY(0) scaleY(1) } 45% { transform:translateY(-4%) scaleY(1.03) } 55% { transform:translateY(-4%) scaleY(1.03) } 80% { transform:translateY(0) scale(1.04,.96) } }
+#title-screen.scene .ts-walk { position:absolute; left:0; top:0; object-fit:contain; opacity:0; filter:drop-shadow(0 3px 3px rgba(20,50,20,.35)); }
+
+/* 로고: 하늘 위 가운데, 두꺼운 테두리 */
+#title-screen.scene .title-content { justify-content:flex-start; gap:0; padding:max(5vh,14px) 16px 0; }
+#title-screen.scene .title-poke-label { color:#ffe46b; letter-spacing:10px; font-size:clamp(11px,2.2vmin,18px);
+  text-shadow:0 2px 0 #2a5a8a, 0 0 2px #2a5a8a, 1px 1px 0 #2a5a8a, -1px -1px 0 #2a5a8a; }
+#title-screen.scene .title-logo { animation:tsLogoIn .9s .1s cubic-bezier(.2,1.4,.4,1) both, tsBreath 4s 1.2s ease-in-out infinite; position:relative; }
+#title-screen.scene .title-logo-td { font-size:clamp(46px,13vmin,104px) !important; letter-spacing:4px; line-height:.95;
+  background:linear-gradient(180deg,#fffbe8 0%,#ffe27a 55%,#ffb43a 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  -webkit-text-stroke:3px #24527a; paint-order:stroke fill; filter:drop-shadow(0 5px 0 #173a5a) drop-shadow(0 10px 14px rgba(0,40,60,.35)); text-shadow:none; }
+#title-screen.scene .title-logo-def { font-size:clamp(18px,4.6vmin,36px) !important; color:#fff; letter-spacing:8px; margin-top:2px;
+  -webkit-text-stroke:2px #24527a; paint-order:stroke fill; text-shadow:0 3px 0 #173a5a; }
+#title-screen.scene .title-logo::after { content:''; position:absolute; inset:0; pointer-events:none; mix-blend-mode:overlay;
+  background:linear-gradient(100deg, transparent 35%, rgba(255,255,255,.85) 50%, transparent 65%) -150% 0/60% 100% no-repeat; animation:tsShine 5s 2s ease-in-out infinite; }
+@keyframes tsShine { 0%,70% { background-position:-150% 0 } 100% { background-position:250% 0 } }
+@keyframes tsLogoIn { from { opacity:0; transform:translateY(-30px) scale(.85) } to { opacity:1; transform:none } }
+@keyframes tsBreath { 0%,100% { transform:scale(1) } 50% { transform:scale(1.02) } }
+#title-screen.scene .title-tagline { margin-top:8px; color:#fff; font-weight:800; font-size:clamp(12px,2.4vmin,15px); padding:4px 12px; border-radius:20px;
+  background:rgba(20,60,80,.38); text-shadow:0 1px 2px rgba(0,0,0,.4); }
+/* 버튼: 가운데 아래, 초록 큰 버튼 하나 */
+#title-screen.scene .title-start-btn { position:absolute; left:50%; bottom:max(15vh,56px); transform:translateX(-50%); min-width:200px; min-height:58px; justify-content:center;
+  font-size:20px; padding:12px 44px; color:#fff; border-radius:18px; text-shadow:0 2px 0 rgba(10,60,20,.6) !important;
+  background:linear-gradient(180deg,#9df07a 0%,#4cc94a 45%,#2c9a3a 100%) !important; border:3px solid #fff5c8 !important;
+  box-shadow:0 5px 0 #1d6b2b, 0 10px 24px rgba(10,50,20,.4) !important; animation:tsBtnIn .6s .5s ease both, tsPulse 1.8s 1.4s ease-in-out infinite !important; overflow:hidden; }
+#title-screen.scene .title-start-btn::after { content:''; position:absolute; inset:0; background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%) -150% 0/50% 100% no-repeat; animation:tsShine 3.2s 1.6s ease-in-out infinite; }
+#title-screen.scene .title-start-btn:active { transform:translateX(-50%) translateY(3px) !important; }
+@keyframes tsBtnIn { from { opacity:0; transform:translateX(-50%) translateY(20px) } to { opacity:1; transform:translateX(-50%) } }
+@keyframes tsPulse { 0%,100% { transform:translateX(-50%) scale(1) } 50% { transform:translateX(-50%) scale(1.04) } }
+#title-screen.scene .title-version { position:absolute; right:10px; bottom:max(6px, env(safe-area-inset-bottom)); color:rgba(255,255,255,.8); text-shadow:0 1px 2px rgba(0,0,0,.5); }
+@media (orientation: portrait) {
+  #title-screen.scene .title-content { padding-top:max(11vh,40px); }
+  #title-screen.scene .title-start-btn { bottom:max(13vh,72px); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #title-screen.scene .title-logo-td { font-size:clamp(40px,15vh,70px) !important; }
+  #title-screen.scene .title-start-btn { bottom:max(10vh,22px); min-height:50px; font-size:18px; }
+}
+@media (prefers-reduced-motion: reduce) { #title-screen.scene * { animation:none !important; } }
+#title-screen.scene .title-content { position:absolute !important; inset:0 !important; z-index:5; }
+#title-screen.scene .title-logo-td { color:transparent !important; -webkit-text-fill-color:transparent; }
+#title-screen.scene .title-logo-def { color:#fff !important; -webkit-text-fill-color:#fff; }
+#title-screen.scene .title-start-btn { color:#fff !important; }
+#title-screen.scene .title-logo-td { -webkit-text-fill-color:#ffd95c !important; color:#ffd95c !important; background:none !important; }

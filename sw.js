@@ -16,6 +16,7 @@ const ASSETS = [
   '/pokemon-td/motion.js',
   '/pokemon-td/pokedex.js',
   '/pokemon-td/main.js',
+  '/pokemon-td/title-scene.js',
   '/pokemon-td/leaderboard.js',
   '/pokemon-td/firebase-config.js',
   '/pokemon-td/ui-builders.js',
