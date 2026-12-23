@@ -517,10 +517,11 @@ class Enemy {
       // v3.6 상성 체감: 약점 공격은 초록·크게·'!', 열세는 회색·작게
       const src = this.engine._dmgSrc, eff = src && src.def && window.typeEffectiveness ? typeEffectiveness(src.def.type, this.typeTag) : 1;
       let size = dmg >= 30 ? 15 : dmg >= 10 ? 12 : 10;
+      const hpTop = this.y + (this.flyOffset || 0) - (this._standLift || 0) - this.size * 0.7 - 12; // v7 체력 막대 위에서 뜸 (겹침 방지)
       let color = armored ? '#8a8f99' : dmg >= 30 ? '#ff5252' : dmg >= 10 ? '#ffc24b' : '#fff';
       if (!armored && eff > 1) { size += 3; color = '#6dffa8'; } else if (!armored && eff < 1) { size -= 1; color = '#9aa3b2'; }
-      this.engine.spawnFloatingText(armored ? '방어' : `-${fmtNum(dmg)}${eff > 1 ? '!' : ''}`, this.x + (Math.random()*16-8), this.y - 14, color, { fontSize: size, life: 0.5 });
-      if (eff > 1 && !(this._effT > performance.now())) { this._effT = performance.now() + 2500; this.engine.spawnFloatingText('효과 굉장!', this.x, this.y - 30, '#6dffa8', { fontSize: 11, life: 0.8 }); }
+      this.engine.spawnFloatingText(armored ? '방어' : `-${fmtNum(dmg)}${eff > 1 ? '!' : ''}`, this.x + (Math.random()*16-8), hpTop - 4, color, { fontSize: size, life: 0.5 });
+      if (eff > 1 && !(this._effT > performance.now())) { this._effT = performance.now() + 2500; this.engine.spawnFloatingText('효과 굉장!', this.x, hpTop - 20, '#6dffa8', { fontSize: 11, life: 0.8 }); }
     }
 
     // 분노 (갸라도스)

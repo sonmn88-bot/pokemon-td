@@ -24,8 +24,9 @@
     shockJit: 2.6,     // 떨림 폭(월드 px)
     sparkPerSec: 26,   // 전기 불꽃 다시 만드는 횟수
   });
-  if (/[?&]ui=7/.test(location.search)) document.documentElement.classList.add('ui7'); // v7 화면 재질 시안
-  if (/[?&]big=1/.test(location.search)) { J.unitMinPx = 44; J.unitMaxScale = 2.6; }
+  // v7 1안이 기본: 화면 재질(놋쇠·법랑) + 포켓몬 크게. 주소에 ?ui=0 / ?big=0 이면 예전 모습(전후 비교용). 바닥 그림은 ?look=2(2b) 스위치
+  if (!/[?&]ui=0/.test(location.search)) document.documentElement.classList.add('ui7');
+  if (!/[?&]big=0/.test(location.search)) { J.unitMinPx = 44; J.unitMaxScale = 2.6; }
 
   // ---------- 1) 미리 줄인 그림 ----------
   const LOD = new Map();
