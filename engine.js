@@ -280,6 +280,7 @@ class GameEngine {
       ctx.restore();
     }
     if (this.selectedTower) { ctx.save(); this._xfGround(ctx, this.selectedTower.x, this.selectedTower.y); this._drawRange(ctx, this.selectedTower); ctx.restore(); }
+    for (const c of this._skillAreasNow()) { ctx.save(); this._xfGround(ctx, c.x, c.y); this._drawSkillArea(ctx, c); ctx.restore(); }
     if (this.selectedSlotIdx !== null && this.selectedTowerType) { const sl = this.towerSlots[this.selectedSlotIdx]; ctx.save(); this._xfGround(ctx, sl.x, sl.y); this._drawPreview(ctx); ctx.restore(); }
     ctx.setTransform(d, 0, 0, d, 0, 0);
     for (const p of this.particles) if (p instanceof RedFlash) p.draw(ctx);
@@ -620,6 +621,7 @@ class GameEngine {
       }
     }
     if (enemy._isKing) this.onKingDefeated && this.onKingDefeated();
+    if (enemy.isBoss && window.app && app._cardsBossKill) app._cardsBossKill(); // 카드 '보스 사냥꾼' → 달인
     // v28 (설계서 §5): 킬 골드가 웨이브에 따라 성장 (기본보상 × (1 + 웨이브/30))
     let baseReward = Math.max(1, Math.round(enemy.reward * (1.5 + this.pw / 20))); // v3.0: 처치 골드 상향 (웨이브10 기준 ×1.33→×2.0)
     if (this._vsGoldMul) baseReward = Math.round(baseReward * this._vsGoldMul); // v3.17 대전 배율 (반올림 뒤에 곱해야 초반 1~2골드 몹에도 적용됨)
@@ -697,6 +699,7 @@ class GameEngine {
     this.onWaveTimerChange && this.onWaveTimerChange(0, this.waveTimeLimit);
     this.onWaveTimeout && this.onWaveTimeout(0, this.enemies.length);
     this.onWaveComplete && this.onWaveComplete(this.currentWave, 0, true);
+    this._debtTick();
     if (!this.endless && this.currentWave >= this.totalWaves) this.triggerVictory();
     else this.onStateChange && this.onStateChange('idle');
   }
@@ -821,7 +824,7 @@ class GameEngine {
     this.state = 'idle';
     // v28 (설계서 §5): 웨이브 클리어 보너스 10 + 웨이브×1.5 (최대 150). 위험보너스는 이자와 역할이
     // 겹쳐서 제거 (단순화).
-    let bonus = Math.round(Math.min(220, Math.round(25 + this.pw * 3)) * paceMul(this.currentWave) * this._waveBonusTotal() * (this._vsGoldMul || 1)); // v3.0: 10+1.5w→25+3w · v3.5 카드 · v3.17 대전 배율
+    let bonus = Math.round(Math.min(220, Math.round(25 + this.pw * 3)) * paceMul(this.currentWave) * this._waveBonusTotal() * this._debtMul() * (this._vsGoldMul || 1)); // v3.0: 10+1.5w→25+3w · v3.5 카드 · v3.17 대전 배율
     if (this._nextWaveGoldMul) { bonus = Math.round(bonus * this._nextWaveGoldMul); this._nextWaveGoldMul = null; }
     this._peakFieldCount = 0;
     this.addGold(bonus);
@@ -829,16 +832,27 @@ class GameEngine {
     this.score = Math.round(this.currentWave * 12 + (this.killScore || 0));
     this.onScoreChange && this.onScoreChange(this.score);
     this.onWaveComplete && this.onWaveComplete(this.currentWave, bonus + interest, false);
+    this._debtTick();
     if (!this.endless && this.currentWave >= this.totalWaves) this.triggerVictory();
     else this.onStateChange && this.onStateChange('idle');
   }
 
   // v28: 이자 (설계서 §5) - 웨이브가 끝날 때 보유 골드 10당 1골드, 상한 30(+영웅 보너스, 최대 45).
   // "지금 뽑을까, 모아서 이자 받을까"를 매 웨이브 고민하게 만드는 장치. 클리어/시간초과 둘 다 지급.
+  // 카드 '외상': 지금 웨이브 수입(클리어 보너스 + 이자) 추정
+  _waveIncomeEstimate() {
+    const bonus = Math.min(220, Math.round(25 + this.pw * 3)) * paceMul(this.currentWave) * this._waveBonusTotal(true) * (this._vsGoldMul || 1);
+    const cc = this._cardMods ? this._cardMods.interestCap : 0;
+    const cap = Math.min(45 + (this._interestCeilBonus || 0) + cc, 30 + (this._interestCapBonus || 0) + cc);
+    return bonus + Math.min(cap, Math.floor(this.gold / 10)) * paceMul(this.currentWave);
+  }
+  _debtMul() { return (this._debtWaves || 0) > 0 ? 0.4 : 1; }
+  _debtTick() { if ((this._debtWaves || 0) > 0) this._debtWaves--; }
+
   // 웨이브 클리어 보너스 증가(황금 정원·빠른 정리·카드)는 전부 더해서 최대 +150%
-  _waveBonusTotal() {
-    const fast = this._fastClearBonus && (this._waveElapsed || 0) <= (this._waveLimitNow || this.waveTimeLimit) / 2 ? this._fastClearBonus : 0;
-    if (fast) this.spawnFloatingText && this.spawnFloatingText(`빠른 정리! 보너스 +${Math.round(fast * 100)}%`, this.camera.x, this.camera.y - (this.height/2 - 140)/this.camera.zoom, '#ffc24b');
+  _waveBonusTotal(quiet) {
+    const fast = !quiet && this._fastClearBonus && (this._waveElapsed || 0) <= (this._waveLimitNow || this.waveTimeLimit) / 2 ? this._fastClearBonus : 0;
+    if (fast && !quiet) this.spawnFloatingText && this.spawnFloatingText(`빠른 정리! 보너스 +${Math.round(fast * 100)}%`, this.camera.x, this.camera.y - (this.height/2 - 140)/this.camera.zoom, '#ffc24b');
     const add = ((this._waveBonusMul || 1) - 1) + fast + ((this._cardMods ? this._cardMods.waveGold : 1) - 1);
     return 1 + Math.min(1.5, add);
   }
@@ -848,7 +862,7 @@ class GameEngine {
     if (!cleared && (this._waveElapsed || 0) < 20) return 0;
     const cc = this._cardMods ? this._cardMods.interestCap : 0; // v3.5 카드 '저축왕'
     const cap = Math.min(45 + (this._interestCeilBonus || 0) + cc, 30 + (this._interestCapBonus || 0) + cc); // 토게피 '저축'은 끝값도 +15
-    const interest = Math.round(Math.min(cap, Math.floor(this.gold / 10)) * paceMul(this.currentWave)); // v6 웨이브 수 압축 보전
+    const interest = Math.round(Math.min(cap, Math.floor(this.gold / 10)) * paceMul(this.currentWave) * this._debtMul()); // v6 웨이브 수 압축 보전 · 외상
     if (interest > 0) {
       this.gold = Math.round(this.gold + interest); // 이자는 골드 배율(토게피 등) 미적용
       this.onGoldChange && this.onGoldChange(this.gold);
@@ -989,6 +1003,7 @@ class GameEngine {
     for (const p of this.particles) if (!(p instanceof RedFlash) && (p.x === undefined || inView(p))) safe(p);
 
     if (this.selectedTower) this._drawRange(ctx, this.selectedTower);
+    for (const c of this._skillAreasNow()) this._drawSkillArea(ctx, c);
     if (this.selectedSlotIdx !== null && this.selectedTowerType) this._drawPreview(ctx);
 
     ctx.restore();
@@ -1314,6 +1329,21 @@ class GameEngine {
     g.beginPath(); g.moveTo(cx - 16, cy - 5); g.lineTo(cx - 10, cy - 1); g.lineTo(cx - 12, cy + 6); g.stroke();
     g.beginPath(); g.moveTo(cx + 11, cy - 12); g.lineTo(cx + 15, cy - 5); g.stroke();
     return (this._pedestal = c);
+  }
+
+  // 스킬트리에서 고른 칸의 범위 (창이 열려 있을 때만)
+  _skillAreasNow() {
+    if (!this._skillArea || typeof document === 'undefined' || !document.querySelector('.skilltree-overlay')) return [];
+    const h = this.heroes && this.heroes[0];
+    return h && h.skillAreaCircles ? h.skillAreaCircles(this._skillArea, this) : [];
+  }
+  _drawSkillArea(ctx, c) {
+    ctx.save();
+    const g = ctx.createRadialGradient(c.x, c.y, c.r * 0.5, c.x, c.y, c.r);
+    g.addColorStop(0, 'rgba(167,139,250,0.03)'); g.addColorStop(1, 'rgba(167,139,250,0.2)');
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+    ctx.setLineDash([7, 5]); ctx.strokeStyle = 'rgba(196,181,253,0.95)'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
   }
 
   _drawRange(ctx, tower) {

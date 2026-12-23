@@ -539,10 +539,12 @@ Object.assign(App.prototype, {
     const brIcon = (bi, sz) => ICON(BR_IC[bi] || 'sparkle', sz) || ICON('sparkle', sz);
     const STATE_TXT = { have:'배움', can:'배울 수 있음', poor:'SP 부족', lock:'앞 칸 먼저', fork:'다른 쪽을 골랐어요' };
     let sel = null, resetArm = false;
+    const nIc = (n, sz) => ICON(n.ic, sz) || ICON('sparkle', sz);
+    const badge = (n, st) => st === 'fork' ? `<span class="st3-cost lk">${ICON('lock', 10)}</span>` : `<span class="st3-cost">${st === 'have' ? '✓' : n.cost}</span>`;
     const node = (n, color) => {
       const st = hero.skillNodeState(n);
       return `<button class="st3-node ${st}${n.cap ? ' cap' : ''}${sel === n.id ? ' sel' : ''}" data-id="${n.id}" style="--bc:${color}">
-          <span class="st3-name">${n.name}</span><span class="st3-cost">${st === 'have' ? '✓' : n.cost}</span></button>`;
+          <span class="st3-ic">${nIc(n, 18)}</span><span class="st3-name">${n.name}</span>${badge(n, st)}</button>`;
     };
     const render = () => {
       const keepScroll = overlay.querySelector('.st3-scroll')?.scrollTop || 0;
@@ -554,7 +556,7 @@ Object.assign(App.prototype, {
         return `<div class="st3-col" style="--bc:${b.color}">
             <div class="st3-head">${brIcon(bi, 16)}<b>${b.name}</b>${b.evo ? `<i class="${match ? 'on' : ''}">${match ? '×1.5' : EVO_NAMES[b.evo]}</i>` : ''}</div>
             ${node(t(1)[0], b.color)}
-            <div class="st3-fork"><span>둘 중 하나</span>${t(2).map(n => node(n, b.color)).join('')}</div>
+            <div class="st3-fork">${t(2).map(n => node(n, b.color)).join('<i class="st3-or">또는</i>')}</div>
             ${node(t(3)[0], b.color)}
             ${node(t(4)[0], b.color)}
           </div>`;
@@ -563,7 +565,7 @@ Object.assign(App.prototype, {
         const [a, c] = n.link || n.between;
         const st = hero.skillNodeState(n);
         return `<button class="st3-link ${st}${sel === n.id ? ' sel' : ''}" data-id="${n.id}" style="--ca:${tree.branches[a].color};--cb:${tree.branches[c].color}">
-            <span class="st3-dots"><i></i><i></i></span><span class="st3-name">${n.name}</span><span class="st3-cost">${st === 'have' ? '✓' : n.cost}</span></button>`;
+            <span class="st3-ic">${nIc(n, 18)}<span class="st3-dots"><i></i><i></i></span></span><span class="st3-name">${n.name}</span><span class="st3-cost">${st === 'have' ? '✓' : n.cost}</span></button>`;
       }).join('');
       const sn = sel && tree.nodes.find(n => n.id === sel);
       let detail;
@@ -572,8 +574,8 @@ Object.assign(App.prototype, {
         const where = sn.branch === 'link' ? `연결 · ${sn.between.map(i => tree.branches[i].name).join(' + ')} 2단계를 둘 다 찍으면 열림`
           : `${tree.branches[sn.branch].name} ${sn.tier}단계${sn.fork ? ' · 갈림길' : ''}${sn.cap ? ' · 대가형' : ''}`;
         const boost = sn.evo && sn.evo === hero.evolved ? ' · 진화 일치 ×1.5' : '';
-        detail = `<div class="st3-dhead"><b>${sn.name}</b><span>${where}${boost}</span></div>
-          <p>${sn.desc}</p>
+        detail = `<div class="st3-dhead">${nIc(sn, 20)}<b>${sn.name}</b><span>${where}${boost}</span></div>
+          <p>${sn.desc.replace('(맵에 표시)', '')}${sn.area ? ' <em class="st3-area">맵에 보라색 원으로 범위 표시</em>' : ''}</p>
           <button class="st3-learn" data-act="learn" ${st === 'can' ? '' : 'disabled'}>${st === 'can' ? `배우기 · ${sn.cost}SP` : STATE_TXT[st]}</button>`;
       } else detail = `<p class="st3-hint">칸을 누르면 효과가 보여요. 갈림길은 둘 중 하나만, 연결은 두 갈래 2단계를 찍으면 열려요.</p>`;
       const canReset = !hero._skillResetUsed && spent > 0;
@@ -591,6 +593,7 @@ Object.assign(App.prototype, {
         </div>
         <div class="st3-detail">${detail}</div>`;
       overlay.querySelector('.st3-scroll').scrollTop = keepScroll;
+      if (this.engine) this.engine._skillArea = sn && sn.area ? sn.area : null; // 고른 칸의 범위를 맵에 원으로
       overlay.querySelector('[data-act="close"]').onclick = () => overlay.remove();
       overlay.querySelectorAll('[data-id]').forEach(el => el.onclick = () => { sel = el.dataset.id; resetArm = false; render(); });
       const learn = overlay.querySelector('[data-act="learn"]');

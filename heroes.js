@@ -52,73 +52,73 @@ const SkillTrees = {
   pikachu: _tree(
     [{ name:'번개딜', color:'#ffd600' }, { name:'전기군단', color:'#f59e0b' }, { name:'감전제어', color:'#5b9dff' }],
     [
-      [ { id:'pk_crit',  name:'급소', desc:'기본공격 25% 확률로 2.2배 크리티컬', fx:{critChance:0.25, critMul:0.2} },
-        [ { id:'pk_chain', name:'연쇄번개', desc:'기본공격이 주변 적 2명에게 튕김(70%)', fx:{chainAtk:2} },
-          { id:'pk_snipe', name:'저격', desc:'사거리 +35%, 맨 앞 적에게 +30%, 뒤 적 1명 관통(60%)', fx:{atkRange:0.35, frontBonus:0.3, pierce:0.6} } ],
-        { id:'pk_bolt',  name:'낙뢰', desc:'기본공격 20% 확률로 광역 번개(60%·짧은 스턴)', fx:{lightning:0.20} },
-        { id:'pk_god',   name:'뇌신', desc:'영웅 공격력 +60%. 대신 모든 타워 공격력 -10%', fx:{atkDmg:0.6, globalDmg:-0.10} } ],
-      [ { id:'pk_spd',   name:'과충전', desc:'전기 타워 공격속도 +12%', fx:{elecSpeed:0.12} },
-        [ { id:'pk_rng',   name:'전자기장', desc:'전기 타워 사거리 +15%', fx:{elecRange:0.15} },
-          { id:'pk_series',name:'직렬 연결', desc:'120px 안에 다른 전기 타워가 2개 이상인 전기 타워는 공격력 +20%', fx:{series:0.2} } ],
-        { id:'pk_rx',    name:'연쇄 반응', desc:'전기 타워가 적을 잡으면 3초간 그 타워 공속 +8% (최대 4번). 처치가 몰리는 앞쪽에 두기', fx:{chainRx:0.08} },
-        { id:'pk_focus', name:'전력 집중', desc:'전기 타워 공격력 +40%. 대신 다른 타입 타워 -15%', fx:{elecDmg:0.4, otherDmg:-0.15} } ],
-      [ { id:'pk_stun',  name:'마비', desc:'기본공격·100만볼트 스턴 +0.3초', fx:{stunPlus:0.3} },
-        [ { id:'pk_field', name:'감속장', desc:'100만볼트 맞은 적 3초간 40% 감속', fx:{voltSlow:0.4} },
-          { id:'pk_static',name:'정전기', desc:'적을 잡을 때마다 100만볼트 쿨 -0.3초 (한 번 쿨 동안 최대 -5초)', fx:{staticCd:0.3} } ],
-        { id:'pk_store', name:'충전 보관', desc:'100만볼트를 안 쓰면 최대 2번까지 모아 뒀다 몰릴 때 연달아 씀', fx:{voltStore:2} },
-        { id:'pk_out',   name:'정전', desc:'100만볼트 범위 +30%·보스도 1.5초 스턴. 대신 100만볼트 쿨 +20%', fx:{voltRange:0.3, bossStun:1.5, voltCd:0.2} } ],
+      [ { id:'pk_crit', ic:'target',  name:'급소', desc:'기본공격 25% 확률로 2.2배 크리티컬', fx:{critChance:0.25, critMul:0.2} },
+        [ { id:'pk_chain', ic:'bolt', name:'연쇄번개', desc:'기본공격이 주변 적 2명에게 튕김(70%)', fx:{chainAtk:2} },
+          { id:'pk_snipe', ic:'range', area:{k:'heroAtk',mul:1.35}, name:'저격', desc:'사거리 +35%, 맨 앞 적에게 +30%, 뒤 적 1명 관통(60%)', fx:{atkRange:0.35, frontBonus:0.3, pierce:0.6} } ],
+        { id:'pk_bolt', ic:'electric',  name:'낙뢰', desc:'기본공격 20% 확률로 광역 번개(60%·짧은 스턴)', fx:{lightning:0.20} },
+        { id:'pk_god', ic:'crown',   name:'뇌신', desc:'영웅 공격력 +60%. 대신 모든 타워 공격력 -10%', fx:{atkDmg:0.6, globalDmg:-0.10} } ],
+      [ { id:'pk_spd', ic:'upgrade',   name:'과충전', desc:'전기 타워 공격속도 +12%', fx:{elecSpeed:0.12} },
+        [ { id:'pk_rng', ic:'range', area:{k:'elecTower'},   name:'전자기장', desc:'전기 타워 사거리 +15%', fx:{elecRange:0.15} },
+          { id:'pk_series', ic:'capsules', area:{k:'elec',r:120},name:'직렬 연결', desc:'가까이(맵에 표시)에 다른 전기 타워가 2개 이상 붙어 있는 전기 타워는 공격력 +20%', fx:{series:0.2} } ],
+        { id:'pk_rx', ic:'refresh',    name:'연쇄 반응', desc:'전기 타워가 적을 잡으면 3초간 그 타워 공속 +8% (최대 4번). 처치가 몰리는 앞쪽에 두기', fx:{chainRx:0.08} },
+        { id:'pk_focus', ic:'gem', name:'전력 집중', desc:'전기 타워 공격력 +40%. 대신 다른 타입 타워 -15%', fx:{elecDmg:0.4, otherDmg:-0.15} } ],
+      [ { id:'pk_stun', ic:'swirl',  name:'마비', desc:'기본공격·100만볼트 스턴 +0.3초', fx:{stunPlus:0.3} },
+        [ { id:'pk_field', ic:'net', area:{k:'volt'}, name:'감속장', desc:'100만볼트 맞은 적 3초간 40% 감속', fx:{voltSlow:0.4} },
+          { id:'pk_static', ic:'timer',name:'정전기', desc:'적을 잡을 때마다 100만볼트 쿨 -0.3초 (한 번 쿨 동안 최대 -5초)', fx:{staticCd:0.3} } ],
+        { id:'pk_store', ic:'capsule', name:'충전 보관', desc:'100만볼트를 안 쓰면 최대 2번까지 모아 뒀다 몰릴 때 연달아 씀', fx:{voltStore:2} },
+        { id:'pk_out', ic:'globe', area:{k:'volt',mul:1.3},   name:'정전', desc:'100만볼트 범위 +30%·보스도 1.5초 스턴. 대신 100만볼트 쿨 +20%', fx:{voltRange:0.3, bossStun:1.5, voltCd:0.2} } ],
     ],
-    [ { id:'pk_L01', name:'공명', between:[0,1], desc:'영웅 근처 180px 전기 타워 공속 +25%', fx:{resonance:0.25} },
-      { id:'pk_L12', name:'전류망', between:[1,2], desc:'100만볼트 맞은 적은 5초간 받는 피해 +20%', fx:{voltVuln:0.2} },
-      { id:'pk_L20', name:'번개 표식', between:[2,0], desc:'스턴된 적에게 영웅 기본공격 +40%', fx:{stunMark:0.4} } ]),
+    [ { id:'pk_L01', ic:'prism', area:{k:'hero',r:180}, name:'공명', between:[0,1], desc:'영웅 근처(맵에 표시) 전기 타워 공속 +25%', fx:{resonance:0.25} },
+      { id:'pk_L12', ic:'web', area:{k:'volt'}, name:'전류망', between:[1,2], desc:'100만볼트 맞은 적은 5초간 받는 피해 +20%', fx:{voltVuln:0.2} },
+      { id:'pk_L20', ic:'target', name:'번개 표식', between:[2,0], desc:'스턴된 적에게 영웅 기본공격 +40%', fx:{stunMark:0.4} } ]),
 
   // 토게피 — 경제 / 합성 운 / 행복의알
   togepi: _tree(
     [{ name:'경제', color:'#ffc24b' }, { name:'행운합성', color:'#34d399' }, { name:'응원', color:'#f48fb1' }],
     [
-      [ { id:'tg_gold',  name:'행운', desc:'모든 골드 획득 +12%', fx:{goldBonus:0.12} },
-        [ { id:'tg_int',   name:'저축', desc:'이자 상한 +15 (상한 끝값 45→60)', fx:{interestCap:15, capCeil:15} },
-          { id:'tg_invest',name:'즉시 투자', desc:'뽑기·타입 강화 비용 -8%', fx:{buyDiscount:0.08} } ],
-        { id:'tg_fast',  name:'빠른 정리', desc:'웨이브를 제한 시간 절반 안에 다 잡으면 그 웨이브 클리어 보너스 +60%', fx:{fastClear:0.6} },
-        { id:'tg_garden',name:'황금 정원', desc:'웨이브 클리어 보너스 +100%. 대신 처치 골드 -30%', fx:{waveBonus:1.0, killGold:-0.3} } ],
-      [ { id:'tg_pity',  name:'직감', desc:'숨은 천장 강화 (안 나온 계열 가중치 1.5→2.5배)', fx:{pityBoost:1.0} },
-        [ { id:'tg_coin',  name:'동전 수집', desc:'행운의 동전 가격 -50%', fx:{coinDiscount:0.5} },
-          { id:'tg_jump',  name:'대박', desc:'랜덤 합성 2등급 상승 확률 +5%p', fx:{jump:0.05} } ],
-        { id:'tg_recycle',name:'재활용', desc:'필드에 1웨이브 이상 있던 타워 판매 금액 +40%', fx:{recycle:0.4} },
-        { id:'tg_miracle',name:'기적', desc:'뮤 레시피에서 레전드 1개를 에픽 3개로 대신 + 2등급 상승 +5%p. 대신 랜덤 합성 재료가 4개', fx:{miracle:1, jump:0.05, mergeNeed:1} } ],
-      [ { id:'tg_dur',   name:'긴 응원', desc:'행복의알 지속시간 +4초', fx:{eggDur:4} },
-        [ { id:'tg_pow',   name:'열띤 응원', desc:'행복의알 공격력 효과 +10%p (모든 타워)', fx:{eggPower:0.10} },
-          { id:'tg_relay', name:'응원 릴레이', desc:'행복의알이 영웅 근처 220px 타워에만 걸리는 대신 효과 ×1.6', fx:{eggRelay:1.6} } ],
-        { id:'tg_clap',  name:'박수', desc:'행복의알 동안 영웅 근처 220px 타워 사거리 +15%', fx:{eggClap:0.15} },
-        { id:'tg_bless', name:'축복', desc:'행복의알 동안 모든 타워 공속 +30%. 대신 행복의알 쿨 +25%', fx:{eggSpeed:0.30, eggCd:0.25} } ],
+      [ { id:'tg_gold', ic:'coin',  name:'행운', desc:'모든 골드 획득 +12%', fx:{goldBonus:0.12} },
+        [ { id:'tg_int', ic:'bag',   name:'저축', desc:'이자 상한 +15 (상한 끝값 45→60)', fx:{interestCap:15, capCeil:15} },
+          { id:'tg_invest', ic:'sell',name:'즉시 투자', desc:'뽑기·타입 강화 비용 -8%', fx:{buyDiscount:0.08} } ],
+        { id:'tg_fast', ic:'timer',  name:'빠른 정리', desc:'웨이브를 제한 시간 절반 안에 다 잡으면 그 웨이브 클리어 보너스 +60%', fx:{fastClear:0.6} },
+        { id:'tg_garden', ic:'crown',name:'황금 정원', desc:'웨이브 클리어 보너스 +100%. 대신 처치 골드 -30%', fx:{waveBonus:1.0, killGold:-0.3} } ],
+      [ { id:'tg_pity', ic:'gem',  name:'직감', desc:'숨은 천장 강화 (안 나온 계열 가중치 1.5→2.5배)', fx:{pityBoost:1.0} },
+        [ { id:'tg_coin', ic:'luckycoin',  name:'동전 수집', desc:'행운의 동전 가격 -50%', fx:{coinDiscount:0.5} },
+          { id:'tg_jump', ic:'dice',  name:'대박', desc:'랜덤 합성 2등급 상승 확률 +5%p', fx:{jump:0.05} } ],
+        { id:'tg_recycle', ic:'refresh',name:'재활용', desc:'필드에 1웨이브 이상 있던 타워 판매 금액 +40%', fx:{recycle:0.4} },
+        { id:'tg_miracle', ic:'sparkle',name:'기적', desc:'뮤 레시피에서 레전드 1개를 에픽 3개로 대신 + 2등급 상승 +5%p. 대신 랜덤 합성 재료가 4개', fx:{miracle:1, jump:0.05, mergeNeed:1} } ],
+      [ { id:'tg_dur', ic:'medal',   name:'긴 응원', desc:'행복의알 지속시간 +4초', fx:{eggDur:4} },
+        [ { id:'tg_pow', ic:'upgrade',   name:'열띤 응원', desc:'행복의알 공격력 효과 +10%p (모든 타워)', fx:{eggPower:0.10} },
+          { id:'tg_relay', ic:'heart', area:{k:'hero',r:220}, name:'응원 릴레이', desc:'행복의알이 영웅 근처(맵에 표시) 타워에만 걸리는 대신 효과 ×1.6', fx:{eggRelay:1.6} } ],
+        { id:'tg_clap', ic:'trophy', area:{k:'hero',r:220},  name:'박수', desc:'행복의알 동안 영웅 근처(맵에 표시) 타워 사거리 +15%', fx:{eggClap:0.15} },
+        { id:'tg_bless', ic:'sparkle', name:'축복', desc:'행복의알 동안 모든 타워 공속 +30%. 대신 행복의알 쿨 +25%', fx:{eggSpeed:0.30, eggCd:0.25} } ],
     ],
-    [ { id:'tg_L01', name:'복리', between:[0,1], desc:'행운의 동전으로 고를 때 안 고른 후보는 판매 금액으로 받음', fx:{coinRefund:1} },
-      { id:'tg_L12', name:'응원단장', between:[1,2], desc:'메트로놈이 25% 확률로 무료 일반 뽑기 1번 더 (판당 5번)', fx:{metroPull:0.25} },
-      { id:'tg_L20', name:'축제', between:[2,0], desc:'행복의알 동안 처치 골드 +25%', fx:{eggGold:0.25} } ]),
+    [ { id:'tg_L01', ic:'capsules', name:'복리', between:[0,1], desc:'행운의 동전으로 고를 때 안 고른 후보는 판매 금액으로 받음', fx:{coinRefund:1} },
+      { id:'tg_L12', ic:'card', name:'응원단장', between:[1,2], desc:'메트로놈이 25% 확률로 무료 일반 뽑기 1번 더 (판당 5번)', fx:{metroPull:0.25} },
+      { id:'tg_L20', ic:'coin', name:'축제', between:[2,0], desc:'행복의알 동안 처치 골드 +25%', fx:{eggGold:0.25} } ]),
 
   // 이브이 — 한 방 / 빠르게 / 붙잡기. 고른 진화와 같은 갈래 1~3단계는 ×1.5
   eevee: _tree(
     [{ name:'불꽃', color:'#ff5722', evo:'flareon' }, { name:'전기', color:'#ffd600', evo:'jolteon' }, { name:'물', color:'#29b6f6', evo:'vaporeon' }],
     [
-      [ { id:'ev_f1',  name:'열정', desc:'기본공격 데미지 +15%', fx:{atkDmg:0.15} },
-        [ { id:'ev_f2',  name:'불꽃 송곳니', desc:'기본공격 20% 확률로 2배 크리티컬', fx:{critChance:0.20} },
-          { id:'ev_f2b', name:'잉걸불', desc:'기본공격이 2초 화상 (기본공격 50% 추가 피해)', fx:{ember:0.25} } ],
-        { id:'ev_f3',  name:'불씨', desc:'적응을 쓴 자리 120px가 4초간 불바다 (지나가는 적 화상). 길목에 서서 쓰기', fx:{emberField:1} },
-        { id:'ev_fc',  name:'부스터 각성', desc:'다재다능 중 기본공격이 광역(60px·60%). 대신 평소 공속 -15%', fx:{burstSplash:1, calmSpeed:-0.15} } ],
-      [ { id:'ev_j1',  name:'기민함', desc:'기본공격 속도 +18%', fx:{fireRate:0.18} },
-        [ { id:'ev_j2',  name:'방전', desc:'기본공격이 주변 적 2명에게 튕김(70%)', fx:{chainAtk:2} },
-          { id:'ev_j2b', name:'질주', desc:'다재다능 중 사거리 +40%, 기본공격 관통(뒤 1명 60%)', fx:{dashRange:0.4, dashPierce:0.6} } ],
-        { id:'ev_j3',  name:'몰이 타이밍', desc:'사거리 안에 적이 12마리 이상일 때 다재다능을 쓰면 지속 +3초', fx:{herdTime:3} },
-        { id:'ev_jc',  name:'쥬피썬더 각성', desc:'다재다능 쿨 -40%. 대신 지속 -1초', fx:{burstCd:0.4, burstDur:-1} } ],
-      [ { id:'ev_v1',  name:'물대포', desc:'기본공격이 적을 1.5초간 30% 감속', fx:{atkSlow:0.3} },
-        [ { id:'ev_v2',  name:'파도', desc:'적응 스킬 범위 +40%', fx:{skillRange:0.4} },
-          { id:'ev_v2b', name:'소용돌이', desc:'적응에 맞은 적(최대 8, 보스 제외)을 그중 가장 뒤 적 쪽으로 모음 (최대 80px 뒤로)', fx:{whirl:1} } ],
-        { id:'ev_v3',  name:'해류', desc:'적응에 맞은 적은 6초간 물 타워에 맞을 때마다 0.2초 묶임 (적마다 최대 1초)', fx:{current:1} },
-        { id:'ev_vc',  name:'샤미드 각성', desc:'적응에 맞은 적 5초간 받는 피해 +20%. 대신 적응 피해 -30%', fx:{vulnerable:0.2, adaptDmg:-0.3} } ],
+      [ { id:'ev_f1', ic:'fire',  name:'열정', desc:'기본공격 데미지 +15%', fx:{atkDmg:0.15} },
+        [ { id:'ev_f2', ic:'sword',  name:'불꽃 송곳니', desc:'기본공격 20% 확률로 2배 크리티컬', fx:{critChance:0.20} },
+          { id:'ev_f2b', ic:'flask', name:'잉걸불', desc:'기본공격이 2초 화상 (기본공격 50% 추가 피해)', fx:{ember:0.25} } ],
+        { id:'ev_f3', ic:'globe', area:{k:'hero',r:120},  name:'불씨', desc:'적응을 쓴 자리 주변(맵에 표시)이 4초간 불바다 (지나가는 적 화상). 길목에 서서 쓰기', fx:{emberField:1} },
+        { id:'ev_fc', ic:'crown',  name:'부스터 각성', desc:'다재다능 중 기본공격이 맞은 적 주변에도 60% 피해. 대신 평소 공속 -15%', fx:{burstSplash:1, calmSpeed:-0.15} } ],
+      [ { id:'ev_j1', ic:'dumbbell',  name:'기민함', desc:'기본공격 속도 +18%', fx:{fireRate:0.18} },
+        [ { id:'ev_j2', ic:'bolt',  name:'방전', desc:'기본공격이 주변 적 2명에게 튕김(70%)', fx:{chainAtk:2} },
+          { id:'ev_j2b', ic:'range', area:{k:'heroAtk',mul:1.4}, name:'질주', desc:'다재다능 중 사거리 +40%, 기본공격 관통(뒤 1명 60%)', fx:{dashRange:0.4, dashPierce:0.6} } ],
+        { id:'ev_j3', ic:'monster', area:{k:'heroAtk'},  name:'몰이 타이밍', desc:'사거리 안에 적이 12마리 이상일 때 다재다능을 쓰면 지속 +3초', fx:{herdTime:3} },
+        { id:'ev_jc', ic:'electric',  name:'쥬피썬더 각성', desc:'다재다능 쿨 -40%. 대신 지속 -1초', fx:{burstCd:0.4, burstDur:-1} } ],
+      [ { id:'ev_v1', ic:'water',  name:'물대포', desc:'기본공격이 적을 1.5초간 30% 감속', fx:{atkSlow:0.3} },
+        [ { id:'ev_v2', ic:'wave', area:{k:'adapt',mul:1.4},  name:'파도', desc:'적응 스킬 범위 +40%', fx:{skillRange:0.4} },
+          { id:'ev_v2b', ic:'swirl', area:{k:'adapt'}, name:'소용돌이', desc:'적응에 맞은 적(최대 8, 보스 제외)을 그중 가장 뒤 적 쪽으로 길을 따라 조금 끌어당겨 모음', fx:{whirl:1} } ],
+        { id:'ev_v3', ic:'net', area:{k:'adapt'},  name:'해류', desc:'적응에 맞은 적은 6초간 물 타워에 맞을 때마다 0.2초 묶임 (적마다 최대 1초)', fx:{current:1} },
+        { id:'ev_vc', ic:'gem',  name:'샤미드 각성', desc:'적응에 맞은 적 5초간 받는 피해 +20%. 대신 적응 피해 -30%', fx:{vulnerable:0.2, adaptDmg:-0.3} } ],
     ],
-    [ { id:'ev_L01', name:'증기', between:[0,1], desc:'다재다능이 끝날 때 주변 120px 폭발 (기본공격 ×3)', fx:{steam:3} },
-      { id:'ev_L12', name:'폭풍', between:[1,2], desc:'감속된 적에게 기본공격이 1명 더 튕김 (최대 3명)', fx:{storm:1} },
-      { id:'ev_L20', name:'수증기', between:[2,0], desc:'적응에 맞은 화상 적은 2초 스턴', fx:{vapor:1} } ]),
+    [ { id:'ev_L01', ic:'prism', area:{k:'hero',r:120}, name:'증기', between:[0,1], desc:'다재다능이 끝날 때 영웅 주변(맵에 표시) 폭발 (기본공격 ×3)', fx:{steam:3} },
+      { id:'ev_L12', ic:'web', name:'폭풍', between:[1,2], desc:'감속된 적에게 기본공격이 1명 더 튕김 (최대 3명)', fx:{storm:1} },
+      { id:'ev_L20', ic:'disc', area:{k:'adapt'}, name:'수증기', between:[2,0], desc:'적응에 맞은 화상 적은 2초 스턴', fx:{vapor:1} } ]),
 };
 // 수치를 ×1.5 하지 않는 효과 (켜기/끄기형)
 const SKILL_FLAG_FX = ['burstSplash','miracle','mergeNeed','emberField','whirl','current','steam','storm','vapor','voltStore','dashPierce'];
@@ -537,11 +537,31 @@ class Hero {
     const has = id => this.unlockedSkills.has(id);
     if (has(node.id)) return 'have';
     const tree = SkillTrees[this.id];
-    if (node.fork && tree.nodes.some(n => n.fork === node.fork && n.id !== node.id && has(n.id))) return 'fork';
+    if (node.fork && tree.nodes.some(n => n.fork === node.fork && n.id !== node.id && has(n.id))) {
+      // 카드 '두 갈래 길': 갈림길 하나는 양쪽 다 찍을 수 있음
+      const tw = window.app?.engine?._cards?.twoway ? 1 : 0;
+      const both = new Set(tree.nodes.filter(n => n.fork && has(n.id)).map(n => n.fork).filter(f => tree.nodes.filter(n => n.fork === f).every(n => has(n.id)))).size;
+      if (both >= tw) return 'fork';
+    }
     if (node.requires && !has(node.requires)) return 'lock';
     if (node.requiresAny && !node.requiresAny.some(has)) return 'lock';
     if (node.needs && !node.needs.every(ids => ids.some(has))) return 'lock';
     return this.skillPoints >= node.cost ? 'can' : 'poor';
+  }
+
+  // 스킬트리 창에서 고른 칸의 범위를 맵에 원으로 (engine._skillAreasNow)
+  skillAreaCircles(area, engine) {
+    const me = [{ x: this.x, y: this.y }], mul = area.mul || 1;
+    const elecs = engine.towers.filter(t => t.def?.type === 'electric');
+    switch (area.k) {
+      case 'hero': return me.map(p => ({ ...p, r: area.r }));
+      case 'heroAtk': return me.map(p => ({ ...p, r: this.attackRange * mul }));
+      case 'volt': return me.map(p => ({ ...p, r: (140 + this.level * 10) * (1 + this._skillVal('skillRange', 0) + this._skillVal('voltRange', 0)) * mul }));
+      case 'adapt': return me.map(p => ({ ...p, r: (140 + this.level * 8) * (1 + this._skillVal('skillRange', 0)) * mul }));
+      case 'elec': return elecs.map(t => ({ x: t.x, y: t.y, r: area.r }));
+      case 'elecTower': return elecs.map(t => ({ x: t.x, y: t.y, r: (t.range || 0) * 1.15 }));
+    }
+    return [];
   }
 
   spentSkillPoints() {

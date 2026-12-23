@@ -453,7 +453,7 @@ class App {
     const [bg, fg] = colors[level] || colors[140];
     el.style.background = bg; el.style.color = fg; el.style.border = `1px solid ${fg}`;
     const tw = this.engine?.towers.length || 0; // v3.10: 타워가 적으면 원인도 같이 알려줌
-    el.textContent = `필드 몬스터 ${count}/200` + (tw < 8 ? ` · 배치된 타워 ${tw}개뿐이에요` : ' · 200이 되면 게임 오버');
+    el.textContent = `필드 몬스터 ${count}/${this.engine.fieldGameOverAt}` + (tw < 8 ? ` · 배치된 타워 ${tw}개뿐이에요` : ` · ${this.engine.fieldGameOverAt}이 되면 게임 오버`);
     el.style.opacity = '1';
     clearTimeout(this._fieldWarnHideTimer);
     this._fieldWarnHideTimer = setTimeout(() => { if (el) el.style.opacity = '0'; }, 4000);
@@ -985,8 +985,10 @@ class App {
       this.missionTracker.check();
     };
     this.engine.onHeroEvolutionReady = (hero) => this.openEvolutionPicker(hero);
-    this.engine.onHeroEvolved = () => {
+    this.engine.onHeroEvolved = (hero) => {
       this.SFX.play('evolve'); // v4
+      const hb = document.querySelector('.hero-btn'); // 아래 이동 버튼도 진화한 모습으로
+      if (hb && hero) { const im = hb.querySelector('img'), src = window.HeroSpriteImages?.[hero.evolved]; if (im && src) im.src = src; const nm = hb.querySelector('.tower-btn-name'); if (nm) nm.textContent = hero.name; }
       if (this.missionTracker) { this.missionTracker.stats.heroEvolved = true; this.missionTracker.check(); }
     };
     this.engine.onComboChange = (count, mul) => {
@@ -1028,6 +1030,7 @@ class App {
     };
     this.engine.onWaveComplete = (wave, bonus, timedOut) => {
       this._megaWaveClear && this._megaWaveClear(wave);
+      this._cardsWaveEnd && this._cardsWaveEnd(timedOut); // 카드 '연승'
       if (wave % 3 === 0 && this._offerCards && !(window.Versus && Versus.active)) this._offerCards(wave); // v6: 원정 24웨이브 → 3웨이브마다 (판당 8장, 예전 9장과 비슷) // v3.5: 10웨이브마다 강화 카드 (대전은 versus.js가 시계 기준으로)
       // v28: 토게피 '황금알' - N웨이브마다 무료 프리미엄 뽑기
       const every = this.engine._freePullEvery || 0;
@@ -1045,7 +1048,7 @@ class App {
       // v3.10 위험 예고: 지금 필드 + 다음 웨이브 마릿수가 200에 닿으면 시작 전에 경고
       try {
         const nextN = generateWave(wave + 1).length, now = this.engine.enemies.length;
-        if (now + nextN >= 185) setTimeout(() => this.showWaveAnnounce(`위험: 다음 웨이브 +${nextN}마리 → 필드 ${now + nextN}/200 예상`, '#ff3b3b'), 400);
+        if (now + nextN >= this.engine.fieldGameOverAt - 15) setTimeout(() => this.showWaveAnnounce(`위험: 다음 웨이브 +${nextN}마리 → 필드 ${now + nextN}/${this.engine.fieldGameOverAt} 예상`, '#ff3b3b'), 400);
       } catch (_) {}
       if (!timedOut) {
         // v27-17: 웨이브 클리어 문구 다양화 (요청2) - 필드에 남은 적이 없으면 "완벽 클리어"

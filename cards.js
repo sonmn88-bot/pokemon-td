@@ -21,14 +21,18 @@ const hasMegaBase = e => e.towers.some(t => t.def && window.MEGA_OF?.[t.def.id])
 const hasHero = e => (e.heroes || []).length > 0;
 
 const CARD_DEFS = [];
+const POWER_PCT = [0, 25, 45, 45]; // '○○의 힘' 레벨별 공격력
+const STATUS_KEYS = ['burning','poisoned','slowed','stunned'];
+// 레벨·조건에 따라 이름이 바뀌는 카드 (힘 → 극의, 보스 사냥꾼 → 달인)
+const cardName = (c, lv, e) => (c.evoName && lv >= 3) ? c.evoName : (c.id === 'boss_dmg' && e && (e._bossHunt || 0) >= 5) ? '달인' : c.name;
 // ---- 타입별 카드 (6타입 × 4장) ----
 // v6: 수치 카드는 '힘'(노말)·'극의'(레전드)만 남기고, 사거리·강타·연사 18장을 타입별 규칙 카드 2장씩(12장)으로 교체.
 // 규칙 카드도 같은 등급의 수치 카드만큼 세게(타입 공격력 보너스를 함께 줌) → 판마다 빌드가 갈리되 전력은 비슷.
 const RULE_CARDS = {
   fire:     [ { k:'spread',  tier:'rare', name:'들불',     desc:lv => `화상 걸린 적이 쓰러지면 가장 가까운 적에게 불이 옮겨붙음 (연쇄 최대 ${Math.min(3, lv)}번) · 불꽃 공격력 +${Math.round(15 * LV_SCALE[lv])}%` },
-              { k:'heat',    tier:'epic', name:'열기',     desc:lv => `화상 폭발 범위 ${42 + 14 * lv}px (기본 42) · 불꽃 공격력 +${Math.round(20 * LV_SCALE[lv])}%` } ],
+              { k:'heat',    tier:'epic', name:'열기',     desc:lv => `화상 폭발 범위 +${Math.round(14 * lv / 42 * 100)}% · 불꽃 공격력 +${Math.round(20 * LV_SCALE[lv])}%` } ],
   water:    [ { k:'puddle',  tier:'rare', name:'젖은 땅',  desc:lv => `물 공격이 맞은 자리에 2초 웅덩이: 위의 적 10% 감속, 전기 피해 ×${(1.4 + 0.15 * lv).toFixed(2)}` },
-              { k:'tide',    tier:'epic', name:'해일',     desc:lv => `물 타워 10번째 공격마다 적을 길 뒤로 ${20 + 10 * lv}px 밀어냄 (보스 제외) · 물 공격력 +${Math.round(15 * LV_SCALE[lv])}%` } ],
+              { k:'tide',    tier:'epic', name:'해일',     desc:lv => `물 타워 10번째 공격마다 적을 길 뒤로 조금 밀어냄 (레벨이 오를수록 더 멀리, 보스 제외) · 물 공격력 +${Math.round(15 * LV_SCALE[lv])}%` } ],
   electric: [ { k:'chain',   tier:'rare', name:'연쇄 번개', desc:lv => `전기 타워 3번째 공격마다 옆 적 2마리에 ${Math.round(40 + 10 * lv)}% 피해가 튐` },
               { k:'surge',   tier:'epic', name:'과충전',   desc:lv => `웨이브 시작 후 ${4 + lv}초 동안 전기 공격 속도 ×2 · 전기 공격력 +${Math.round(15 * LV_SCALE[lv])}%` } ],
   grass:    [ { k:'sun',     tier:'rare', name:'광합성',   desc:lv => `공격을 쉰 시간만큼 다음 한 방이 강해짐 (최대 ×${(2 + 0.5 * lv).toFixed(1)})` },
@@ -41,21 +45,20 @@ const RULE_CARDS = {
 for (const ty of Object.keys(TYPE_KR)) {
   const K = TYPE_KR[ty], cond = e => hasType(e, ty);
   CARD_DEFS.push(
-    { id:`dmg_${ty}`,   tier:'common', tags:[ty], icon:ty, name:`${K}의 힘`,     desc:lv => `${K} 타워 공격력 +${Math.round(30 * LV_SCALE[lv])}%`, cond },
+    // v6 개편: '힘'(노말)과 '극의'(레전드)를 한 장으로 — 3레벨에 극의로 진화
+    { id:`dmg_${ty}`,   tier:'common', tags:[ty], icon:ty, name:`${K}의 힘`, max:3, evoName:`${K}의 극의`,
+      desc:lv => lv >= 3 ? `극의로 진화: ${K} 타워 공격력 +45% 에 ×1.3, 공격 속도 +10%` : `${K} 타워 공격력 +${POWER_PCT[lv]}%${lv === 2 ? ' (다음 레벨에 극의로 진화)' : ''}`, cond },
     ...RULE_CARDS[ty].map(r => ({ id:`r_${r.k}`, tier:r.tier, tags:[ty], icon:ty, name:r.name, desc:r.desc, cond })),
-    { id:`ult_${ty}`,   tier:'legend', tags:[ty], icon:ty, name:`${K}의 극의`,   desc:lv => `${K} 타워 공격력 ×${(1 + 0.6 * LV_SCALE[lv]).toFixed(2)}`, cond },
   );
 }
 // ---- 공용 카드 ----
 CARD_DEFS.push(
-  { id:'all_dmg',   tier:'common', tags:['all'],    icon:'upgrade', name:'총력전',       desc:lv => `모든 타워 공격력 +${Math.round(10 * LV_SCALE[lv])}%` },
-  { id:'interest',  tier:'common', tags:['gold'],   icon:'coin',    name:'저축왕',       desc:lv => `이자 상한 +${15 * lv}` },
+  { id:'all_dmg',   tier:'common', tags:['all'],    icon:'upgrade', name:'총력전',       max:3, desc:lv => `모든 타워 공격력 +${Math.round(10 * LV_SCALE[lv])}%, 필드에 타입이 4종 이상이면 +${Math.round(20 * LV_SCALE[lv])}%` },
+  { id:'thrift',    tier:'rare',   tags:['gold'],   icon:'coin',    name:'살림꾼',       max:2, desc:lv => `이자 상한 +${15 * lv} · 웨이브 클리어 보너스 +${30 * lv}%` },
   { id:'hero_dmg',  tier:'common', tags:['hero'],   icon:'medal',   name:'트레이너의 응원', desc:lv => `영웅 공격력 +${Math.round(30 * LV_SCALE[lv])}%`, cond:hasHero },
-  { id:'status',    tier:'common', tags:['status'], icon:'flask',   name:'지독한 상태이상', desc:lv => `화상·독·감속·스턴 지속 +${Math.round(50 * LV_SCALE[lv])}%` },
-  { id:'wave_gold', tier:'rare',   tags:['gold'],   icon:'coin',    name:'승리 수당',     desc:lv => `웨이브 클리어 보너스 +${Math.round(50 * LV_SCALE[lv])}%` },
+  { id:'status',    tier:'common', tags:['status'], icon:'flask',   name:'지독한 상태이상', max:3, desc:lv => `화상·독·감속·스턴 지속 +${Math.round(50 * LV_SCALE[lv])}% · 상태이상이 2개 이상 걸린 적에게 피해 +20%` },
   { id:'feed2',     tier:'rare',   tags:['mega'],   icon:'build',   name:'포식',         desc:lv => `먹이기 할 때 ${Math.min(60, 20 * lv)}% 확률로 ★ 2단계`, cond:hasMegaBase },
-  { id:'ball',      tier:'rare',   tags:['gold'],   icon:'net',     name:'볼 주머니',     desc:lv => `몬스터볼 웨이브당 +${2 * lv}회` },
-  { id:'boss_dmg',  tier:'rare',   tags:['boss'],   icon:'monster', name:'보스 사냥꾼',   desc:lv => `보스·엘리트에게 +${Math.round(40 * LV_SCALE[lv])}%` },
+  { id:'boss_dmg',  tier:'rare',   tags:['boss'],   icon:'monster', name:'보스 사냥꾼',   max:1, desc:() => `보스·엘리트에게 +40%. 이 카드를 든 뒤 보스를 5마리 잡으면 '달인'으로 진화해 +80%` },
   { id:'underdog',  tier:'epic',   tags:['all'],    icon:'capsule', name:'약자의 반란',   desc:lv => `노말·레어 타워 공격력 ×${(1 + 1.5 * LV_SCALE[lv]).toFixed(1)}`,
     cond:e => e.towers.some(t => t.def && (t.def.grade === 'normal' || t.def.grade === 'rare')) },
   { id:'resonance', tier:'epic',   tags:['mega'],   icon:'psychic', name:'메가 공명',     desc:lv => `메가 1마리당 같은 타입 타워 +${Math.round(15 * LV_SCALE[lv])}%`, cond:hasMega },
@@ -68,11 +71,23 @@ CARD_DEFS.push(
   { id:'master',    tier:'myth',   tags:['all'],    icon:'normal',  name:'포켓몬 마스터', desc:() => `필드에 6타입이 모두 있으면 전체 공격력 ×1.8`, max:1 },
   { id:'infinite',  tier:'myth',   tags:['hero'],   icon:'electric',name:'무한 동력',     desc:() => `영웅 스킬 쿨타임 ½ · 영웅 공격력 ×1.5`, max:1, cond:hasHero },
   { id:'doppel',    tier:'myth',   tags:['all'],    icon:'psychic', name:'도플갱어',     desc:() => `다음 카드 선택 때 3장 모두 획득`, max:1 },
+  // ---- v6 개편 새 카드: 도박(큰 효과 + 분명한 대가) · 진화 · 스킬트리 ----
+  { id:'glass',     tier:'epic',   tags:['all'],    kind:'gamble', icon:'target', name:'유리 대포',  max:1, desc:() => `모든 타워 공격력 +35%. 대신 필드 몬스터 한도 200 → 150` },
+  { id:'debt',      tier:'rare',   tags:['gold'],   kind:'gamble', icon:'coin',   name:'외상',      max:1, desc:() => `지금 웨이브 수입(클리어 보너스+이자)의 3배를 바로 받음. 대신 다음 4웨이브 수입 -60%` },
+  { id:'blood',     tier:'epic',   tags:['hero'],   kind:'gamble', icon:'heart',  name:'피의 계약',  max:1, desc:() => `영웅 공격력 ×2. 대신 영웅 스킬 쿨타임 +50%`, cond:hasHero },
+  { id:'allin',     tier:'rare',   tags:['all'],    kind:'gamble', icon:'dice',   name:'올인',      max:1, desc:() => `이번 카드는 효과 없음. 대신 다음 카드 2번은 3장 모두 에픽 이상` },
+  { id:'streak',    tier:'rare',   tags:['all'],    icon:'trophy', name:'연승',      max:1, desc:() => `웨이브를 시간 안에 다 잡을 때마다 모든 타워 공격력 +3% (최대 +15%). 시간을 넘기면 쌓인 것 절반` },
+  { id:'sp2',       tier:'epic',   tags:['hero'],   icon:'upgrade', name:'각성 촉진', max:1, desc:() => `영웅 스킬 포인트 +2`, cond:hasHero },
+  { id:'twoway',    tier:'legend', tags:['hero'],   icon:'compass', name:'두 갈래 길', max:1, desc:() => `스킬트리 갈림길 하나에서 안 고른 쪽도 찍을 수 있음`, cond:hasHero },
   // ---- 조합 카드: 두 계열 카드를 가지고 있으면 섞여 나옴 ----
+  { id:'steamx',    tier:'combo', tags:['fire','water'],    icon:'water',    name:'증기 폭발',   desc:() => `화상 걸린 적을 물 타워가 맞히면 화상을 터뜨려 가까운 적들에게 폭발 (그 공격의 50%)`, max:1, need:['fire','water'] },
+  { id:'swamp',     tier:'combo', tags:['water','grass'],   icon:'grass',    name:'늪',         desc:() => `감속된 적은 덩굴에 1.5배 오래 묶임 (최대 3초)`, max:1, need:['water','grass'] },
+  { id:'plasma',    tier:'combo', tags:['fire','electric'], icon:'electric', name:'플라즈마',    desc:() => `전기가 화상 걸린 적을 맞히면 화상이 다시 처음부터 + 잠깐 감전`, max:1, need:['fire','electric'] },
+  { id:'focus',     tier:'combo', tags:['psychic','normal'],icon:'psychic',  name:'집중',        desc:() => `노말 타워 사거리 안에 있는 에스퍼 타워 공격력 +30%`, max:1, need:['psychic','normal'] },
   { id:'wildfire',  tier:'combo', tags:['fire','grass'],    icon:'fire',     name:'산불',        desc:() => `불꽃·풀 타워 +25% · 화상/독 걸린 적은 모든 공격에 +30% 피해`, max:1, need:['fire','grass'] },
   { id:'shockwater',tier:'combo', tags:['electric','water'],icon:'electric', name:'감전수',      desc:() => `전기·물 타워 +25% · 감속된 적에게 전기 피해 +50%`, max:1, need:['electric','water'] },
   { id:'psybreak',  tier:'combo', tags:['psychic','boss'],  icon:'psychic',  name:'사이코 브레이크', desc:() => `보스가 잃은 체력 비율만큼 에스퍼 피해 증가 (최대 2배)`, max:1, need:['psychic','boss'] },
-  { id:'bond',      tier:'combo', tags:['mega','hero'],     icon:'medal',    name:'유대',        desc:() => `영웅 근처(200) 메가 공격력 +40% · 영웅 공격력 +30%`, max:1, need:['mega','hero'] },
+  { id:'bond',      tier:'combo', tags:['mega','hero'],     icon:'medal',    name:'유대',        desc:() => `영웅 근처 메가 공격력 +40% · 영웅 공격력 +30%`, max:1, need:['mega','hero'] },
   { id:'jackpot',   tier:'combo', tags:['gold'],            icon:'dice',     name:'잭팟',        desc:() => `도박 뽑기 비용 -30% · 이자 상한 +20`, max:1, need:['gold','gold'] },
 );
 
@@ -81,10 +96,11 @@ function cardMods(e) {
   const c = e._cards || {}, lv = id => c[id] || 0, S = id => LV_SCALE[lv(id)] || 0;
   const m = { typeDmg:{}, typeRng:{}, typeSpd:{}, typeUlt:{}, strike:{} };
   for (const ty of Object.keys(TYPE_KR)) {
-    m.typeDmg[ty] = 1 + 0.3 * S(`dmg_${ty}`);
     m.typeRng[ty] = 1;
-    m.typeSpd[ty] = 1;
-    m.typeUlt[ty] = 1 + 0.6 * S(`ult_${ty}`);
+    const pl = lv(`dmg_${ty}`);
+    m.typeDmg[ty] = 1 + POWER_PCT[Math.min(3, pl)] / 100;
+    m.typeUlt[ty] = pl >= 3 ? 1.3 : 1; // 극의
+    m.typeSpd[ty] = pl >= 3 ? 1.1 : 1;
     m.strike[ty] = 0;
   }
   // v6 규칙 카드 (레벨 = 0이면 꺼짐)
@@ -97,18 +113,22 @@ function cardMods(e) {
   m.heatR = R.heat ? 14 * R.heat : 0;
   if (lv('wildfire')) { m.typeDmg.fire += 0.25; m.typeDmg.grass += 0.25; }
   if (lv('shockwater')) { m.typeDmg.electric += 0.25; m.typeDmg.water += 0.25; }
-  m.allDmg = 1 + 0.1 * S('all_dmg');
+  m.allDmg = 1 + 0.1 * S('all_dmg') + (lv('glass') ? 0.35 : 0);
+  m.allDmg4 = 0.1 * S('all_dmg'); // 총력전: 4타입 이상이면 이만큼 더
+  m.streak = lv('streak') ? Math.min(5, e._streak || 0) * 0.03 : 0;
   m.allSpd = 1 + 0.15 * S('all_spd');
   m.underdog = 1 + 1.5 * S('underdog');
   m.resonance = 0.15 * S('resonance');
-  m.heroDmg = (1 + 0.3 * S('hero_dmg')) * (lv('infinite') ? 1.5 : 1) * (lv('bond') ? 1.3 : 1);
-  m.heroCd = Math.max(0.3, (1 - Math.min(0.6, 0.2 * S('hero_cd'))) * (lv('infinite') ? 0.5 : 1));
+  m.heroDmg = (1 + 0.3 * S('hero_dmg')) * (lv('infinite') ? 1.5 : 1) * (lv('bond') ? 1.3 : 1) * (lv('blood') ? 2 : 1);
+  m.heroCd = (1 - Math.min(0.6, 0.2 * S('hero_cd'))) * (lv('infinite') ? 0.5 : 1) * (lv('blood') ? 1.5 : 1); // 바닥 40%는 Hero._skillCd에서
   m.statusDur = 1 + 0.5 * S('status');
-  m.interestCap = 15 * lv('interest') + (lv('jackpot') ? 20 : 0);
-  m.waveGold = 1 + 0.5 * S('wave_gold');
+  m.multiStatus = lv('status') ? 1.2 : 1;
+  m.interestCap = 15 * lv('thrift') + (lv('jackpot') ? 20 : 0);
+  m.waveGold = 1 + 0.3 * lv('thrift');
   m.feed2 = Math.min(0.6, 0.2 * lv('feed2'));
-  m.ballExtra = 2 * lv('ball');
-  m.bossDmg = 1 + 0.4 * S('boss_dmg');
+  m.ballExtra = 0;
+  m.bossDmg = lv('boss_dmg') ? ((e._bossHunt || 0) >= 5 ? 1.8 : 1.4) : 1; // 달인
+  m.steamx = !!lv('steamx'); m.swamp = !!lv('swamp'); m.plasma = !!lv('plasma'); m.focus = !!lv('focus');
   m.stoneAdd = 0.2 * lv('stone');
   m.timestop = lv('timestop') ? 3 + 2 * lv('timestop') : 0;
   m.master = !!lv('master'); m.wildfire = !!lv('wildfire'); m.shockwater = !!lv('shockwater');
@@ -121,11 +141,14 @@ function applyCardsToTowers(e, towers) {
   const m = e._cardMods; if (!m) return;
   const megaByType = {};
   for (const t of towers) if (t.def?.mega) megaByType[t.def.type] = (megaByType[t.def.type] || 0) + 1;
-  const sixTypes = new Set(towers.map(t => t.def?.type)).size >= 6;
+  const kinds = new Set(towers.map(t => t.def?.type)).size, sixTypes = kinds >= 6;
+  const allMul = m.allDmg + (kinds >= 4 ? m.allDmg4 : 0) + (m.streak || 0);
+  const normals = m.focus ? towers.filter(t => t.def?.type === 'normal') : [];
   const hero = e.heroes && e.heroes[0];
   for (const t of towers) {
     const d = t.def; if (!d) continue;
-    let dmg = m.typeDmg[d.type] * m.typeUlt[d.type] * m.allDmg;
+    let dmg = m.typeDmg[d.type] * m.typeUlt[d.type] * allMul;
+    if (m.focus && d.type === 'psychic' && normals.some(n => (n.x - t.x) ** 2 + (n.y - t.y) ** 2 <= (n.range || n.def.range || 0) ** 2)) dmg *= 1.3; // 집중
     if (d.grade === 'normal' || d.grade === 'rare') dmg *= m.underdog;
     if (megaByType[d.type]) dmg *= 1 + m.resonance * megaByType[d.type];
     if (m.master && sixTypes) dmg *= 1.8;
@@ -162,6 +185,16 @@ function cardHitMul(e, en, src) {
   if (m.shockwater && src.def?.type === 'electric' && en.slowed > 0) mul *= 1.5;
   if (m.psybreak && en.isBoss && src.def?.type === 'psychic') mul *= 1 + Math.min(1, 1 - en.hp / en.maxHp);
   if (e._dmgStrike) mul *= e._dmgStrike;
+  if (m.multiStatus > 1 && STATUS_KEYS.filter(k => en[k] > 0).length >= 2) mul *= m.multiStatus; // 지독한 상태이상
+  const sty = src.def && src.def.type;
+  if (m.plasma && sty === 'electric' && en.burning > 0) { en.burning = Math.max(en.burning, 3); en.applyStatus('stun', 0.3, 0); } // 플라즈마
+  if (m.steamx && sty === 'water' && en.burning > 0 && !e._steamBusy) { // 증기 폭발: 화상을 터뜨림
+    en.burning = 0; e._steamBusy = true;
+    const d = (src.damage || 0) * 0.5;
+    for (const o of e.enemies) if (o !== en && !o.dead && !o.reachedEnd && (o.x - en.x) ** 2 + (o.y - en.y) ** 2 <= 60 * 60) o.takeDamage(d, 'special');
+    if (window.AoeBurst) e.particles.push(new AoeBurst(en.x, en.y, 60, '#e0e0e0'));
+    e._steamBusy = false;
+  }
   // v6 규칙 카드: 맞는 순간
   const R = m.rule;
   if (R) {
@@ -170,7 +203,12 @@ function cardHitMul(e, en, src) {
     if (R.tk && ty === 'psychic' && src._tkTarget === en) mul *= 1.3 + 0.1 * R.tk;
     if (R.puddle && ty === 'electric' && RULES.inPuddle(e, en)) mul *= 1.4 + 0.15 * R.puddle;
     if (R.puddle && ty === 'water') RULES.addPuddle(e, en, src);
-    if (R.vine && ty === 'grass' && !(src._vineCd > 0)) { src._vineCd = 6; en.applyStatus('stun', en.isBoss ? 0.5 : 1 + 0.25 * R.vine, 0); }
+    if (R.vine && ty === 'grass' && !(src._vineCd > 0)) {
+      src._vineCd = 6;
+      const vd = en.isBoss ? 0.5 : 1 + 0.25 * R.vine;
+      if (m.swamp && en.slowed > 0 && !en.isBoss) en.stunned = Math.max(en.stunned || 0, Math.min(3, vd * 1.5)); // 늪
+      else en.applyStatus('stun', vd, 0);
+    }
   }
   return mul;
 }
@@ -296,12 +334,12 @@ Object.assign(App.prototype, {
     const picks = [];
     for (let k = 0; k < 3; k++) {
       // 등급 먼저 → 그 등급에서 계열 가중치로 카드
-      const forceRare = (k === 0 && guaranteeRare);
+      const forceRare = (k === 0 && guaranteeRare), allIn = (e._allIn || 0) > 0; // 올인: 3장 모두 에픽 이상
       let tier;
       const combos = avail.filter(c => c.tier === 'combo' && !picks.includes(c));
       if (combos.length && GachaRng.rand() < 0.12) tier = 'combo';
       else {
-        const tiers = TIER_ORDER.filter(t => !(forceRare && t === 'common'));
+        const tiers = TIER_ORDER.filter(t => !(forceRare && t === 'common') && !(allIn && (t === 'common' || t === 'rare')));
         let r = GachaRng.rand() * tiers.reduce((a, t) => a + tierW[t], 0);
         tier = tiers[tiers.length - 1];
         for (const t of tiers) { r -= tierW[t]; if (r <= 0) { tier = t; break; } }
@@ -322,8 +360,9 @@ Object.assign(App.prototype, {
       picks.push(pick);
     }
     // v6: 규칙 카드(r_*)가 한 장도 없으면 마지막 자리를 규칙 카드로 (필드에 있는 타입 우선) — 초반에도 새 카드가 보이게
-    if (picks.length === 3 && !picks.some(c => c.id.startsWith('r_'))) {
-      const rules = avail.filter(c => c.id.startsWith('r_') && !picks.includes(c));
+    const special = c => c.id.startsWith('r_') || c.tier === 'combo' || c.kind === 'gamble';
+    if (picks.length === 3 && !picks.some(special) && !((e._allIn || 0) > 0)) { // 3장 중 1장은 규칙·조합·도박
+      const rules = avail.filter(c => special(c) && c.tier !== 'combo' && !picks.includes(c));
       const onField = rules.filter(c => c.tags.some(t => fieldTypes[t]));
       const pool = onField.length ? onField : rules;
       if (pool.length) { const slot = guaranteeRare ? 2 : (picks.findIndex(c => c.tier === 'common') >= 0 ? picks.map(c => c.tier).lastIndexOf('common') : 2); picks[slot] = pool[Math.floor(GachaRng.rand() * pool.length)]; }
@@ -364,13 +403,14 @@ Object.assign(App.prototype, {
     ov.innerHTML = `<div class="co-head"><span class="co-kicker">웨이브 ${e.currentWave} 보상</span><b>${e._cardDoppel ? '도플갱어 — 3장 모두 획득' : '강화 카드 1장 선택'}</b>
         <small>카드를 고를수록 몬스터 체력이 적응해요 <em>+${adapt}%</em> → <em>+${Math.round((Math.pow(1 + ADAPT_PER_CARD, e._cardCount + 1) - 1) * 100)}%</em></small></div>
       <div class="co-row">${cards.map((c, i) => {
-        const T = CARD_TIERS[c.tier], lv = (e._cards[c.id] || 0) + 1;
-        return `<button class="co-card" data-i="${i}" data-tier="${c.tier}" style="--tc:${T.color}">
+        const lv = (e._cards[c.id] || 0) + 1, evo = c.evoName && lv >= 3;
+        const T = evo ? { name:'진화', color:CARD_TIERS.legend.color } : CARD_TIERS[c.tier]; // 힘 → 극의는 레전드 색으로
+        return `<button class="co-card" data-i="${i}" data-tier="${evo ? 'legend' : c.tier}" style="--tc:${T.color}">
           <span class="co-tier">${T.name}${lv > 1 ? `<i>Lv ${lv}</i>` : ''}</span>
           <span class="co-icon">${ICON(c.icon, 40)}</span>
-          <b class="co-name">${c.name}</b>
+          <b class="co-name">${cardName(c, lv, e)}</b>
           <span class="co-desc">${String(c.desc(lv)).replace(/([+\-×]?\d+(?:\.\d+)?(?:%p|%|배|초|회)?)/g, '<em>$1</em>')}</span>
-          <span class="co-tags">${c.tags.filter(t => t !== 'all').map(t => `<i>${TYPE_KR[t] || { gold:'경제', hero:'영웅', mega:'메가', status:'상태이상', boss:'보스' }[t] || t}</i>`).join('')}</span>
+          <span class="co-tags">${c.kind === 'gamble' ? '<i class="gb">도박</i>' : ''}${c.tags.filter(t => t !== 'all').map(t => `<i>${TYPE_KR[t] || { gold:'경제', hero:'영웅', mega:'메가', status:'상태이상', boss:'보스' }[t] || t}</i>`).join('')}</span>
         </button>`; }).join('')}</div>
       <div class="co-actions">
         <button class="co-btn reroll" ${e.gold < rerollCost ? 'disabled' : ''}>${ICON('refresh', 16)}다시 뽑기 <span class="co-cost">${rerollCost ? ICON('coin', 14) + rerollCost : '무료'}</span></button>
@@ -378,7 +418,8 @@ Object.assign(App.prototype, {
         <button class="co-btn skip" title="몬스터 체력 적응이 오르지 않고, 다음 카드에 희귀 이상이 확정으로 나와요"><span class="co-skip-main">건너뛰기 <span class="co-cost">+${ICON('coin', 14)}${skipGold}</span></span><small class="co-skip-sub">적응 없음 · 다음 카드 희귀 이상</small></button>
       </div>`;
     document.getElementById('game-screen').appendChild(ov);
-    const close = () => { ov._chip && ov._chip.remove(); ov.remove(); this._cardOpen = false;
+    const allInOffer = (e._allIn || 0) > 0;
+    const close = () => { ov._chip && ov._chip.remove(); ov.remove(); this._cardOpen = false; if (allInOffer && e._allIn > 0) e._allIn--;
       if (this._cardQueue > 0) { this._cardQueue--; const cs = this._rollCards(false); if (cs.length) { this._cardOpen = true; this._showCardOverlay(cs); return; } } /* 쌓인 카드 바로 이어서 */ if (!(window.Versus && Versus.active) && !this.engine.running) this.engine.start(); if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } };
     ov.querySelectorAll('.co-card').forEach(b => b.onclick = () => {
       if (e._cardDoppel) { e._cardDoppel = false; cards.forEach(c => this._takeCard(c)); }
@@ -401,10 +442,20 @@ Object.assign(App.prototype, {
     e._cardCommonStreak = c.tier === 'common' ? e._cardCommonStreak + 1 : 0;
     e._cardMods = cardMods(e);
     if (c.id === 'doppel') e._cardDoppel = true;
+    if (c.id === 'allin') e._allIn = 2;
+    if (c.id === 'streak') e._streak = 0;
+    if (c.id === 'boss_dmg') e._bossHunt = 0;
+    if (c.id === 'glass') { e.fieldGameOverAt = 150; e.fieldWarnLevels = [100, 120, 135]; } // 유리 대포 (대가)
+    if (c.id === 'debt') { // 외상: 지금 수입 3배, 다음 4웨이브 수입 -60%
+      const g = Math.round(e._waveIncomeEstimate() * 3);
+      e.addGold(g); e._debtWaves = 4;
+      setTimeout(() => this.showWaveAnnounce(`외상 +${g}g · 다음 4웨이브 수입 -60%`, '#ffc24b'), 600);
+    }
+    if (c.id === 'sp2') for (const h of e.heroes || []) { h.skillPoints += 2; this.buildHeroSkillBar && this.buildHeroSkillBar(); }
     if (c.id === 'clone') this._cardClone();
     window.applyTowerSynergies && window.applyTowerSynergies(e.towers);
     this.SFX && this.SFX.play(c.tier === 'legend' || c.tier === 'myth' ? 'pull_epic' : 'buy');
-    this.showWaveAnnounce(`${c.name}${e._cards[c.id] > 1 ? ' Lv' + e._cards[c.id] : ''}!`, CARD_TIERS[c.tier].color);
+    this.showWaveAnnounce(`${cardName(c, e._cards[c.id], e)}${e._cards[c.id] > 1 ? ' Lv' + e._cards[c.id] : ''}!`, CARD_TIERS[c.tier].color);
     this._refreshCardHud();
   },
 
@@ -417,6 +468,21 @@ Object.assign(App.prototype, {
     const s = e.towerSlots[i], t = window._createGachaTower(d, s.x, s.y, e);
     t._evolveGlowTimer = 1.2;
     s.occupied = true; s.tower = t; e.towers.push(t);
+  },
+
+  // 웨이브가 끝날 때 (main.js onWaveComplete): 연승 쌓기/절반
+  _cardsWaveEnd(timedOut) {
+    const e = this.engine; if (!e || !e._cards) return;
+    if (e._cards.streak) {
+      const before = e._streak || 0;
+      e._streak = timedOut ? Math.floor(before / 2) : Math.min(5, before + 1);
+      if (e._streak !== before) { e._cardMods = cardMods(e); window.applyTowerSynergies && window.applyTowerSynergies(e.towers); }
+    }
+  },
+  _cardsBossKill() {
+    const e = this.engine; if (!e || !e._cards || !e._cards.boss_dmg) return;
+    e._bossHunt = (e._bossHunt || 0) + 1;
+    if (e._bossHunt === 5) { e._cardMods = cardMods(e); this.showWaveAnnounce('보스 사냥꾼 → 달인! 보스·엘리트 +80%', '#ffc24b'); }
   },
 
   _refreshCardHud() {
@@ -435,7 +501,7 @@ Object.assign(App.prototype, {
     const ids = Object.keys(e._cards || {});
     ov.innerHTML = `<div class="co-head"><b>내 강화 카드 ${e._cardCount}장</b><small>몬스터 적응 체력 +${Math.round((Math.pow(1 + ADAPT_PER_CARD, e._cardCount) - 1) * 100)}% · 탭해서 닫기</small></div>
       <div class="cl-grid">${ids.map(id => { const c = CARD_DEFS.find(x => x.id === id), T = CARD_TIERS[c.tier], lv = e._cards[id];
-        return `<div class="cl-item" style="--tc:${T.color}"><span class="cl-ic">${ICON(c.icon, 24)}</span><div><b>${c.name}${lv > 1 ? ' Lv' + lv : ''}</b><small>${c.desc(lv)}</small></div></div>`; }).join('') || '아직 없어요'}</div>`;
+        return `<div class="cl-item" style="--tc:${T.color}"><span class="cl-ic">${ICON(c.icon, 24)}</span><div><b>${cardName(c, lv, e)}${lv > 1 ? ' Lv' + lv : ''}</b><small>${c.desc(lv)}</small></div></div>`; }).join('') || '아직 없어요'}</div>`;
     ov.onclick = () => ov.remove();
     document.getElementById('game-screen').appendChild(ov);
   },

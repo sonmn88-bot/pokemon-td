@@ -2232,15 +2232,26 @@ body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.op
 .st3-node.poor .st3-cost, .st3-link.poor .st3-cost { background:#4b5163; color:#cfd5e6; }
 .st3-node.lock, .st3-link.lock { color:#6d7489; background:#11151f; border-color:rgba(255,255,255,.07); }
 .st3-node.lock .st3-cost, .st3-link.lock .st3-cost, .st3-node.fork .st3-cost { background:#2a3042; color:#7d8499; }
-.st3-node.fork { color:#555c70; background:#0f121a; border-color:rgba(255,255,255,.05); }
-.st3-node.fork .st3-name { text-decoration:line-through; }
+.st3-node.fork { color:#5d6478; background:#0f121a; border-color:rgba(255,255,255,.05); }
+.st3-node.fork .st3-ic { opacity:.35; filter:grayscale(1); }
+.st3-cost.lk { background:#232838 !important; padding:0 2px; }
+.st3-cost.lk .ic { opacity:.8; }
 .st3-node.sel, .st3-link.sel { outline:2px solid #fff; outline-offset:1px; }
 /* 갈림길: 두 칸 나란히, 점선 상자 */
-.st3-fork { position:relative; z-index:1; display:flex; gap:4px; padding:4px; border-radius:13px; border:1px dashed color-mix(in srgb, var(--bc) 60%, transparent); background:#0f131d; }
-.st3-fork > span { position:absolute; top:-7px; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:8.5px; font-weight:800; padding:0 4px; border-radius:6px; background:#0b0e16; color:var(--bc); z-index:2; }
-.st3-fork .st3-node { flex:1 1 0; min-width:0; justify-content:center; text-align:center; padding:6px 3px 3px; }
-.st3-fork .st3-name { font-size:10.5px; }
-.st3-fork .st3-cost { position:absolute; top:-6px; right:-4px; min-width:15px; height:15px; font-size:9px; padding:0 3px; }
+.st3-fork { position:relative; z-index:1; display:flex; align-items:stretch; gap:3px; padding:4px; border-radius:13px; border:1px dashed color-mix(in srgb, var(--bc) 60%, transparent); background:#0f131d; }
+.st3-or { flex:none; align-self:center; font-style:normal; font-size:8.5px; font-weight:800; color:var(--bc); writing-mode:vertical-rl; letter-spacing:1px; opacity:.9; }
+.st3-fork .st3-node { flex:1 1 0; min-width:0; display:grid; grid-template-columns:auto auto; grid-template-areas:"ic cost" "nm nm"; justify-content:center; justify-items:center; align-items:center; gap:2px 4px; text-align:center; padding:4px 2px; }
+.st3-fork .st3-ic { grid-area:ic; } .st3-fork .st3-cost { grid-area:cost; } .st3-fork .st3-name { grid-area:nm; }
+.st3-fork .st3-name { font-size:10px; line-height:1.15; }
+.st3-fork .st3-cost { min-width:15px; height:14px; font-size:9px; padding:0 3px; border-radius:7px; }
+.st3-fork .st3-ic .ic { width:15px; height:15px; }
+.st3-ic { flex:none; display:flex; align-items:center; position:relative; }
+.st3-node { justify-content:flex-start; }
+.st3-node .st3-name { flex:1; min-width:0; }
+.st3-fork .st3-node .st3-name { flex:none; }
+.st3-link .st3-dots { position:absolute; right:-4px; bottom:-3px; }
+.st3-dhead .ic { align-self:center; }
+.st3-area { font-style:normal; font-size:10.5px; color:#c4b5fd; white-space:nowrap; }
 .st3-links { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; position:relative; padding-top:10px; border-top:1px solid rgba(255,255,255,.08); }
 .st3-ltitle { position:absolute; top:-7px; left:50%; transform:translateX(-50%); font-size:9.5px; font-weight:800; padding:0 6px; color:#c4b5fd; background:#0b0e16; }
 .st3-link { --bc:#c4b5fd; border-color:rgba(196,181,253,.25); }
@@ -2266,6 +2277,7 @@ body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.op
   .st3-head { min-height:20px; padding:0 2px 3px; font-size:11.5px; }
   .st3-col::before { top:22px; }
   .st3-fork { padding:3px; } .st3-links { padding-top:8px; }
+  .st3-col { gap:4px; } .st3-node, .st3-link { padding:3px 5px; gap:3px; } .st3-name { font-size:11px; }
   .st3-detail { position:absolute; right:calc(100% + 8px); bottom:calc(var(--bar-h) + 8px); width:min(250px, 30vw); border-radius:14px; border-bottom:1px solid rgba(255,255,255,.12);
     box-shadow:0 8px 28px rgba(0,0,0,.55); padding:8px 10px 10px; }
   .st3-detail p { margin:3px 0 7px; font-size:11.5px; line-height:1.35; }
@@ -2273,3 +2285,7 @@ body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.op
 }
 .skill-btn[data-charges]::before { content:'×' attr(data-charges); position:absolute; top:-6px; left:-6px; z-index:3; min-width:20px; height:20px; padding:0 4px; border-radius:10px;
   display:grid; place-items:center; font-size:11px; font-weight:900; background:#ffd600; color:#1a1300; box-shadow:0 2px 6px rgba(0,0,0,.5); }
+.co-tags i.gb { color:#ff9e80; border-color:rgba(255,112,67,.45); }
+/* 내 강화 카드 목록: 맵 위에서도 읽히게 불투명 칸 + 어두운 바탕 */
+.card-overlay.card-list { background: rgba(6,8,14,.82) !important; }
+.card-list .cl-item { background: #161b28 !important; }
