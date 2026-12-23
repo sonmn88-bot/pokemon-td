@@ -2418,3 +2418,11 @@ html.ui7.ui7-ring_skill #game-screen .skill-btn.on-cooldown { background:url(ass
 html.ui7.ui7-medallion #game-screen .hud-cell > img.ic { background:url(assets/ui/medallion.png) center/100% 100% no-repeat !important; box-shadow:none !important; }
 html.ui7.ui7-well #game-screen .tower-btn-emoji { background:url(assets/ui/well.png) center/100% 100% no-repeat !important; box-shadow:none !important; }
 html.ui7.ui7-shelf #game-screen #tower-bar::before { height:12px; top:-4px; background:url(assets/ui/shelf.png) center/auto 100% repeat-x; opacity:1; }
+/* v7 합성창: 붙어 있는 위 제목줄·아래 버튼줄의 예전 검은 바탕 → 창 재질 색으로 */
+html.ui7 .merge-overlay > .mg-head { background: linear-gradient(180deg, #22495a, #1d4452) !important; }
+html.ui7 .merge-overlay .mg-actions { background: linear-gradient(180deg, rgba(17,44,54,0), #112c36 30%) !important; }
+html.ui7 .st3-head { background: #173b47 !important; }
+/* v7 영웅 선택 화면: 화면보다 길면 버튼이 납작해지거나 아래가 잘리던 것 → 줄어들지 않고 스크롤, 짧으면 그대로 가운데 */
+#map-select-screen.active { overflow-y: auto; justify-content: safe center; }
+#map-select-screen > * { flex-shrink: 0; }
+@media (max-height: 860px) { #map-select-screen.active { gap: 10px !important; padding-top: 56px !important; } }

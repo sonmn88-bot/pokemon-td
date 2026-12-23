@@ -167,6 +167,8 @@ James가 읽는 글은 한국어, 결론 먼저. PC·세션 얘기 없이 결과
 coin, wave, medal, monster, dice, compass, target, chart, pause, upgrade(강화 상점), capsule(소환), capsules(10연), flask(합성), dumbbell·web(주문), card(카드), gem(메가스톤) — 이름 그대로 assets/icons/ 에 덮어쓰기.
 - 스킬트리 아이콘 중 다시 그릴 것: ev_j2b(질주, 모양이 안 읽힘), ev_j3(몰이 타이밍, 눈알 덩어리처럼 보임), pk_snipe(저격, 뜻이 안 읽힘)
 - 소품 다시 그릴 것: bush_tall(회색으로 바램), bush_wide(검은 실루엣), mush_purple(갓 양옆이 잘림)
+- 위 막대 아이콘 다시 그릴 것 (고쳐질 때까지 예전 그림·글리프 그대로): dice(윗면 옆이 깨져 구멍이 남 → 예전 dice.png 유지), chart·compass(뒤에 회색 찌꺼기가 남음 → 코드 글리프 유지). pause는 18px에서 놋쇠 막대가 가늘어 흰 글리프가 더 잘 읽혀 글리프 유지.
+- 화면 재질 9장(12-23 확인): 게임 크기에서 비교한 결과 shelf만 씀(assets/ui/manifest.json = ["shelf"]). 나머지는 지금 CSS 재질 유지 — pill_9s·panel_9s·btn_*_9s는 9칸 테두리가 12~14px로 두꺼워 위 막대 칸이 서로 겹치고(시간 칸이 배속 버튼 밑으로) 아래 버튼·정보창 버튼이 잘림, btn_go_9s는 진한 녹색 액자라 '다음 웨이브'가 덜 띔, medallion·well은 아이콘 둘레에 어두운 고리가 생겨 아이콘이 작고 어둡게 보임, ring_skill은 강화 버튼의 금색이 사라짐. 다시 그린다면: 9칸 테두리는 6~8px 두께(96px 그림 기준 슬라이스 12), 안쪽 바탕은 지금 CSS의 청록 그라데이션 밝기, 원형 고리는 안쪽 지름 82% 이상·금색 계열. 켜 보기: 주소 뒤 ?uiimg=pill_9s,panel_9s 처럼 이름을 주면 목록과 상관없이 그것만 켜짐, ?uiimg=0은 전부 끔.
 
 ### 효과 그림 (assets/v6/fx/, 가로로 이어 붙인 프레임 시트, manifest.json에 등록)
 | 파일 | 프레임 | 쓰는 자리 |

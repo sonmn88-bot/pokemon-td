@@ -34,7 +34,7 @@
   J._atk = new Set(); J._atkImg = {};
   if (typeof fetch !== 'undefined') {
     fetch('assets/towers/attack/manifest.json').then(r => r.ok ? r.json() : []).then(a => { (a || []).forEach(id => J._atk.add(id)); }).catch(() => {});
-    fetch('assets/ui/manifest.json').then(r => r.ok ? r.json() : []).then(a => { (a || []).forEach(n => document.documentElement.classList.add('ui7-' + n)); }).catch(() => {});
+    fetch('assets/ui/manifest.json').then(r => r.ok ? r.json() : []).then(a => { const q = (location.search.match(/[?&]uiimg=([^&]*)/) || [])[1]; if (q === '0') return; (q ? q.split(',') : (a || [])).forEach(n => document.documentElement.classList.add('ui7-' + n)); }).catch(() => {}); // ?uiimg=이름,이름 → 목록과 상관없이 그것만 켜서 비교, ?uiimg=0 전부 끔
   }
   const atkImg = id => { if (!J._atk.has(id)) return null; const im = J._atkImg[id] || (J._atkImg[id] = (window.loadSpriteImage ? loadSpriteImage('assets/towers/attack/' + id + '.png') : null)); return im && im.complete && im.naturalWidth ? im : null; };
 
@@ -184,9 +184,9 @@
     // 쉬는 중(힘 모으기·쏘기·출렁임 없음)엔 띠로 나누지 않고 한 장으로 → 대부분의 프레임이 가벼움
     if (a < 0.02 && Math.abs(m.s) < 0.25 && Math.abs(m.v) < 3) ctx.drawImage(src, u.x - W / 2, f - H, W, H);
     else drawSlices(ctx, src, m, u.x, f, W, H, N, lean);
-    if (fp > 0.25) { ctx.save(); drawSlices(ctx, lod(img, b, TY[ty].f), m, u.x, f, W, H, N, lean, (fp - 0.25) * 0.85); ctx.restore(); }
+    if (fp > 0.55) { ctx.save(); drawSlices(ctx, lod(img, b, TY[ty].f), m, u.x, f, W, H, N, lean, (fp - 0.55) * 0.5); ctx.restore(); } // 번쩍은 쏘는 첫 순간 잠깐·옅게(최대 0.22) → 어떤 포켓몬인지 계속 보임
     if (m.chg > 0.25 || fp > 0) chargeFx(ctx, m, ty, u.x, f - H * 0.5, W, H, Math.min(1, Math.max(m.chg, fp * 1.2)), tm);
-    if (fp > 0) { const gs = W * 1.5 * fp; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fp; ctx.drawImage(tGlow(ty), u.x + m.dir * W * 0.38 - gs / 2, f - H * 0.62 - gs / 2, gs, gs); ctx.restore(); }
+    if (fp > 0) { const gs = W * 1.05 * fp; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 * fp; ctx.drawImage(tGlow(ty), u.x + m.dir * W * 0.58 - gs / 2, f - H * 0.6 - gs / 2, gs, gs); ctx.restore(); } // 입·손 앞쪽에서만 번쩍
     return true;
   }
   function drawTower(ctx, t, img, b, imgPath, dw, sh, feet, bobY) { return drawUnit(ctx, t, img, b, dw, sh, feet, bobY, t.def && t.def.type); }
@@ -268,10 +268,10 @@
     if (sheet) { FXSheets.draw(ctx, sheet, en._hitFxT0 - en._hitFxT, cx, cy, w * 1.8, 0, false); }
     const T = TY[ty];
     if (ty === 'fire') { ctx.globalAlpha = 0.5 * p; ctx.drawImage(lod(img, b, '#ff6a1a'), dx, dy, w, h); ctx.globalAlpha = 0.3 * p; ctx.drawImage(lod(img, b, '#3a1606'), dx, dy, w, h); }
-    else { ctx.globalAlpha = (ty === 'normal' ? 0.8 : 0.5) * p; ctx.drawImage(lod(img, b, ty === 'normal' ? '#ffffff' : T.c), dx, dy, w, h); }
+    else { ctx.globalAlpha = (ty === 'normal' ? 0.4 : ty === 'psychic' ? 0.35 : 0.45) * p; ctx.drawImage(lod(img, b, ty === 'normal' ? '#ffffff' : T.c), dx, dy, w, h); }
     if (!rich) { ctx.restore(); return; }
     // 맞는 순간 터짐
-    if (p > 0.6) { const gs = w * 1.6 * (p - 0.6) / 0.4; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; ctx.drawImage(tGlow(ty), cx - gs / 2, cy - gs / 2, gs, gs); ctx.globalCompositeOperation = 'source-over'; }
+    if (p > 0.6) { const gs = w * 1.6 * (p - 0.6) / 0.4; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.drawImage(tGlow(ty), cx - gs / 2, cy - gs / 2, gs, gs); ctx.globalCompositeOperation = 'source-over'; }
     const seed = (en._sd || (en._sd = Math.random() * 100));
     if (ty === 'fire') {        // 불티(위로) + 연기(회색, 천천히)
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ffb347';
