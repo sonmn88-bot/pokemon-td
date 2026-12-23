@@ -24,7 +24,7 @@ Object.assign(window, { RUN_WAVES, PACE, PACE_COUNT, WAVE_SECONDS, BOSS_WAVE_SEC
 // v6 지형 칸: 길을 8구간으로 나눠 지역마다 지형 4종을 두 번씩 깔고, 가까운 칸이 그 지형을 가짐.
 // 맞는 타입 타워 = 사거리 +20%·공격력 +10%. 물가 구간에선 물·비행이 아닌 적이 10% 느려짐.
 const TERRAIN = {
-  grove:   { name:'풀숲',   type:'grass',    color:'#66bb6a' },
+  grove:   { name:'풀숲',   type:'grass',    color:'#1e6b2a' }, // 풀밭 위에서도 보이게 진한 초록
   shore:   { name:'물가',   type:'water',    color:'#4fc3f7' },
   rock:    { name:'바위',   type:'normal',   color:'#c2b49a' },
   wire:    { name:'전깃줄', type:'electric', color:'#ffd54f' },

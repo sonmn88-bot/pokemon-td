@@ -195,6 +195,9 @@ function buildSlotMarks(slots) {
   const disc = new THREE.InstancedMesh(new THREE.CircleGeometry(15.5, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.08, depthWrite: false }), slots.length);
   const M = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), one = new THREE.Vector3(1, 1, 1);
   slots.forEach((s, i) => { M.compose(new THREE.Vector3(s.x, hAt(s.x, s.y) + 0.6, s.y), q, one); ring.setMatrixAt(i, M); disc.setMatrixAt(i, M); });
+  // v6 지형 칸: 고리를 지형색으로 (숲 초록·물가 파랑·바위 회색·전선 노랑 등). 그림 소재가 오면 바닥 무늬로 교체
+  const TR = window.TERRAIN, C = new THREE.Color();
+  if (TR && slots.some(s => s.terrain)) { slots.forEach((s, i) => ring.setColorAt(i, C.set((TR[s.terrain] && TR[s.terrain].color) || '#ffffff'))); ring.material.opacity = 0.8; }
   ring.renderOrder = disc.renderOrder = 2;
   grp.add(disc, ring);
   return grp;

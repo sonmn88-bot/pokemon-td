@@ -30,6 +30,7 @@ Object.assign(App.prototype, {
     ];
 
     // v6 하단 정리: 바에는 '소환'(=일반) 하나만, 프리미엄·도박·10연은 옆 ▲를 누르면 뜨는 소환 시트로 (단축키 1~4 그대로)
+    document.querySelectorAll('.pull-sheet').forEach(n => n.remove()); // 바를 다시 만들 때 예전 시트 정리
     const sheet = document.createElement('div');
     sheet.className = 'pull-sheet'; sheet.hidden = true;
     for (const p of pulls) {
@@ -92,7 +93,7 @@ Object.assign(App.prototype, {
     }
 
     this.els.towerBar.appendChild(scroll);
-    this.els.towerBar.appendChild(sheet);
+    (document.getElementById('game-screen') || document.body).appendChild(sheet); // 바는 overflow:hidden이라 바 밖(화면)에 붙임
     this._towerBarScroll = scroll;
     this.refreshPullButtons();
     this.renderStorageStrip && this.renderStorageStrip();
