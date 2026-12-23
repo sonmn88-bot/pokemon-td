@@ -1,9 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 관리자: Firebase 로그인 UID 1개. 배포할 때 아래 값을 실제 UID로 바꿈 (바꾸기 전에는 아무도 관리자가 아님)
+    // 관리자: Firebase 로그인 UID 1개 (2026-12-23 등록). UID는 식별 번호라 공개돼도 로그인할 수 없음
     function isAdmin() {
-      return request.auth != null && request.auth.uid == 'REPLACE_WITH_ADMIN_UID';
+      return request.auth != null && request.auth.uid == 'WJ0Lp9A5jhVshQJwpzcd3iv9Hdm2';
     }
 
     // 랭킹: 누구나 읽기·새 기록 등록. 기존 기록 수정·삭제는 관리자만

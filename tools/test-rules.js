@@ -5,8 +5,8 @@ const lib = path.resolve(process.argv[2], 'lib');
 const { requireAuth } = require(lib + '/requireAuth');
 const { getGlobalDefaultAccount } = require(lib + '/auth');
 const { Client } = require(lib + '/apiv2');
-const P = 'pokemon-td-61f7a', ADMIN = 'admin-test-uid';
-const src = fs.readFileSync(process.argv[3] || 'firestore.rules', 'utf8').replace('REPLACE_WITH_ADMIN_UID', ADMIN);
+const P = 'pokemon-td-61f7a';
+const src = fs.readFileSync(process.argv[3] || 'firestore.rules', 'utf8'), ADMIN = src.match(/auth\.uid == '([^']+)'/)[1]; // 규칙에 등록된 관리자
 const rec = { name: '지우', score: 100, wave: 5 };
 const who = { 비로그인: null, 다른계정: { uid: 'someone-else', token: {} }, 관리자: { uid: ADMIN, token: {} } };
 const cases = [];
