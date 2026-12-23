@@ -46,4 +46,5 @@ James가 읽는 글은 전부 한국어, 결론 먼저.
 - 12-23 c6 밸런스: 웨이브 60초·보스 웨이브 30초, 적 수 ×0.5(처치 골드는 paceKillMul로 보전), 소환 보스 쿨 90초·보상 ×3.6, 15웨이브부터 체력 +7%/웨이브, 왕 웨이브 = 왕(×12, 12초 안 등장)+호위 30%·60초. 보스 초당 피해 상한·타워 재탐색을 게임 시계로(engine.gameTime) — 실제 시계라 배속·시뮬에서 보스가 거의 안 맞던 버그. 시뮬 최종(피카츄·이브이·토게피 5판): 전부 24웨이브 통과, 남은 적 최대 45~110/200(6~12웨이브), 왕은 최종 설정 2판 모두 왕 웨이브 안에 처치, 왕까지 약 1,300초(22분).
   - 시뮬 실행(브라우저 없는 곳): npm i jsdom@24 를 /tmp/h 에 → `SIM_JSDOM=1 SIM_LOG=1 SIM_HEROES=pikachu JSDOM_PATH=/tmp/h/node_modules/jsdom SIM_STRAT='{"tenFromWave":6}' node tools/sim.js 1 26` (웨이브당 약 10초). 흐름 점검은 tools/smoke-jsdom.js.
   - 화면으로 직접 본 건 아직 없음(이 환경엔 브라우저 없음) → PC test-play 로 1~3웨이브·소환 시트·지형 고리·맞을 때 눌림 확인 필요.
+- 12-23 c7: 화면 점검 = 헤드리스 크롬(npm @sparticuz/chromium + puppeteer-core, WebGL 됨). 스크립트는 작업 공간 /tmp/pc/shot.js(폰 390×844·PC 1366×800, 시작→소환 시트→배치→1~3웨이브→카드→확대). 캡처 /mnt/project-files/pokemon-td/shots/. 고친 것: #tower-bar position 버그(바가 위로 가서 맵 미표시), 소환 시트 잘림, 3D 고리 지형색, ▲ 44px, 폰 '다음 웨이브' 세로 접힘. 효과음 = Kenney CC0 타입별 atk/hit 36개(assets/audio/v6, CREDITS.txt).
 - (옛) 다음 세션 우선순위: ① test-play로 1~3웨이브 실제 동작·콘솔 오류 확인(카드 고르기 포함) ② sim.js 갱신 후 페이스 검증 ③ 하단 5칸 ④ 적 행동 4종 ⑤ 소리 샘플.
