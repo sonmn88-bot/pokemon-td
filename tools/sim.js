@@ -118,7 +118,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
       const dom = typeShare().slice(0, 2).map(x => KR[x[0]]), tierW = { common: 1, rare: 2, epic: 3, legend: 4 };
       const sc = cards.map(c => (tierW[c.dataset.tier] || 1) + ([...c.querySelectorAll('.co-tags i')].some(i => dom.includes(i.textContent)) ? 2 : 0) + (c.querySelectorAll('.co-tags i').length === 0 ? 1 : 0));
       const bi = sc.indexOf(Math.max(...sc));
-      if (sc[bi] >= 2 || !document.querySelector('.card-overlay .skip')) { cards[bi].click(); ST.cardsTaken++; } else { document.querySelector('.card-overlay .skip').click(); ST.cardsSkipped++; }
+      if (P.cards !== 'skip' && (sc[bi] >= 2 || !document.querySelector('.card-overlay .skip'))) { cards[bi].click(); ST.cardsTaken++; } else { document.querySelector('.card-overlay .skip').click(); ST.cardsSkipped++; }
     }
     const evoCards = [...document.querySelectorAll('.skin-picker .skin-card')];
     if (evoCards.length && h) {

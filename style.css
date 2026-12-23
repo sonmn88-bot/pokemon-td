@@ -2289,3 +2289,13 @@ body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.op
 /* 내 강화 카드 목록: 맵 위에서도 읽히게 불투명 칸 + 어두운 바탕 */
 .card-overlay.card-list { background: rgba(6,8,14,.82) !important; }
 .card-list .cl-item { background: #161b28 !important; }
+/* 대전 대기실: 낮은 가로 화면에서 위가 잘리지 않게 스크롤 + 간격 줄이기 */
+.vs-box { max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+.vs-overlay { align-items: center; }
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  .vs-box { padding: 10px 14px; gap: 6px; }
+  .vs-lobby .vs-box { width: min(620px, 92vw); display: grid; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 12px; }
+  .vs-lobby .vs-box > .vs-title, .vs-lobby .vs-box > .vs-code-big, .vs-lobby .vs-box > .vs-sub, .vs-lobby .vs-box > .vs-msg { grid-column: 1 / -1; }
+  .vs-lobby .vs-code-big { font-size: 26px; line-height: 1.1; }
+}
+.vs-sub { word-break: keep-all; }
