@@ -1363,7 +1363,9 @@ class App {
       return;
     }
     const waveMul = bossWaveScaleMul(e.pw); // v6 환산 웨이브
-    e._spawnEnemy({ type: tierDef.type, bossTier: tier, hpMul: tierDef.hpMul * waveMul, rewardMul: tierDef.rewardMul * BOSS_SUMMON_REWARD_MUL });
+    // v6 3차: 초반(10웨이브 전) 소환 보스 체력 ×0.75 — 뽑기 운이 나쁜 판이 첫 보스를 못 잡고 쌓여 무너지던 것 완화 (기본 판 16판 중 2판이 이렇게 짐)
+    const earlyEase = e.currentWave < 10 ? 0.75 : 1;
+    e._spawnEnemy({ type: tierDef.type, bossTier: tier, hpMul: tierDef.hpMul * waveMul * earlyEase, rewardMul: tierDef.rewardMul * BOSS_SUMMON_REWARD_MUL });
     e._bossSummonCooldown = BOSS_SUMMON_COOLDOWN;
     this.showWaveAnnounce(`${tierDef.label}(${tier}성) 소환!`, '#ff5c7a');
     if (this.missionTracker) { this.missionTracker.stats.bossSummons = (this.missionTracker.stats.bossSummons||0) + 1; this.missionTracker.check(); }
