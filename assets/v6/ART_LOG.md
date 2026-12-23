@@ -12,3 +12,13 @@
 | 게임 아이콘 27 | `tools/upscale_art.py icons` | img2img 0.6, `capsules` 의 숫자 10 제거 |
 | 앱 아이콘 3 | `tools/upscale_art.py appicons` | img2img 0.3 (1024 → 512·192·180) |
 | 스킬트리 아이콘 54 (`assets/icons/sk_*.png`) | `tools/skill_icons.py frames·art·build` | 원화 1024px cfg 5.5 seed 21 (일부 다시 뽑음), 테두리 3종(일반·대가형·연결)도 생성 그림 |
+
+## v7 (`tools/v7_art.py`)
+| 대상 | 설정 |
+|---|---|
+| 화면 재질 9 (`assets/ui/`) | 놋쇠 고리(seed 3) 하나를 둥근 네모 둘레로 펴고 법랑·금·옥 재질로 채움 — 빛 방향 공통 |
+| 위 막대·아래 버튼 아이콘 (128px) | 후보 4장 중 고름. 일부는 지금 아이콘을 밑그림으로 img2img |
+| 효과 시트 7, 스킬 아이콘 3, 소품 3 | 검은 바탕 생성 → 밝기를 투명도로, 크기·투명도 변화로 프레임 구성 |
+
+- `panel_9s` 는 목록에서 뺀 상태: 넣으면 아래 버튼 높이가 64→88px 가 되어 가로폰(812×375)에서 화면 밖으로 잘림. `style.css` 를 고친 뒤 추가.
+- 공격 자세 그림(`assets/towers/attack/`)은 만들지 않음 (저작권 있는 캐릭터의 새 그림).
