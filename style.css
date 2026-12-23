@@ -2433,3 +2433,27 @@ html.ui7 #boss-summon-bar .boss-tier-chip { background:var(--ui7-card) !importan
 html.ui7 #boss-summon-bar .boss-tier-chip.on { background:linear-gradient(180deg,#ffd76a,#e0a531) !important; border-color:#fff0c2 !important; color:#3a2408 !important; }
 html.ui7 #boss-summon-btn { background:linear-gradient(180deg, #8a3b3b, #4e1c22) !important; border:1px solid rgba(224,176,82,.7) !important; color:var(--cream) !important; font-weight:800; box-shadow:inset 0 1px 0 rgba(255,220,200,.25) !important; }
 html.ui7 #boss-summon-bar .bs-fold { color:var(--cream) !important; }
+/* v7 가로 폰(높이 500 이하) 타이틀: 아래 포켓몬 줄이 '게임 시작' 버튼과 버전 글자를 덮던 것 → 로고를 줄이고, 포켓몬 줄은 작게·버튼 뒤로, 눌림 통과 */
+.title-pokemon-row { pointer-events: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .title-content { position: relative; z-index: 2; }
+  .title-logo-td { font-size: 64px !important; }
+  .title-logo-def { font-size: 22px !important; }
+  .title-pokemon-row { z-index: 1; bottom: 4px !important; }
+  img.title-pkm { width: 44px; height: 44px; }
+  img.title-pkm.lead { width: 58px; height: 58px; }
+}
+/* v7 세로 폰(폭 560 이하): 위 막대 칸이 화면보다 넓어 조작 버튼 묶음(1×·미션·전력·일시정지)이 몬스터 수 칸을 덮던 것 → 조작 버튼을 둘째 줄 오른쪽으로, 아래 요소는 --hud-h로 함께 내려감 */
+@media (max-width: 560px) and (orientation: portrait) {
+  :root { --hud-h: 96px; }
+  #game-screen #hud-top { flex-wrap: wrap; align-content: flex-start; row-gap: 4px; height: var(--hud-h) !important; }
+  #game-screen #hud-ctrl { position: static; order: 99; margin-left: auto; padding-left: 0 !important; background: none !important; }
+  #game-screen #spell-bar { top: 40px !important; } /* 주문 버튼은 둘째 줄 왼쪽 빈자리로 */
+}
+/* v7 결과 화면: 내용이 화면보다 길면 제목('게임 오버')과 '처음으로' 버튼이 위아래로 잘리던 것 → 스크롤, 짧으면 그대로 가운데 */
+#game-screen .end-overlay { overflow-y: auto !important; justify-content: safe center !important; padding: 16px 12px max(16px, env(safe-area-inset-bottom)) !important; }
+#game-screen .end-overlay > * { flex-shrink: 0; }
+@media (max-width: 560px) and (orientation: portrait) {
+  /* 보상 카드 고르기 칩: 다음 웨이브 버튼과 같은 줄에서 겹치던 것 → 왼쪽으로 */
+  .pick-chip { left: 8px !important; transform: none !important; }
+}
