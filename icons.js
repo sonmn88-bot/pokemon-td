@@ -70,7 +70,8 @@ const _IC_TYPE = { fire:['#ff8a3d','#e8481e'], water:['#5cb8ff','#2a7de1'], gras
 // v3.1: 게임 아이콘은 tools/icon-src.js 원본을 구운 PNG(assets/icons) 사용 - 재질감·광원 표현.
 //       일시정지·나침반 같은 조작 버튼만 위의 벡터 글리프 그대로.
 const _IC_PNG = new Set(['bag','build','candy','capsule','capsuleBlue','capsules','coin','dice','disc','dumbbell','electric','fire','flask','grass',
-  'luckycoin','medal','monster','net','normal','psychic','sell','swirl','timer','upgrade','water','wave','web']);
+  'luckycoin','medal','monster','net','normal','psychic','sell','swirl','timer','upgrade','water','wave','web',
+  'sk_pk_crit','sk_pk_chain','sk_pk_snipe','sk_pk_bolt','sk_pk_god','sk_pk_spd','sk_pk_rng','sk_pk_series','sk_pk_rx','sk_pk_focus','sk_pk_stun','sk_pk_field','sk_pk_static','sk_pk_store','sk_pk_out','sk_pk_L01','sk_pk_L12','sk_pk_L20','sk_tg_gold','sk_tg_int','sk_tg_invest','sk_tg_fast','sk_tg_garden','sk_tg_pity','sk_tg_coin','sk_tg_jump','sk_tg_recycle','sk_tg_miracle','sk_tg_dur','sk_tg_pow','sk_tg_relay','sk_tg_clap','sk_tg_bless','sk_tg_L01','sk_tg_L12','sk_tg_L20','sk_ev_f1','sk_ev_f2','sk_ev_f2b','sk_ev_f3','sk_ev_fc','sk_ev_j1','sk_ev_j2','sk_ev_j2b','sk_ev_j3','sk_ev_jc','sk_ev_v1','sk_ev_v2','sk_ev_v2b','sk_ev_v3','sk_ev_vc','sk_ev_L01','sk_ev_L12','sk_ev_L20']);
 
 function ICON(name, size = 20, extra = '') {
   if (_IC_PNG.has(name)) return `<img class="ic ic-${name}" ${extra} src="assets/icons/${name}.png" width="${size}" height="${size}" alt="" draggable="false">`;
