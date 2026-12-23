@@ -1967,3 +1967,18 @@ html, body { overscroll-behavior: none; }
 .co-skip-sub { font-size: 11px; font-weight: 600; color: var(--text-mid, #b8bfcc); white-space: nowrap; }
 /* v6 '다음 웨이브' 안내: 화면 가운데(길·적 위) → 오른쪽 위 '웨이브 시작' 버튼 아래 */
 #wave-preview { left: auto; right: 8px; bottom: auto; top: calc(var(--hud-h) + 60px); transform: none; }
+
+/* v6 가로 모드 기본: 세로 폰 안내 */
+#rotate-hint { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(6,8,14,.92); }
+#rotate-hint[hidden] { display: none; }
+.rh-card { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #fff; font-family: var(--font-ui); }
+.rh-card b { font-size: 20px; font-weight: 800; }
+.rh-card p { margin: 0; font-size: 14px; color: var(--text-mid, #b8bfcc); }
+.rh-phone { width: 44px; height: 76px; border: 3px solid var(--accent-yel, #ffc24b); border-radius: 10px; margin-bottom: 8px; position: relative; animation: rh-turn 2.2s ease-in-out infinite; }
+.rh-phone i { position: absolute; left: 50%; bottom: 5px; width: 14px; height: 3px; margin-left: -7px; border-radius: 2px; background: var(--accent-yel, #ffc24b); }
+@keyframes rh-turn { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
+.rh-btn { margin-top: 14px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: var(--text-mid, #b8bfcc); font: 700 14px var(--font-ui); }
+/* 가로 폰(낮은 화면): 위 HUD를 조금 얇게, 아래 여백은 홈 표시줄만큼만 */
+@media (max-height: 430px) and (orientation: landscape) {
+  :root { --hud-h: 44px; --bar-gap: max(6px, env(safe-area-inset-bottom, 0px)); --bar-h: calc(62px + var(--bar-gap)); }
+}

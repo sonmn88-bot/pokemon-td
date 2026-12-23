@@ -5,6 +5,7 @@ const ASSETS = [
   '/pokemon-td/index.html',
   '/pokemon-td/style.css',
   '/pokemon-td/juice.config.js',
+  '/pokemon-td/orient.js',
   '/pokemon-td/engine.js',
   '/pokemon-td/maps.js',
   '/pokemon-td/enemies.js',
