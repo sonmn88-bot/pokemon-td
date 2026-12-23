@@ -13,7 +13,7 @@ window.DifficultyMods = DifficultyMods;
 // 24웨이브(왕) 뒤 무한 도전은 예전처럼 한 웨이브 = 환산 1웨이브.
 const RUN_WAVES = 24, OLD_RUN_WAVES = 90, PACE = OLD_RUN_WAVES / RUN_WAVES; // 3.75
 const PACE_COUNT = 0.5;      // 웨이브당 마릿수 = 예전 같은 환산웨이브 마릿수의 절반 (웨이브 45초)
-const WAVE_SECONDS = 45;
+const WAVE_SECONDS = 52; // 45→52: 실제 시간당 화력과 환산 체력 균형(시뮬), 24웨이브까지 약 18분
 function paceWave(n) { n = n || 0; return n <= RUN_WAVES ? n * PACE : OLD_RUN_WAVES + (n - RUN_WAVES); }
 function paceMul(n) { return (n || 0) <= RUN_WAVES ? PACE : 1; }            // 웨이브당 받는 것(클리어 보너스·이자)
 function paceKillMul(n) { return paceMul(n) / PACE_COUNT; }                   // 킬 골드·경험치 (마릿수 줄인 만큼 보전)

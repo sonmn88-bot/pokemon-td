@@ -27,8 +27,10 @@ const BOSS_TIERS = [
   { tier: 4, type: 'hooh',     label: '칠색조',        hpMul: 3.8, rewardMul: 170, minWave: 15 },
   { tier: 5, type: 'mewtwo',   label: '루기아(각성)',  hpMul: 5.2, rewardMul: 250, minWave: 20 },
 ];
-const BOSS_SUMMON_COOLDOWN = 45; // v6: 한 판이 짧아져 180→45, 대신 소환 보스 보상 ×BOSS_SUMMON_REWARD_MUL (판당 총보상 유지)
-const BOSS_SUMMON_REWARD_MUL = 1.8; // v27-42: 60→180(3배) - 스킵 대비 정면승부 보상을 늘리기 위해 쿨다운도 늘림
+// v6: 웨이브당 소환 횟수를 예전과 같게(180초/100초 웨이브 ≒ 90초/52초 웨이브) 맞추고, 환산 웨이브 구간당 보상은 ×3.6으로 보전.
+// (시뮬: 45초 쿨이면 보스가 못 잡히고 쌓여 12~14웨이브에서 끝났음 — 예전판은 70웨이브까지 36번 소환 34번 처치)
+const BOSS_SUMMON_COOLDOWN = 90;
+const BOSS_SUMMON_REWARD_MUL = 3.6; // v27-42: 60→180(3배) - 스킵 대비 정면승부 보상을 늘리기 위해 쿨다운도 늘림
 // v27-46 버그수정: 이전엔 (티어배율)×(웨이브배율) 형태로 곱연산되어 있어서 지수적으로 폭주하고 있었음
 // (예: 루기아가 웨이브35에 도달 가능한 시점에 이미 체력 90만+ 였음 - "루기아부터 거의 못 잡는다"는
 // 지적의 원인). 곱연산 대신 통제된 덧셈식 공식으로 전면 재설계.
@@ -86,7 +88,7 @@ function generateWave(n) {
   const baseInterval = Math.max(0.30, 0.85 - pw * 0.014); // v28: 최소 간격 0.30초
   const streams = 1 + Math.min(4, Math.floor(pw / 6));
   // v3.10: 40마리가 처음 20초에 몰려 들어와 필드 수가 계단식으로 튀던 문제 → 약 50초에 고르게 분산 (웨이브당 마릿수는 그대로)
-  const spread = Math.max(baseInterval, 28 / Math.max(1, enemyCount)); // v6: 45초 웨이브 → 약 28초에 분산
+  const spread = Math.max(baseInterval, 32 / Math.max(1, enemyCount)); // v6: 52초 웨이브 → 약 32초에 분산
 
   const arr = [];
   for (let s = 0; s < streams; s++) {
@@ -108,9 +110,9 @@ function generateWave(n) {
   } else if (n % WAVES_PER_ZONE === 0) { // v6: 지역 끝(8·16) = 체육관 보스
     // v27-32 버그수정: 존보스가 소환보스와 달리 별도 체력배율이 전혀 없어서 일반몹 수준(예: 갸라도스
     // 기본체력 489)으로 취급되고 있었음 - "초반 보스가 너무 빨리 죽는다"는 문제의 진짜 원인이었을 가능성 높음
-    arr.push({ type: BOSS_POOL[Math.floor(Math.random() * BOSS_POOL.length)], delay: lastDelay + 4, bossTier: true, hpMul: 12 + pw * 0.4, rewardMul: 6, megaDrop: true }); // v27-46: 보상 추가 인상
+    arr.push({ type: BOSS_POOL[Math.floor(Math.random() * BOSS_POOL.length)], delay: lastDelay + 4, bossTier: true, hpMul: 12 + pw * 0.4, rewardMul: 9, megaDrop: true }); // v6 보상 6→9 (중간보스 수가 줄어든 만큼) // v27-46: 보상 추가 인상
   } else if (n % 4 === 0) { // v6: 지역 중간(4·12·20) = 중간보스
-    arr.push({ type: MINIBOSS_POOL[Math.floor(Math.random() * MINIBOSS_POOL.length)], delay: lastDelay + 4, bossTier: true, hpMul: 8 + pw * 0.3, rewardMul: 3.5, megaDrop: n >= 12 }); // v27-46: 보상 추가 인상
+    arr.push({ type: MINIBOSS_POOL[Math.floor(Math.random() * MINIBOSS_POOL.length)], delay: lastDelay + 4, bossTier: true, hpMul: 8 + pw * 0.3, rewardMul: 5.2, megaDrop: n >= 12 }); // v27-46: 보상 추가 인상
   }
 
   return arr;
