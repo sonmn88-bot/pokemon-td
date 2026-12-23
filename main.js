@@ -819,7 +819,7 @@ class App {
     overlay.className = 'skin-picker';
     const title = document.createElement('div');
     title.className = 'skin-picker-title';
-    title.textContent = `✨ ${hero.def.name} 진화! 어떤 모습으로 진화할까?`;
+    title.textContent = `${hero.def.name} 진화! 어떤 모습으로 진화할까?`;
     overlay.appendChild(title);
 
     const grid = document.createElement('div');
@@ -829,8 +829,9 @@ class App {
       card.className = 'skin-card';
       card.style.borderColor = option.color;
       card.innerHTML = `
-        <div class="skin-emoji" style="color:${option.color}">✨</div>
+        <div class="evo-pair">${window.HeroSpriteImages?.[hero.id] ? `<img src="${window.HeroSpriteImages[hero.id]}" alt="" draggable="false">` : ''}<span>${ICON('arrow', 14) || '→'}</span>${window.HeroSpriteImages?.[option.id] ? `<img src="${window.HeroSpriteImages[option.id]}" alt="" draggable="false">` : ''}</div>
         <div class="skin-name">${option.name}</div>
+        <div class="evo-diff">${option.dmgMul && option.dmgMul !== 1 ? `공격력 ×${option.dmgMul}` : ''}${option.rangeMul && option.rangeMul !== 1 ? ` · 사거리 ×${option.rangeMul}` : ''}${option.fireRateMul && option.fireRateMul !== 1 ? ` · 공격 속도 ×${option.fireRateMul}` : ''}</div>
         <div style="font-size:10px;color:${option.color};margin-top:2px">${option.focus || ''}</div>
       `;
       card.addEventListener('click', () => {
@@ -1432,7 +1433,6 @@ class App {
     const expPct = Math.min(100, Math.round((hero.exp / hero.expToNext) * 100));
     const heroType = window.HERO_TYPE_MAP?.[hero.evolved || hero.id];
     const typeInfo = heroType ? window.TYPES?.[heroType] : null;
-    const typeTag = typeInfo ? `<span style="color:${typeInfo.color}">${typeInfo.emoji} ${typeInfo.name}속성</span>` : '';
     // v27-50: 타워 패널처럼 영웅도 데미지 breakdown 표시 (요청4 - "영웅은 타워처럼 공식이 안 뜬다")
     const a = hero.def.attack;
     const baseLv = a ? Math.round(a.baseDamage + (hero.level-1)*a.damagePerLevel) : 0;
@@ -1440,22 +1440,36 @@ class App {
     const evoMul = hero._evoStatMul || 1;
     const typeMul = hero._typeUpgradeDmgMul ? hero._typeUpgradeDmgMul() : 1;
     const breakdown = `
-      <div style="font-size:9.5px;color:#999;margin:4px 0;line-height:1.5;border-top:1px dashed rgba(255,255,255,0.1);padding-top:3px;">
-        📐 데미지 breakdown: 기본${baseLv}(Lv${hero.level})
+      <div class="tp-calc"><span>데미지 계산</span> 기본${baseLv}(Lv${hero.level})
         × 스킬${(1+skillBonus).toFixed(2)}
         ${evoMul!==1?`× 진화${evoMul.toFixed(2)}`:''}
         × 타입강화${typeMul.toFixed(2)}
         = <span style="color:#ffc24b">${Math.round(hero.attackDamage)}</span>
       </div>`;
+    const heroImg = window.HeroSpriteImages?.[hero.evolved || hero.id];
+    const evo = hero.def.evolution, evoHint = (evo && !hero.evolved) ? `<div class="tp-hint">${ICON('sparkle', 14)}<span>Lv${evo.level}에 진화 → <b>${evo.options.map(o => o.name).join('/')}</b></span></div>` : '';
     panel.innerHTML = `
-      <div class="tower-panel-name">${hero.skin.emoji} ${hero.name} Lv${hero.level} ${typeTag}</div>
-      <div class="tower-panel-stats">⚔️${Math.round(hero.attackDamage)} · 📏${Math.round(hero.attackRange)} · ✨EXP ${expPct}%</div>
-      <div style="font-size:10px;color:#aaa;margin:2px 0">${hero.def.passive || ''}</div>
+      <div class="tp-head">
+        <span class="tp-thumb">${heroImg ? `<img class="pk" src="${heroImg}" width="44" height="44" alt="" draggable="false">` : ''}</span>
+        <div class="tp-title">
+          <b class="tower-panel-name">${hero.name} Lv${hero.level}</b>
+          <span class="tp-grade">${typeInfo ? `${ICON(heroType, 12)} <span style="color:${typeInfo.color}">${typeInfo.name}속성</span>` : ''}</span>
+        </div>
+      </div>
+      <div class="tp-stats">
+        <div><small>${ICON('sword', 13)}공격력</small><b>${Math.round(hero.attackDamage)}</b></div>
+        <div><small>${ICON('range', 13)}사거리</small><b>${Math.round(hero.attackRange)}</b></div>
+        <div><small>${ICON('upgrade', 13)}경험치</small><b>${expPct}%</b></div>
+      </div>
+      ${evoHint}
+      ${hero.def.passive ? `<div class="tp-flavor">${hero.def.passive}</div>` : ''}
       ${breakdown}
       <div class="tower-panel-btns">
-        <button class="tp-btn" data-action="close">닫기</button>
+        <button class="tp-btn tp-recall" data-action="tree">${ICON('sparkle', 15)}스킬 트리</button>
+        <button class="tp-btn tp-recall" data-action="close">닫기</button>
       </div>
     `;
+    panel.querySelector('[data-action="tree"]').addEventListener('click', () => { panel.remove(); this.openSkillTree && this.openSkillTree(hero); });
     panel.querySelector('[data-action="close"]').addEventListener('click', () => panel.remove());
   }
 

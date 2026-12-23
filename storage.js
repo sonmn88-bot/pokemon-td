@@ -162,9 +162,10 @@ Object.assign(App.prototype, {
   openMergePanel() {
     if (!this.engine) return;
     document.querySelector('.merge-overlay')?.remove();
+    document.getElementById('hero-panel')?.remove(); // v6: 뒤에 비치지 않게
     if (!this._mergeUi) this._mergeUi = { grade: 'normal', field: false, sel: new Set() }; // v3.10: 기본 OFF — 켜져 있으면 합성할 때 필드 타워가 빠져 수비가 무너졌음
     const ui = this._mergeUi;
-    ui.sel = new Set();
+    ui.sel = ui._preSel || new Set(); ui._preSel = null; // v6: 타워 창 '진화'에서 미리 고른 3마리는 유지
 
     const overlay = document.createElement('div');
     overlay.className = 'merge-overlay';

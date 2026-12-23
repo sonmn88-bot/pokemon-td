@@ -153,6 +153,10 @@ Object.assign(App.prototype, {
           = <span style="color:#ffc24b">${Math.round(t.damage)}</span>
         </div>`;
 
+      // v6 진화 안내: 같은 포켓몬 3마리(필드+보관함)면 합성 연구소에서 확정 진화 — 조건·전후 능력·바로가기
+      const evoIds = [].concat(window.MERGE_EVOLUTION?.[t._gachaId] || []), evoNext = evoIds.length ? window.GachaTowerDefs?.[evoIds[0]] : null;
+      const invSame = (this._inventory || []).filter(d => d.id === t._gachaId).length, haveSame = sameCount + invSame;
+      const evoBox = evoNext ? `<div class="tp-evo${haveSame >= 3 ? ' ready' : ''}"><span class="tp-thumb sm">${window.PKM ? PKM(evoNext, 30) : ''}</span><div class="tp-evo-txt"><b>진화 → ${evoIds.map(x => window.GachaTowerDefs?.[x]?.name).filter(Boolean).join('/')}${evoIds.length > 1 ? ' 중 1' : ''}</b><small>같은 ${def.name} 3마리 · 지금 ${Math.min(haveSame, 3)}/3 · 공격력 ${def.damage}→${evoNext.damage} · 속도 ${def.fireRate}→${evoNext.fireRate}</small></div>${haveSame >= 3 ? `<button class="tp-btn tp-evo-go" data-action="evo-open">${ICON('sparkle', 14)}진화</button>` : ''}</div>` : '';
       panel.innerHTML = `
         <div class="tp-head" style="--gc:${grade.color}">
           <span class="tp-thumb">${window.PKM ? PKM(def, 44) : ''}</span>
@@ -168,6 +172,7 @@ Object.assign(App.prototype, {
           <div><small>${ICON('range', 13)}사거리</small><b>${Math.round(t.range)}${rangeTag}</b></div>
         </div>
         ${upgradeHint}
+        ${evoBox}
         ${breakdown}
         ${flavorTag}
         ${this._megaPanelHtml ? `<div class="mega-box">${this._megaPanelHtml(t)}</div>` : ''}
@@ -208,6 +213,13 @@ Object.assign(App.prototype, {
         panel.remove(); this.engine.selectedTower = null;
       });
 
+      panel.querySelector('[data-action="evo-open"]')?.addEventListener('click', () => {
+        if (!this._mergeUi) this._mergeUi = { grade: 'normal', field: false, sel: new Set() };
+        this._mergeUi.grade = def.grade; if (invSame < 3) this._mergeUi.field = true; // 보관함만으로 모자라면 필드 타워도 재료로
+        const mats = (this._allMaterials ? this._allMaterials(this._mergeUi.field) : []).filter(m => m.def && m.def.id === t._gachaId).sort((a, b) => (a.kind === 'store' ? 0 : 1) - (b.kind === 'store' ? 0 : 1));
+        this._mergeUi._preSel = new Set(mats.slice(0, 3).map(m => m.key)); // 같은 포켓몬 3마리를 미리 골라 둠 → '확정 진화' 한 번만 누르면 됨
+        panel.remove(); this.engine.selectedTower = null; this.openMergePanel && this.openMergePanel();
+      });
       panel.querySelector('[data-action="merge"]')?.addEventListener('click', () => {
         const allSameSlots = this.engine.towerSlots.filter(s => s.occupied && s.tower?._gachaId === t._gachaId);
         if (allSameSlots.length < 3 || !evolveDef) return;
@@ -251,7 +263,7 @@ Object.assign(App.prototype, {
       const dps = (t.damage * t.fireRate).toFixed(1);
       panel.innerHTML = `
         <div class="tower-panel-name">${t.name}</div>
-        <div class="tower-panel-stats">⚔️${Math.round(t.damage)} · ⏱️${t.fireRate.toFixed(1)}/s · DPS:${dps}</div>
+        <div class="tower-panel-stats">${ICON('sword', 12)}${Math.round(t.damage)} · ${ICON('timer', 12)}${t.fireRate.toFixed(1)}/s · 초당 ${dps}</div>
         <div class="tower-panel-btns">
           <button class="tp-btn tp-sell" data-action="sell">💸 판매</button>
         </div>
@@ -513,17 +525,22 @@ Object.assign(App.prototype, {
     const tree = window.SkillTrees[hero.id];
     if (!tree) return;
     const overlay = document.createElement('div');
+    document.getElementById('hero-panel')?.remove();
     overlay.className = 'skilltree-overlay st2';
     document.getElementById('game-screen').appendChild(overlay);
     const EVO_NAMES = { flareon:'부스터', jolteon:'쥬피썬더', vaporeon:'샤미드' };
 
+    // v6: 스킬트리 이모지 → 게임 아이콘 (줄마다 하나: 딜·타입 군단·제어). 아이콘 그림이 오면 ICON 세트만 바꾸면 됨
+    const heroTy = window.HERO_TYPE_MAP?.[hero.evolved || hero.id] || 'normal';
+    const BR_IC = ['sword', heroTy, 'swirl'];
+    const brIcon = (bi, sz) => ICON(BR_IC[bi] || 'sparkle', sz) || ICON('sparkle', sz);
     const render = () => {
       const spent = [...hero.unlockedSkills].reduce((a, id) => a + (tree.nodes.find(n => n.id === id)?.cost || 0), 0);
       const cols = tree.branches.map((b, bi) => {
         const match = b.evo && hero.evolved === b.evo;
         const head = `<div class="st2-head" style="--bc:${b.color}">
-            <div class="st2-bname">${b.emoji} ${b.name}</div>
-            ${b.evo ? `<div class="st2-evo ${match ? 'on' : ''}">${match ? '✨ 진화 일치 ×1.5' : EVO_NAMES[b.evo] + ' 진화 시 ×1.5'}</div>` : ''}
+            <div class="st2-bname">${brIcon(bi, 18)} ${b.name}</div>
+            ${b.evo ? `<div class="st2-evo ${match ? 'on' : ''}">${match ? '진화 일치 ×1.5' : EVO_NAMES[b.evo] + ' 진화 시 ×1.5'}</div>` : ''}
           </div>`;
         const nodes = tree.nodes.filter(n => n.branch === bi).sort((a, b) => a.tier - b.tier).map(n => {
           const have = hero.unlockedSkills.has(n.id);
@@ -531,7 +548,7 @@ Object.assign(App.prototype, {
           const can = !have && reqOk && hero.skillPoints >= n.cost;
           const cls = have ? 'have' : can ? 'can' : reqOk ? 'poor' : 'lock';
           return `<button class="st2-node ${cls} ${n.tier === 4 ? 'cap' : ''}" data-id="${n.id}" style="--bc:${b.color}">
-              <div class="st2-top"><span class="st2-emoji">${n.emoji}</span><span class="st2-cost">${have ? '✓' : n.cost + 'SP'}</span></div>
+              <div class="st2-top"><span class="st2-emoji">${brIcon(n.branch, 22)}</span><span class="st2-cost">${have ? '✓' : n.cost + 'SP'}</span></div>
               <div class="st2-name">${n.name}</div>
               <div class="st2-desc">${n.desc.replace('[캡스톤] ', '')}</div>
             </button>`;
@@ -540,7 +557,7 @@ Object.assign(App.prototype, {
       }).join('');
       overlay.innerHTML = `
         <div class="st2-bar">
-          <div class="st2-title">${hero.skin.emoji} ${hero.name} 스킬트리</div>
+          <div class="st2-title">${window.HeroSpriteImages?.[hero.evolved || hero.id] ? `<img class="pk" src="${window.HeroSpriteImages[hero.evolved || hero.id]}" width="26" height="26" alt="">` : ''} ${hero.name} 스킬트리</div>
           <div class="sp-badge">SP ${hero.skillPoints}</div>
           <button class="mg-x" data-act="close">✕</button>
         </div>
