@@ -78,6 +78,7 @@ class Projectile {
     this.beamLife = opts.beamLife || 0.15;
     this.life = 0;
     this.vx = 0; this.vy = 0;
+    if (window.MOTION) MOTION.onProjectile(this); // v7 전기: 공 대신 번개 줄기
 
     if (this.beam && target) {
       this.bx1 = x; this.by1 = y;
@@ -194,6 +195,7 @@ class Projectile {
   }
   draw(ctx) {
     const ty = this._type(), st = PROJ_STYLE[ty];
+    if (this._bolt) return; // v7 번개 줄기가 대신 그림
     if (this.beam) {
       const alpha = Math.max(0, 1 - this.life / this.beamLife);
       const x1 = this.bx1, y1 = this.by1, x2 = this.bx2, y2 = this.by2;

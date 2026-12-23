@@ -2299,3 +2299,49 @@ body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.op
   .vs-lobby .vs-code-big { font-size: 26px; line-height: 1.1; }
 }
 .vs-sub { word-break: keep-all; }
+
+/* ===== v7 화면 시안 (주소 ?ui=7, 작업 브랜치 시험용) =====
+   한 가지 재질: 진한 청록 법랑 판 + 금빛 놋쇠 테두리 + 크림색 글자. 그림 소재(판·테두리·아이콘 받침)가 오면 같은 자리에 그림으로 교체 */
+html.ui7 {
+  --e-hi:#3b7486; --e-mid:#1d4554; --e-lo:#12303c; --b-hi:#ffe7a3; --b-mid:#e0b052; --b-lo:#8d5f1f; --b-dark:#4a300c; --cream:#fff6df;
+  --ui7-panel: linear-gradient(180deg, var(--e-hi) 0%, var(--e-mid) 48%, var(--e-lo) 100%);
+  --ui7-rim: inset 0 1px 0 rgba(255,244,210,.55), inset 0 -2px 0 rgba(0,0,0,.35), 0 0 0 1px var(--b-dark), 0 3px 7px rgba(0,0,0,.38);
+}
+html.ui7 #game-screen #hud-top { background:linear-gradient(180deg, rgba(8,22,28,.55), rgba(8,22,28,0)) !important; border-bottom:none !important; gap:8px; padding-top:5px; }
+html.ui7 #game-screen .hud-cell { background:var(--ui7-panel) !important; border:2px solid var(--b-mid) !important; border-radius:999px !important; box-shadow:var(--ui7-rim) !important;
+  height:30px; padding:0 10px 0 3px !important; gap:5px; color:var(--cream); font-weight:900; text-shadow:0 1px 0 #061418, 0 0 4px rgba(0,0,0,.45); }
+html.ui7 #game-screen .hud-cell > img.ic { width:22px !important; height:22px !important; padding:2px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #fff8dc, var(--b-mid) 60%, var(--b-lo)); box-shadow:0 0 0 1px var(--b-dark), inset 0 -1px 0 rgba(0,0,0,.3); }
+html.ui7 #game-screen .hud-cell span { color:var(--cream) !important; font-size:15px; }
+html.ui7 #game-screen .fg-bar { background:rgba(0,0,0,.45) !important; border:1px solid var(--b-lo); border-radius:4px; height:7px !important; }
+html.ui7 #game-screen #hud-speed { background:var(--ui7-panel); border:2px solid var(--b-mid); border-radius:999px; box-shadow:var(--ui7-rim); padding:1px; }
+html.ui7 #game-screen .speed-btn { background:transparent !important; border:none !important; color:#cfe3e8 !important; font-weight:900; border-radius:999px !important; }
+html.ui7 #game-screen .speed-btn.active { background:linear-gradient(180deg, var(--b-hi), var(--b-mid) 55%, var(--b-lo)) !important; color:#3a2306 !important; box-shadow:inset 0 1px 0 #fff6d0; }
+html.ui7 #game-screen .hud-btn { background:var(--ui7-panel) !important; border:2px solid var(--b-mid) !important; border-radius:50% !important; box-shadow:var(--ui7-rim) !important; }
+html.ui7 #game-screen .hud-btn img.ic, html.ui7 #game-screen .hud-btn svg { filter:drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
+/* 웨이브 버튼: 초록 보석 + 놋쇠 테두리 */
+html.ui7 #game-screen .wave-btn, html.ui7 #game-screen #btn-wave { background:linear-gradient(180deg, #8ff0a6 0%, #3fc56b 45%, #1f8f48 100%) !important; border:2px solid var(--b-mid) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -3px 0 rgba(0,0,0,.25), 0 0 0 1px var(--b-dark), 0 4px 8px rgba(0,0,0,.35) !important; color:#fff !important; text-shadow:0 1px 0 #0f5a2a, 0 0 3px rgba(0,0,0,.35); font-weight:900; border-radius:14px !important; }
+/* 아래 막대: 놋쇠 선반 위 법랑 칸 */
+html.ui7 #game-screen #tower-bar { background:linear-gradient(180deg, rgba(10,28,34,0) 0%, rgba(10,28,34,.72) 38%, rgba(8,22,28,.92) 100%) !important; border-top:none !important; }
+html.ui7 #game-screen #tower-bar::before { content:''; position:absolute; left:0; right:0; top:14px; height:2px; background:linear-gradient(90deg, transparent, var(--b-mid) 12%, var(--b-hi) 50%, var(--b-mid) 88%, transparent); opacity:.8; pointer-events:none; }
+html.ui7 #game-screen .tower-btn, html.ui7 #game-screen .pull-more { background:var(--ui7-panel) !important; border:2px solid var(--b-mid) !important; border-radius:14px !important; box-shadow:var(--ui7-rim) !important; }
+html.ui7 #game-screen .tower-btn { width:66px; min-width:66px; height:60px; padding-top:3px; }
+html.ui7 #game-screen .tower-btn-emoji { width:30px !important; height:30px !important; display:flex; align-items:center; justify-content:center; border-radius:50%;
+  background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.18), rgba(0,0,0,.35) 75%); box-shadow:inset 0 1px 3px rgba(0,0,0,.6), 0 1px 0 rgba(255,240,200,.25); }
+html.ui7 #game-screen .tower-btn-emoji img { width:26px !important; height:26px !important; filter:drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+html.ui7 #game-screen .tower-btn-name { color:var(--cream) !important; font-size:9px !important; font-weight:800; text-shadow:0 1px 0 #061418; }
+html.ui7 #game-screen .tower-btn-cost { color:#ffd76a !important; font-size:10px !important; font-weight:900; background:rgba(0,0,0,.4); border-radius:999px; padding:0 6px; margin-top:1px; }
+html.ui7 #game-screen .gacha-btn.pull-main { width:80px; background:linear-gradient(180deg, #ffd770 0%, #e8a93a 50%, #b56d1c 100%) !important; }
+html.ui7 #game-screen .gacha-btn.pull-main .tower-btn-name, html.ui7 #game-screen .gacha-btn.pull-main .tower-btn-cost { color:#3a2306 !important; text-shadow:0 1px 0 rgba(255,240,200,.6); }
+html.ui7 #game-screen .gacha-btn.pull-main .tower-btn-cost { background:rgba(255,248,220,.55); }
+/* 영웅 스킬: 둥근 놋쇠 고리 */
+html.ui7 #game-screen .hero-skills-group { background:var(--ui7-panel) !important; border:2px solid var(--b-mid) !important; border-radius:999px !important; box-shadow:var(--ui7-rim) !important; padding:3px 4px 3px 10px !important; }
+html.ui7 #game-screen .hero-skills-label { color:var(--cream) !important; font-weight:900; text-shadow:0 1px 0 #061418; }
+html.ui7 #game-screen .skill-btn { width:48px !important; height:48px !important; border-radius:50% !important; border:3px solid var(--b-mid) !important;
+  background:radial-gradient(circle at 50% 35%, #4d8fa3, #1c4655 70%, #102b35) !important; box-shadow:inset 0 2px 0 rgba(255,255,255,.3), inset 0 -3px 4px rgba(0,0,0,.4), 0 0 0 1px var(--b-dark), 0 3px 6px rgba(0,0,0,.4) !important; }
+html.ui7 #game-screen .skill-btn .skill-emoji { font-size:22px; filter:drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+html.ui7 #game-screen .skill-btn .skill-emoji img, html.ui7 #game-screen .skill-btn .skill-emoji svg { width:24px !important; height:24px !important; }
+html.ui7 #game-screen .skill-tree-btn { background:radial-gradient(circle at 50% 35%, #ffe9a6, #e0b052 60%, #8d5f1f) !important; }
+html.ui7 #game-screen .spell-btn { background:var(--ui7-panel) !important; border:2px solid var(--b-mid) !important; border-radius:999px !important; box-shadow:var(--ui7-rim) !important; color:var(--cream) !important; }
+html.ui7 #game-screen .spell-btn .spell-name { color:var(--cream) !important; font-weight:800; }

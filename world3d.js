@@ -124,12 +124,20 @@ function axis(min, max, inner0, inner1, fine) {
   const tail = []; for (let v = max; v > inner1 + fine; v -= Math.max(fine, Math.min(70, (v - inner1) * 0.2))) tail.push(v);
   return a.concat(tail.reverse());
 }
+// v7 2안(주소 ?look=2): 숲 바닥에 손그림 잔디(grass_b) 깔기 + 따뜻한 빛·채도 조금 낮춘 나무 (시험용)
+const LOOK2 = typeof location !== 'undefined' && /[?&]look=2/.test(location.search);
+if (LOOK2) Object.assign(THEMES.forest, {
+  tex: 'assets/terrain/grass_b.jpg', texAvg: 0x55871f, texRep: 460, texK: 0.45,
+  sunC: 0xffe6bf, sunI: 2.25, hemiS: 0xeaf4ff, hemiG: 0x7c8a4c, hemiI: 1.25, fog: 0xdfeee9, sky: 0xd2ecf2,
+  mat: Object.assign({}, THEMES.forest.mat, { leafsGreen: 0x6fb85c, leafsDark: 0x4e9658, grass: 0x7abb5c, woodBark: 0x8f6a4c }),
+});
 function buildTerrain(th) {
   const { W, H } = hf, FAR = 1400;
   const xs = axis(-FAR, W + FAR, -hf.M, W + hf.M, 9), ys = axis(-FAR, H + FAR, -hf.M, H + hf.M, 9);
   const nx = xs.length, ny = ys.length, pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3);
   const nz2 = _vnoise(4321), C = th.ground.map(c => new THREE.Color(c)), low = new THREE.Color(th.low), edge = new THREE.Color(th.edge);
   const pc = new THREE.Color(th.path[2]), tmp = new THREE.Color();
+  const TA = th.tex ? new THREE.Color(th.texAvg) : null, uv = TA ? new Float32Array(nx * ny * 2) : null;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = xs[i], y = ys[j], z = hAt(x, y), k = (j * nx + i) * 3;
     pos[k] = x; pos[k + 1] = z; pos[k + 2] = y;
@@ -139,6 +147,7 @@ function buildTerrain(th) {
     const o = Math.max(0, -x, x - W, -y, y - H);
     tmp.lerp(edge, Math.min(0.55, o / 260));                                   // 맵 밖은 조금씩 짙게 → 판에 시선
     if (o < hf.M - 5) { const d = pdAt(x, y); tmp.lerp(pc, 0.35 * (1 - _sstep(12, 26, d))); } // 길 가장자리 흙빛 번짐
+    if (TA) { uv[(j * nx + i) * 2] = x / th.texRep; uv[(j * nx + i) * 2 + 1] = y / th.texRep; }
     col[k] = tmp.r; col[k + 1] = tmp.g; col[k + 2] = tmp.b;
   }
   const idx = [];
@@ -150,7 +159,20 @@ function buildTerrain(th) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setIndex(idx); g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (TA) {
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const tx = new THREE.TextureLoader().load(th.tex, () => { dirty = true; });
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; mat.map = tx;
+    // 그림을 그대로 곱하면 어둡고 무늬가 튐 → 평균색으로 나눠 밝기는 유지하고, 무늬는 texK만큼만 섞음
+    const avg = TA.clone(), K = th.texK || 0.5;
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uAvg = { value: avg }; sh.uniforms.uK = { value: K };
+      sh.fragmentShader = 'uniform vec3 uAvg; uniform float uK;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        '#ifdef USE_MAP\n vec4 sampledDiffuseColor = texture2D( map, vMapUv );\n diffuseColor.rgb *= mix( vec3(1.0), sampledDiffuseColor.rgb / uAvg, uK );\n#endif');
+    };
+  }
+  const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
   return mesh;
 }

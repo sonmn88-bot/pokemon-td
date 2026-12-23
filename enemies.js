@@ -361,6 +361,7 @@ class Enemy {
 
   // ===== UPDATE =====
   update(dt) {
+    if (this._hitFxT > 0) this._hitFxT -= dt; // v7
     if (this.dead || this.reachedEnd) return;
     if (this._affix) this._updateAffix(dt); // v6 새 적 행동
 
@@ -509,6 +510,7 @@ class Enemy {
     if (this.engine && this.engine._recordDmg) this.engine._recordDmg(this.engine._dmgSrc, Math.max(0, Math.min(dmg, this.hp)));
     this.hp -= dmg;
     this.flashTimer = 0.1;
+    if (window.MOTION) { const sd = this.engine && this.engine._dmgSrc; MOTION.onEnemyHit(this, sd && sd.def ? sd.def.type : type); } // v7 타입별 맞는 반응
 
     // v27-7: 데미지 숫자 표시 (요청1 - 지금까지 전혀 없었음). DOT 미세틱(0.x 데미지)은 스팸 방지로 제외
     if ((dmg >= 1 || armored) && this.engine?.spawnFloatingText) {
@@ -786,14 +788,16 @@ class Enemy {
       // v3.13 세워 그리기: 발끝 기준으로 세로 STAND_K배 + 발밑 그림자 (기울어진 판에서도 서 있어 보이게)
       // v6 맞을 때 눌림: 맞은 0.1초 동안 옆으로 퍼지고 위아래로 눌렸다 돌아옴 (발끝 고정)
       const hk = this.flashTimer > 0 && window.JUICE ? Math.min(1, this.flashTimer / 0.1) * (JUICE.hitSquash || 0) : 0;
-      const SK = window.STAND_K || 1, dwS = drawSize * (1 + hk), dhS = drawSize * SK * (1 - hk * 0.7), dx = this.x - dwS / 2, dy = drawY + drawSize / 2 - dhS;
+      const SK = window.STAND_K || 1, dwS = drawSize * (1 + hk), dhS = drawSize * SK * (1 - hk * 0.7), dx = this.x - dwS / 2 + (window.MOTION ? MOTION.enemyJitter(this) : 0), dy = drawY + drawSize / 2 - dhS;
       ctx.save(); ctx.globalAlpha *= 0.35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(this.x, drawY + drawSize * 0.42, drawSize * 0.3, drawSize * 0.09, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       this._standLift = drawSize * SK - drawSize; // HP바를 머리 위로 올릴 만큼
-      if (b) ctx.drawImage(litSprite(img), b.x, b.y, b.w, b.h, dx, dy, dwS, dhS);
+      if (window.MOTION && JUICE.motion) ctx.drawImage(MOTION.lod(img, b), dx, dy, dwS, dhS); // v7 미리 줄인 그림 (가볍고 또렷)
+      else if (b) ctx.drawImage(litSprite(img), b.x, b.y, b.w, b.h, dx, dy, dwS, dhS);
       else ctx.drawImage(litSprite(img), dx, dy, dwS, dhS);
       // v3.6: 메인 캔버스에 source-atop을 쓰면 배경까지 칠해져 네모 박스가 보였음 → 오프스크린 실루엣을 덧그림
       const tint = this.flashTimer > 0 ? 'rgba(255,255,255,0.75)' : isDarkElite ? 'rgba(60,0,90,0.55)' : null;
-      if (tint) ctx.drawImage(tintedSprite(img, imgPath, b, tint), dx, dy, dwS, dhS);
+      if (tint) ctx.drawImage(window.MOTION && JUICE.motion ? MOTION.lod(img, b, tint) : tintedSprite(img, imgPath, b, tint), dx, dy, dwS, dhS);
+      if (window.MOTION) MOTION.enemyOver(ctx, this, img, b, dx, dy, dwS, dhS); // v7 감전
     } else {
       // 폴백: 도형 + 이모지
       ctx.beginPath();

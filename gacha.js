@@ -704,6 +704,7 @@ function _createGachaTower(def, x, y, engine) {
       this.cooldown-=dt;
       if(this.fireFlash>0) this.fireFlash-=dt;
       if(this._leanT>0) this._leanT-=dt;
+      if(window.MOTION) MOTION.towerUpdate(this,dt); // v7 움직임
       if(this._typeGlowTimer>0) this._typeGlowTimer-=dt;
       if(this._evolveGlowTimer>0) this._evolveGlowTimer-=dt; // v27-5: 합체진화 연출 (item1)
       // v27-29 버그수정: 포켓몬센터 임시버프가 만료 처리가 아예 없어서 재사용할 때마다 데미지가
@@ -724,6 +725,7 @@ function _createGachaTower(def, x, y, engine) {
         this._shots = (this._shots || 0) + 1; // v3.5 카드 '강타': 3번째 공격마다 배율
         const sun = RU ? RU.preFire(this, engine) : 1;
         engine._dmgStrike = (this._cardStrike && this._shots % 3 === 0) ? this._cardStrike : (sun > 1 ? sun : 0);
+        if(window.MOTION) MOTION.onFire(this); // v7 쏘는 순간 (투사체보다 먼저)
         engine._dmgSrc = this; def.fire(this,engine); engine._dmgSrc = null; engine._dmgStrike = 0; // v3.2: 실제 데미지 귀속 (MVP 정확도)
         if (RU) RU.afterFire(this, engine); // v6 해일·연쇄 번개
         const SF = window.app && window.app.SFX; if (SF && SF.playTyped) SF.playTyped('atk', def.type, null, { vol: 0.8 }); // v6 타입별 공격음 (샘플 있을 때만)
@@ -836,12 +838,15 @@ function _createGachaTower(def, x, y, engine) {
         const sy = feet - sh + bobY + ly;
         ctx.translate(lx, 0);
         ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.beginPath(); ctx.ellipse(this.x, feet - 1, dw * 0.34, 4, 0, 0, Math.PI * 2); ctx.fill();
+        this._moH = sh;
+        if (window.MOTION && MOTION.drawTower(ctx, this, img, b, imgPath, dw, sh, feet, bobY)) { /* v7 움직임으로 그림 */ } else {
         if (b) ctx.drawImage(window.litSprite ? litSprite(img) : img, b.x, b.y, b.w, b.h, this.x-dw/2, sy, dw, sh); // 3D: 햇빛 방향 입체감
         else ctx.drawImage(window.litSprite ? litSprite(img) : img,this.x-dw/2,sy,dw,sh);
         if (this._evolveGlowTimer > 0.6 && window.tintedSprite) { // 진화 직후 0.6초: 흰 실루엣이 걷히며 새 모습 등장
           ctx.globalAlpha = Math.min(1, (this._evolveGlowTimer - 0.6) / 0.6);
           ctx.drawImage(tintedSprite(img, imgPath, b, '#ffffff'), this.x-dw/2, sy, dw, sh);
           ctx.globalAlpha = 1;
+        }
         }
       } else {
         const ti = window.ICON_IMG && ICON_IMG(def.type); // v3.0: 이미지 없는 포켓몬 = 타입 배지 + 이름 첫 글자

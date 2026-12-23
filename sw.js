@@ -13,6 +13,7 @@ const ASSETS = [
   '/pokemon-td/heroes.js',
   '/pokemon-td/shop.js',
   '/pokemon-td/gacha.js',
+  '/pokemon-td/motion.js',
   '/pokemon-td/pokedex.js',
   '/pokemon-td/main.js',
   '/pokemon-td/leaderboard.js',

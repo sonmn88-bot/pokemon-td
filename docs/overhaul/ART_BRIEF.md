@@ -146,3 +146,36 @@ James가 읽는 글은 한국어, 결론 먼저. PC·세션 얘기 없이 결과
 | sk_ev_L01.png | 증기 | 다재다능이 끝날 때 영웅 주변 폭발 (기본공격 ×3) | prism |
 | sk_ev_L12.png | 폭풍 | 감속된 적에게 기본공격이 1명 더 튕김 (최대 3명) | web |
 | sk_ev_L20.png | 수증기 | 적응에 맞은 화상 적은 2초 스턴 | disc |
+
+## 추가: v7 움직임·화면 시안용 그림 (12-23)
+코드로 그리지 말고 생성. 투명 PNG, 256색으로 줄여 저장. 이름·크기·쓰는 자리 그대로 맞춰 주세요.
+
+### 플레이 화면 재질 (지금은 CSS로 흉내 낸 임시: 진한 청록 법랑 판 + 금빛 놋쇠 테두리)
+| 파일 | 크기 | 쓰는 자리 | 메모 |
+|---|---|---|---|
+| assets/ui/panel_9s.png | 96×96 (9분할, 가장자리 24px) | 위 막대 칸·아래 버튼·영웅 스킬 판·창 | 청록 법랑 + 놋쇠 테두리, 안쪽 위 빛, 아래 그늘 |
+| assets/ui/pill_9s.png | 96×48 (9분할, 좌우 24px) | 위 막대 숫자 칸(골드·웨이브·필드) | 같은 재질, 알약 모양 |
+| assets/ui/btn_gold_9s.png | 96×96 (9분할) | 소환 버튼, 확인 버튼 | 금빛 판 (지금 CSS 금색 그라데이션 대신) |
+| assets/ui/btn_go_9s.png | 128×64 (9분할) | 웨이브 시작 버튼 | 초록 보석 + 놋쇠 테두리 |
+| assets/ui/ring_skill.png | 128×128 | 영웅 스킬 Q·W·진화 버튼 고리, 스킬트리 칸 테두리 | 두꺼운 놋쇠 고리, 가운데 투명 |
+| assets/ui/ring_skill_cd.png | 128×128 | 쿨타임 중 고리 | 어둡게 바랜 고리 |
+| assets/ui/medallion.png | 64×64 | 위 막대 아이콘 받침 | 크림·금 둥근 메달 |
+| assets/ui/well.png | 64×64 | 아래 버튼 아이콘 받침 | 움푹 파인 어두운 원 |
+| assets/ui/shelf.png | 1024×24 (가로 반복) | 아래 막대 위 놋쇠 선 | 장식 줄 |
+
+### 위 막대·아래 버튼 아이콘 다시 그리기 (지금 아이콘은 작고 납작함 → 128×128, 입체 금속·보석 느낌, 같은 빛 방향 왼쪽 위)
+coin, wave, medal, monster, dice, compass, target, chart, pause, upgrade(강화 상점), capsule(소환), capsules(10연), flask(합성), dumbbell·web(주문), card(카드), gem(메가스톤) — 이름 그대로 assets/icons/ 에 덮어쓰기.
+- 스킬트리 아이콘 중 다시 그릴 것: ev_j2b(질주, 모양이 안 읽힘), ev_j3(몰이 타이밍, 눈알 덩어리처럼 보임), pk_snipe(저격, 뜻이 안 읽힘)
+- 소품 다시 그릴 것: bush_tall(회색으로 바램), bush_wide(검은 실루엣), mush_purple(갓 양옆이 잘림)
+
+### 효과 그림 (assets/v6/fx/, 가로로 이어 붙인 프레임 시트, manifest.json에 등록)
+| 파일 | 프레임 | 쓰는 자리 |
+|---|---|---|
+| elec_charge.png | 8프레임 128px | 전기 포켓몬 힘 모을 때 몸 주위 전기 (지금은 코드 번개선) |
+| elec_hit.png | 8프레임 128px | 전기 맞은 순간 터짐 |
+| elec_shock_loop.png | 6프레임 128px 반복 | 감전 중 몸 위 전기 |
+| fire_hit.png / water_hit.png / grass_hit.png / psychic_hit.png | 각 8프레임 128px | 다음 단계 타입별 맞는 반응 |
+
+### 공격 자세 그림 (움직임이 더 자연스러워지는 것, 우선순위 순)
+지금은 한 장을 띠로 나눠 휘게 해서 쏘는 느낌을 냄. 아래가 있으면 쏘는 순간만 그림을 바꿔 훨씬 자연스러움.
+- assets/towers/attack/<id>.png 512×512, 같은 포켓몬이 앞으로 몸을 내밀고 기술을 쓰는 자세(원래 모습·색 그대로). 1차: pikachu, raichu, jolteon, electabuzz, charizard, blastoise, venusaur, gengar, alakazam, dragonite (자주 쓰는 10마리), 나머지는 쓰임 많은 순.
