@@ -268,7 +268,7 @@ Object.assign(App.prototype, {
   },
   _cardsInit() {
     const e = this.engine;
-    e._cards = {}; e._cardCount = 0; e._cardRerolls = 0; e._cardCommonStreak = 0; e._cardDoppel = false;
+    e._cards = {}; e._cardCount = 0; this._cardQueue = 0; e._cardRerolls = 0; e._cardCommonStreak = 0; e._cardDoppel = false;
     e._cardMods = cardMods(e);
     this._refreshCardHud();
   },
@@ -334,7 +334,11 @@ Object.assign(App.prototype, {
   _offerCards(wave) {
     const e = this.engine;
     const deferred = document.querySelector('.card-overlay.deferred'); // 접어 둔 카드가 있으면 그걸 다시 열어 고르게 함
-    if (deferred) { this.SFX && this.SFX.play('card'); this._reopenPick(deferred); return true; }
+    if (deferred) { // 아직 안 고른 카드가 있으면 쌓아 두고 버튼에 개수 표시
+      this._cardQueue = (this._cardQueue || 0) + 1; this.SFX && this.SFX.play('card');
+      const sp = deferred._chip && deferred._chip.querySelector('span'); if (sp) sp.textContent = `보상 카드 고르기 ×${this._cardQueue + 1}`;
+      return true;
+    }
     const guarantee = wave % 6 === 0 || // v6: 원정 페이스 (예전 20웨이브 ≒ 6웨이브)
        e._cardCommonStreak >= 3 || e._cardSkipBank; // v3.15: 건너뛰면 다음 카드 희귀 이상 확정
     e._cardSkipBank = false;
@@ -344,6 +348,8 @@ Object.assign(App.prototype, {
     this.SFX && this.SFX.play('card');
     if (!(window.Versus && Versus.active)) e.stop(); // 대전은 시간이 같이 흐르므로 멈추지 않음
     this._showCardOverlay(cards);
+    // v6 3차: 전투를 덮지 않게 처음엔 접어 두고 위쪽 '보상 카드 고르기' 버튼만 반짝임 → 누르면 작은 카드 3장으로 열림
+    const ov = document.querySelector('.card-overlay'); if (ov) this._deferPick(ov);
     return true;
   },
 
@@ -372,7 +378,8 @@ Object.assign(App.prototype, {
         <button class="co-btn skip" title="몬스터 체력 적응이 오르지 않고, 다음 카드에 희귀 이상이 확정으로 나와요"><span class="co-skip-main">건너뛰기 <span class="co-cost">+${ICON('coin', 14)}${skipGold}</span></span><small class="co-skip-sub">적응 없음 · 다음 카드 희귀 이상</small></button>
       </div>`;
     document.getElementById('game-screen').appendChild(ov);
-    const close = () => { ov._chip && ov._chip.remove(); ov.remove(); this._cardOpen = false; if (!(window.Versus && Versus.active)) this.engine.start(); if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } };
+    const close = () => { ov._chip && ov._chip.remove(); ov.remove(); this._cardOpen = false;
+      if (this._cardQueue > 0) { this._cardQueue--; const cs = this._rollCards(false); if (cs.length) { this._cardOpen = true; this._showCardOverlay(cs); return; } } /* 쌓인 카드 바로 이어서 */ if (!(window.Versus && Versus.active) && !this.engine.running) this.engine.start(); if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } };
     ov.querySelectorAll('.co-card').forEach(b => b.onclick = () => {
       if (e._cardDoppel) { e._cardDoppel = false; cards.forEach(c => this._takeCard(c)); }
       else this._takeCard(cards[Number(b.dataset.i)]);

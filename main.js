@@ -839,7 +839,7 @@ class App {
         hero.evolve(option.id, this.engine);
         overlay._chip && overlay._chip.remove();
         overlay.remove();
-        if (this.engine) this.engine.start();
+        if (this.engine && !this.engine.running) this.engine.start();
       });
       grid.appendChild(card);
     }

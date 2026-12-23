@@ -2129,3 +2129,75 @@ body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.op
   .merge-overlay .mg-actions { margin-top: auto; }
 }
 @media (max-height: 430px) and (min-aspect-ratio: 1/1) { .merge-overlay { padding-bottom: 0 !important; } .merge-overlay .mg-actions { padding-bottom: 8px; } }
+
+/* ===== v6 3차 마무리 ===== */
+/* 서랍은 화면 폭 40% 안쪽 */
+@media (min-aspect-ratio: 1/1) {
+  .merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet { width: min(40vw, 440px) !important; }
+  body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.open) #announce-stack { left: calc((100% - min(40vw, 440px)) / 2); }
+  /* 합성 서랍: 목록만 스크롤, 버튼은 아래 고정 */
+  .merge-overlay { overflow: hidden !important; padding-bottom: 8px !important; }
+  .merge-overlay > .mg-grid { flex: 1 1 auto !important; min-height: 64px; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 4px; }
+  .merge-overlay .mg-actions { position: static !important; margin-top: 0; background: none; padding-bottom: 0; }
+  .mg-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  .mg-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .us-grid { grid-template-columns: 1fr !important; }
+  .st2-grid { gap: 4px; }
+  .st2-node { padding: 5px; }
+  .st2-desc { font-size: 10.5px; line-height: 1.35; }
+  .st2-name { font-size: 12px; }
+  .st2-bname { font-size: 12px; }
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 600px) {
+  .merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet { width: min(38vw, 520px) !important; }
+  body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.open) #announce-stack { left: calc((100% - min(38vw, 520px)) / 2); }
+  .us-grid { grid-template-columns: 1fr 1fr !important; }
+}
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  .mg-opts { font-size: 12px; gap: 6px; }
+  .mg-opts .mg-auto, .mg-opts button { min-height: 40px; padding: 0 10px; font-size: 12px; }
+  .mg-tab { padding: 4px 8px; font-size: 12px; }
+}
+/* 합성·진화 결과는 왼쪽 위 알림 자리 (합성 버튼·서랍과 안 겹치게) */
+.merge-reveal.toast, .merge-bulk { top: calc(var(--hud-h) + 58px) !important; bottom: auto !important; left: 12px !important; transform: none !important; align-items: flex-start; }
+.merge-reveal.toast .mr-card { min-width: 0; padding: 8px 12px; }
+/* 보상 카드: 작은 카드 3장, 뒤 화면이 보이게 */
+.card-overlay { background: rgba(8,10,15,.55) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; justify-content: center; gap: 10px; }
+.card-overlay .co-head small { display: none; }
+.card-overlay .co-head b { font-size: 16px; }
+.card-overlay .co-row { max-width: 600px; gap: 8px; }
+.card-overlay .co-card { flex: 1 1 140px; max-width: 190px; min-height: 0; padding: 10px 8px 10px; gap: 5px; }
+.card-overlay .co-icon { width: 44px; height: 44px; border-radius: 12px; }
+.card-overlay .co-icon svg, .card-overlay .co-icon img { width: 28px !important; height: 28px !important; }
+.card-overlay .co-name { font-size: 14px; }
+.card-overlay .co-desc { font-size: 12px; line-height: 1.4; }
+.card-overlay .co-actions { max-width: 600px; }
+.card-overlay .co-btn { min-height: 44px; font-size: 13px; }
+@media (max-height: 430px) { .card-overlay .co-kicker, .card-overlay .co-tags { display: none; } }
+/* 마무리 2: 합성 서랍은 머리·버튼 고정, 가운데만 스크롤 */
+@media (min-aspect-ratio: 1/1) {
+  .merge-overlay { overflow-y: auto !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+  .merge-overlay > .mg-grid { flex: 0 0 auto !important; min-height: 0; overflow: visible; }
+  .merge-overlay > .mg-head { position: sticky; top: 0; z-index: 3; background: rgba(6,8,18,.99); padding: 10px 0 6px; margin: 0; }
+  .merge-overlay .mg-actions { position: sticky !important; bottom: 0; z-index: 3; margin-top: auto; background: rgba(6,8,18,.99) !important; padding: 8px 0 10px !important; }
+  body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.open) #announce-stack { left: auto; right: calc(min(40vw, 440px) + 12px); transform: none; width: min(280px, calc(60vw - 260px)); }
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 600px) {
+  body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.open) #announce-stack { right: calc(min(38vw, 520px) + 16px); width: 340px; }
+}
+.merge-reveal.toast .mr-emoji img, .merge-reveal.toast .mr-emoji svg { width: 44px !important; height: 44px !important; }
+.merge-reveal.toast .mr-evo img:first-child { width: 28px !important; height: 28px !important; }
+.merge-reveal.toast .mr-name b { font-size: 15px; } .merge-reveal.toast .mr-name small { font-size: 11px; }
+.merge-reveal.toast .mr-card { max-width: 230px; gap: 8px; }
+.card-overlay { z-index: 450 !important; }
+.card-overlay .co-actions { max-width: 520px; }
+.card-overlay .co-btn { background: rgba(18,22,34,.97) !important; }
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  .merge-overlay .mg-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-items: center; }
+  .merge-overlay .mg-opts label { font-size: 11.5px; white-space: nowrap; }
+  .merge-overlay .mg-opts .mg-auto { min-height: 40px; padding: 0 8px; font-size: 12px; width: 100%; }
+}
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  .merge-overlay > .mg-grid { order: 3; } .merge-overlay > .mg-opts { order: 5; } .merge-overlay > .mg-coin { order: 6; } .merge-overlay > .mg-actions { order: 10; }
+  .merge-overlay .mg-card { padding: 4px 2px; } .merge-overlay .mg-card img { width: 36px !important; height: 36px !important; }
+}
