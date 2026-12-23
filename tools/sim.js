@@ -192,7 +192,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   const DT = 1 / 30; let t = 0, lastBot = 0; const trace = [];
   const t0 = performance.now();
   while (!over && e.currentWave < maxWave && t < 60 * 60 * 8) { // 게임시간 8시간 상한
-    if (e.state === 'idle') { if (window.__SIMLOG) console.log('idle', e.currentWave, 'pw', Math.round(e.pw||e.currentWave), 't', Math.round(t), 'field', e.enemies.length, 'gold', Math.round(e.gold), 'earned', Math.round(window.__earned||0), 'towers', e.towers.length, 'boss', (e.enemies.filter(x=>x.isBoss||x._summoned).length), 'king', (k=>k?Math.round(k.hp)+'/'+k.maxHp+(k._hidden?'H':'')+(k._spawnGraceTimer>0?'G':''):'-')(e.enemies.find(x=>x._isKing&&!x.dead)), 'bossHp', e.enemies.filter(x=>x.isBoss).map(x=>Math.round(x.hp/1000)+'k').join(','), 'kingDown', !!window.__kingDown); trace.push([e.currentWave, Math.round(e.gold), e.towers.length, (app._inventory || []).length, e.enemies.length, document.querySelectorAll('.skin-picker,.card-overlay,.evo-overlay,[class*=overlay]').length]); app.sendWave(); }
+    if (e.state === 'idle') { if (window.__SIMLOG) console.log('idle', e.currentWave, 'pw', Math.round(e.pw||e.currentWave), 't', Math.round(t), 'field', e.enemies.length, 'gold', Math.round(e.gold), 'earned', Math.round(window.__earned||0), 'towers', e.towers.length, 'boss', (e.enemies.filter(x=>x.isBoss||x._summoned).length), 'king', (k=>k?Math.round(k.hp)+'/'+k.maxHp+(k._hidden?'H':'')+(k._spawnGraceTimer>0?'G':''):'-')(e.enemies.find(x=>x._isKing&&!x.dead)), 'bossHp', e.enemies.filter(x=>x.isBoss).map(x=>Math.round(x.hp/1000)+'k').join(','), 'kingDown', !!window.__kingDown); (ST.lvAt = ST.lvAt || []).push(e.heroes && e.heroes[0] ? e.heroes[0].level : 0); trace.push([e.currentWave, Math.round(e.gold), e.towers.length, (app._inventory || []).length, e.enemies.length, document.querySelectorAll('.skin-picker,.card-overlay,.evo-overlay,[class*=overlay]').length]); app.sendWave(); }
     if (t - lastBot >= 0.5) { try { bot(); } catch (err) { console.error('bot', err.message); } lastBot = t; }
     { const g0 = e.gold; for (let i = 0; i < 15; i++) { e.dt = DT; e._isLastSubstep = i === 14; try { e.update(); } catch (err) { console.error('upd', err.message); } t += DT; if (over) break; } if (e.gold > g0) window.__earned = (window.__earned||0) + e.gold - g0; }
     if (((t * 30) | 0) % 900 === 0) await new Promise(r => setTimeout(r, 0)); // 가끔 양보 (setTimeout 콜백 처리)
@@ -200,7 +200,8 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   e.onGameOver = prevGO;
   const ds = e._dmgStats || {}, tot = Object.values(ds).reduce((a, r) => a + r.dmg, 0) || 1;
   const top = Object.entries(ds).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, 3).map(([k, r]) => [k, Math.round(r.dmg / tot * 100)]);
-  return { wave: e.currentWave, over, top, towers: e.towers.length, sec: Math.round(t), ms: Math.round(performance.now() - t0), errs: e._errCount || 0, st: ST, maxStar: Math.max(1, ...e.towers.map(t => (t.def && t.def._stack) || 1)), megaOnField: e.towers.filter(t => t.def && t.def.mega).map(t => t.def.id + '★' + (t.def._stack || 1)), stones: e._megaStones || 0, trace, errLog: (e._errLog || []).slice(0, 3) };
+  const H0 = e.heroes && e.heroes[0];
+  return { heroLv: H0 ? H0.level : 0, heroSP: H0 ? (H0.skillPoints + [...(H0.unlockedSkills||[])].reduce((a, id) => a + ((SkillTrees[H0.id]?.nodes.find(n => n.id === id)||{}).cost || 0), 0)) : 0, lvAt: ST.lvAt, wave: e.currentWave, over, top, towers: e.towers.length, sec: Math.round(t), ms: Math.round(performance.now() - t0), errs: e._errCount || 0, st: ST, maxStar: Math.max(1, ...e.towers.map(t => (t.def && t.def._stack) || 1)), megaOnField: e.towers.filter(t => t.def && t.def.mega).map(t => t.def.id + '★' + (t.def._stack || 1)), stones: e._megaStones || 0, trace, errLog: (e._errLog || []).slice(0, 3) };
 };
 
 (async () => {
@@ -222,7 +223,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
     out[hero] = [];
     for (let i = 0; i < RUNS; i++) {
       const r = await pg.evaluate(RUN_IN_PAGE, { hero, maxWave: MAXW, STRAT: Object.assign(process.env.SIM_BOSS ? { boss: process.env.SIM_BOSS } : {}, JSON.parse(process.env.SIM_STRAT || '{}')) });
-      out[hero].push(r); if (process.env.SIM_DEBUG) console.log(JSON.stringify({ trace: r.trace, errLog: r.errLog }));
+      out[hero].push(r); if (process.env.SIM_DEBUG) console.log(JSON.stringify({ trace: r.trace, errLog: r.errLog, heroLv: r.heroLv, heroSP: r.heroSP, lvAt: r.lvAt }));
       const st = r.st, sp = Object.entries(st.spend).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, g]) => k + ' ' + (g >= 1000 ? (g / 1000).toFixed(1) + 'K' : g)).join(' ');
       process.stdout.write(`${hero} #${i + 1}: 웨이브 ${r.wave}${r.over ? '' : '(상한)'} · 상위 ${r.top.map(([k, p]) => k + ' ' + p + '%').join(', ')}\n` +
         `   보스 소환 ${st.boss.summon}·처치 ${st.boss.kill}·골드 ${st.boss.gold} | 메가 ${st.megas}(${r.megaOnField.join(',') || '-'}) 스톤 ${r.stones} | 먹이 ${st.feeds} 최고★${r.maxStar} | 확정진화 ${st.evolves} 레시피 ${st.recipes.join(',') || '-'} | 카드 ${st.cardsTaken}/건너뜀 ${st.cardsSkipped} | 지출 ${sp} | ${Math.round(r.ms / 1000)}초\n`);
