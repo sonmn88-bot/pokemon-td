@@ -1,1 +1,76 @@
-{}
+{
+ "atk_fire": [
+  "atk_fire_0.mp3",
+  "atk_fire_1.mp3",
+  "atk_fire_2.mp3"
+ ],
+ "atk_water": [
+  "atk_water_0.mp3",
+  "atk_water_1.mp3",
+  "atk_water_2.mp3"
+ ],
+ "atk_electric": [
+  "atk_electric_0.mp3",
+  "atk_electric_1.mp3",
+  "atk_electric_2.mp3"
+ ],
+ "atk_grass": [
+  "atk_grass_0.mp3",
+  "atk_grass_1.mp3",
+  "atk_grass_2.mp3"
+ ],
+ "atk_psychic": [
+  "atk_psychic_0.mp3",
+  "atk_psychic_1.mp3",
+  "atk_psychic_2.mp3"
+ ],
+ "atk_normal": [
+  "atk_normal_0.mp3",
+  "atk_normal_1.mp3",
+  "atk_normal_2.mp3"
+ ],
+ "hit_fire": [
+  "hit_fire_0.mp3",
+  "hit_fire_1.mp3",
+  "hit_fire_2.mp3"
+ ],
+ "hit_water": [
+  "hit_water_0.mp3",
+  "hit_water_1.mp3",
+  "hit_water_2.mp3"
+ ],
+ "hit_electric": [
+  "hit_electric_0.mp3",
+  "hit_electric_1.mp3",
+  "hit_electric_2.mp3"
+ ],
+ "hit_grass": [
+  "hit_grass_0.mp3",
+  "hit_grass_1.mp3",
+  "hit_grass_2.mp3"
+ ],
+ "hit_psychic": [
+  "hit_psychic_0.mp3",
+  "hit_psychic_1.mp3",
+  "hit_psychic_2.mp3"
+ ],
+ "hit_normal": [
+  "hit_normal_0.mp3",
+  "hit_normal_1.mp3",
+  "hit_normal_2.mp3"
+ ],
+ "_vol": {
+  "atk_fire": 0.18,
+  "atk_water": 0.22,
+  "atk_electric": 0.22,
+  "atk_grass": 0.22,
+  "atk_psychic": 0.22,
+  "atk_normal": 0.22,
+  "hit_fire": 0.28,
+  "hit_water": 0.34,
+  "hit_electric": 0.34,
+  "hit_grass": 0.34,
+  "hit_psychic": 0.34,
+  "hit_normal": 0.34
+ }
+}

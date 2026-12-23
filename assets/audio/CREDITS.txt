@@ -4,3 +4,9 @@
 배경음: Juhani Junkala — "Chiptune Adventures" Stage 1 · Boss Fight, "5 Chiptunes (Action)" Level 1 (opengameart.org) — CC0
 글꼴: 메이플스토리체 (NEXON, 무료 상업 사용), Lilita One (SIL OFL 1.1)
 배틀 배경음: "JRPG Epic Rock Battle Theme #1" · "Battle Theme B for RPG" · Juhani Junkala "Boss Battle #2 [Symphonic Metal]" (opengameart.org) — CC0
+
+[v6 타입별 공격·명중음 — assets/audio/v6/]
+- 출처: Kenney "Impact Sounds", "Sci-Fi Sounds" (kenney.nl, CC0 1.0 퍼블릭 도메인)
+  받은 곳: github.com/Boyquotes/kenney-impact-sounds-for-godot, github.com/Boyquotes/kenney-sci-fi-sounds-for-godot (원본 그대로 옮긴 CC0 저장소, LICENSE = CC0 1.0)
+- 가공: ffmpeg로 0.25~0.45초 자르고 끝 0.06초 페이드, 음량 맞춤(loudnorm -16 LUFS), 모노 mp3 96k
+- 연결: 불꽃 atk=explosion_crunch / hit=explosion_crunch · 물 atk=impact_soft_medium / hit=impact_soft_heavy · 전기 atk=laser_small / hit=impact_metal · 풀 atk=impact_wood_light / hit=impact_plank_medium · 에스퍼 atk=laser_retro / hit=impact_glass_light · 노말 atk=impact_punch_medium / hit=impact_punch_heavy
