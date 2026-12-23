@@ -618,7 +618,7 @@ class App {
   refreshPullButtons() {
     if (!this._towerBarScroll) return;
     const gold = this.engine ? this.engine.gold : 999;
-    this._towerBarScroll.querySelectorAll('.gacha-btn').forEach(btn => {
+    (this.els.towerBar || this._towerBarScroll).querySelectorAll('.gacha-btn').forEach(btn => { // v6: 소환 시트 버튼 포함
       const key = btn.dataset.pullKey;
       const cost = key === 'ten' ? window.PULL_COSTS.ten : window.PULL_COSTS[key];
       btn.disabled = gold < cost;

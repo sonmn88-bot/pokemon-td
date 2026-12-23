@@ -6,7 +6,9 @@
 // 출력: 판마다 보스 소환/처치/골드, 메가·★, 지출 내역 / 요약: 평균·사망 분포·지출 비중·MVP
 // 렌더링 없이 engine.update()만 고정 dt로 호출 → 실제 시간보다 수십 배 빠름
 const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
+// 브라우저 없는 환경(클라우드)에선 SIM_JSDOM=1 → jsdom 대체 페이지 (tools/jsdom-page.js, jsdom 설치 필요: JSDOM_PATH로 위치 지정 가능)
+const USE_JSDOM = !!process.env.SIM_JSDOM;
+const { chromium } = USE_JSDOM ? {} : require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const RUNS = +process.argv[2] || 6, MAXW = +process.argv[3] || 150;
 const HEROES = (process.env.SIM_HEROES || 'pikachu,togepi,eevee').split(',');
@@ -202,13 +204,17 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
 (async () => {
   await new Promise(r => server.listen(0, r));
   const url = `http://localhost:${server.address().port}/index.html`;
-  const b = await chromium.launch();
+  const b = USE_JSDOM ? null : await chromium.launch();
   const errs = [], out = {};
   // 영웅마다 페이지 1개씩 동시에 (CPU 코어 활용 → 3배 빠름)
   await Promise.all(HEROES.map(async hero => {
-    const pg = await b.newPage({ viewport: { width: 390, height: 844 } });
-    pg.on('pageerror', x => errs.push(String(x)));
-    await pg.goto(url, { waitUntil: 'load' });
+    let pg;
+    if (USE_JSDOM) pg = await require('./jsdom-page.js').newPage(url, x => { if (!/CSS stylesheet/.test(x)) errs.push(String(x)); });
+    else {
+      pg = await b.newPage({ viewport: { width: 390, height: 844 } });
+      pg.on('pageerror', x => errs.push(String(x)));
+      await pg.goto(url, { waitUntil: 'load' });
+    }
     await pg.evaluate(() => { localStorage.setItem('pokemontd_audio', '{"sfx":false,"bgm":false}'); });
     out[hero] = [];
     for (let i = 0; i < RUNS; i++) {
@@ -236,5 +242,5 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   console.log('MVP 빈도:', Object.entries(topCount).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
   if (errs.length) console.log('페이지 오류:', errs.slice(0, 5));
   fs.writeFileSync(path.join(ROOT, 'tools', 'sim-result.json'), JSON.stringify(out, null, 1));
-  await b.close(); server.close();
+  if (b) await b.close(); server.close(); if (USE_JSDOM) process.exit(0);
 })();

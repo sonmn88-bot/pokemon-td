@@ -29,6 +29,9 @@ Object.assign(App.prototype, {
       { key:'ten',     label:'10연',  color:'#b18cff', icon:'capsules', ten:true, hotkey:'4' },
     ];
 
+    // v6 하단 정리: 바에는 '소환'(=일반) 하나만, 프리미엄·도박·10연은 옆 ▲를 누르면 뜨는 소환 시트로 (단축키 1~4 그대로)
+    const sheet = document.createElement('div');
+    sheet.className = 'pull-sheet'; sheet.hidden = true;
     for (const p of pulls) {
       const cost = window.PULL_COSTS?.[p.key] ?? 0;
       const btn = document.createElement('button');
@@ -45,8 +48,20 @@ Object.assign(App.prototype, {
                   p.key === 'ten'    ? '10개 묶음 (개당 90g, 일반뽑기와 동일 확률=1성만) (단축키: ' + p.hotkey + ')' :
                   p.key === 'premium'? '1~3성 (3성은 희귀) (단축키: ' + p.hotkey + ')' : '1성(노말)만 나옵니다 (단축키: ' + p.hotkey + ')';
       btn.addEventListener('click', () => this.doPull(p.key, btn));
-      scroll.appendChild(btn);
+      if (p.key === 'normal') {
+        btn.classList.add('pull-main');
+        btn.querySelector('.tower-btn-name').textContent = '소환';
+        const wrap = document.createElement('div'); wrap.className = 'pull-wrap';
+        const more = document.createElement('button'); more.className = 'pull-more'; more.title = '프리미엄·도박·10연'; more.setAttribute('aria-label', '다른 소환 열기');
+        more.innerHTML = '<span>▲</span>';
+        more.addEventListener('click', ev => { ev.stopPropagation(); sheet.hidden = !sheet.hidden; more.classList.toggle('on', !sheet.hidden); });
+        wrap.append(btn, more); scroll.appendChild(wrap);
+      } else {
+        btn.addEventListener('click', () => { sheet.hidden = true; scroll.querySelector('.pull-more')?.classList.remove('on'); });
+        sheet.appendChild(btn);
+      }
     }
+    if (!this._pullSheetCloser) { this._pullSheetCloser = true; document.addEventListener('pointerdown', ev => { const s = document.querySelector('.pull-sheet'); if (s && !s.hidden && !ev.target.closest('.pull-sheet,.pull-more')) { s.hidden = true; document.querySelector('.pull-more')?.classList.remove('on'); } }, true); }
 
     // v28: 보관함 스트립 (합성 버튼 + 보관 중인 포켓몬) - 기존 '1개 더 뽑으면 합체' 힌트를 대체
     const strip = document.createElement('div');
@@ -77,6 +92,7 @@ Object.assign(App.prototype, {
     }
 
     this.els.towerBar.appendChild(scroll);
+    this.els.towerBar.appendChild(sheet);
     this._towerBarScroll = scroll;
     this.refreshPullButtons();
     this.renderStorageStrip && this.renderStorageStrip();
