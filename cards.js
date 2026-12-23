@@ -300,6 +300,13 @@ Object.assign(App.prototype, {
       for (let i = 0; i < pool.length; i++) { r -= wts[i]; if (r <= 0) { pick = pool[i]; break; } }
       picks.push(pick);
     }
+    // v6: 규칙 카드(r_*)가 한 장도 없으면 마지막 자리를 규칙 카드로 (필드에 있는 타입 우선) — 초반에도 새 카드가 보이게
+    if (picks.length === 3 && !picks.some(c => c.id.startsWith('r_'))) {
+      const rules = avail.filter(c => c.id.startsWith('r_') && !picks.includes(c));
+      const onField = rules.filter(c => c.tags.some(t => fieldTypes[t]));
+      const pool = onField.length ? onField : rules;
+      if (pool.length) { const slot = guaranteeRare ? 2 : (picks.findIndex(c => c.tier === 'common') >= 0 ? picks.map(c => c.tier).lastIndexOf('common') : 2); picks[slot] = pool[Math.floor(GachaRng.rand() * pool.length)]; }
+    }
     return picks;
   },
 
@@ -338,7 +345,7 @@ Object.assign(App.prototype, {
         </button>`; }).join('')}</div>
       <div class="co-actions">
         <button class="co-btn reroll" ${e.gold < rerollCost ? 'disabled' : ''}>${ICON('refresh', 16)}다시 뽑기 <span class="co-cost">${rerollCost ? ICON('coin', 14) + rerollCost : '무료'}</span></button>
-        <button class="co-btn skip" title="몬스터 체력 적응이 오르지 않고, 다음 카드에 희귀 이상이 확정으로 나와요">건너뛰기 <span class="co-cost">+${ICON('coin', 14)}${skipGold} · 적응 없음 · 다음 희귀↑</span></button>
+        <button class="co-btn skip" title="몬스터 체력 적응이 오르지 않고, 다음 카드에 희귀 이상이 확정으로 나와요"><span class="co-skip-main">건너뛰기 <span class="co-cost">+${ICON('coin', 14)}${skipGold}</span></span><small class="co-skip-sub">적응 없음 · 다음 카드 희귀 이상</small></button>
       </div>`;
     document.getElementById('game-screen').appendChild(ov);
     const close = () => { ov.remove(); this._cardOpen = false; if (!(window.Versus && Versus.active)) this.engine.start(); if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } };

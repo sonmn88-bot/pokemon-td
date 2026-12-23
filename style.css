@@ -1960,3 +1960,10 @@ html, body { overscroll-behavior: none; }
 .pull-sheet[hidden] { display: none; }
 /* v6 화면 점검: 폰에서 '다음 웨이브' 안내가 한 글자씩 세로로 접히던 것 (left:50%+translate로 폭이 화면 절반으로 줄어 줄바꿈됨) */
 #wave-preview, #wave-preview span { white-space: nowrap; }
+
+/* v6 카드 건너뛰기: 두 줄로 (폰에서 글자가 여러 줄로 깨지던 것) */
+.co-btn.skip { flex-direction: column; gap: 1px; line-height: 1.2; }
+.co-skip-main { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.co-skip-sub { font-size: 11px; font-weight: 600; color: var(--text-mid, #b8bfcc); white-space: nowrap; }
+/* v6 '다음 웨이브' 안내: 화면 가운데(길·적 위) → 오른쪽 위 '웨이브 시작' 버튼 아래 */
+#wave-preview { left: auto; right: 8px; bottom: auto; top: calc(var(--hud-h) + 60px); transform: none; }

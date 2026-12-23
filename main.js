@@ -940,7 +940,7 @@ class App {
     };
     this.engine.onWaveChange  = (w, t) => {
       this.els.waveVal.textContent = w;
-      this.els.waveTotal.textContent = '∞';
+      this.els.waveTotal.textContent = (this.engine._kingDown || w > KING_WAVE) ? '∞' : KING_WAVE; // v6: 원정은 /24, 왕을 잡거나 24를 넘기면 무한 도전 ∞
       this._updateBossSummonUI(); // v27-36 버그수정: 웨이브 넘어가도 소환버튼 잠김상태가 안 풀리던 문제
     };
     this.engine.onScoreChange = (score) => {
@@ -1010,6 +1010,7 @@ class App {
     const origLoseLife = this.engine.loseLife.bind(this.engine);
     this.engine.loseLife = (n) => { this.SFX.play('life_lost'); origLoseLife(n); };
     this.engine.onKingDefeated = () => {
+      this.engine._kingDown = true; if (this.els.waveTotal) this.els.waveTotal.textContent = '∞'; // v6
       this.showWaveAnnounce('왕을 처치했습니다! 무한 강화 모드 진입 - 20웨이브마다 적이 새로운 능력을 얻습니다', '#ffc24b');
       this.SFX.play('king_victory'); // v27-18: 왕 처치 전용 승리 징글 (요청H)
       this.BGM.start('infinite'); // v27-7: 무한강화 진입시 전용 BGM으로 전환 (요청5)
@@ -1068,7 +1069,7 @@ class App {
     this.els.goldVal.textContent = fmtNum(this.engine.gold);
     this.els.livesVal.textContent = this.engine.lives;
     this.els.waveVal.textContent = 0;
-    this.els.waveTotal.textContent = '∞';
+    this.engine._kingDown = false; this.els.waveTotal.textContent = KING_WAVE; // v6
     this.els.btnWave.textContent = '웨이브 1 시작';
     this.els.btnWave.disabled = false;
 
