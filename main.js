@@ -1693,6 +1693,10 @@ class App {
       this._currentWaveEvent = null;
     }
 
+    // v6 새 적 행동 첫 등장 안내
+    const newAffix = (window.ENEMY_AFFIX || []).find(a => a.debut === nextWave);
+    if (newAffix) setTimeout(() => this.showWaveAnnounce(`새 적 행동: ${newAffix.name} — ${newAffix.desc}`, newAffix.color), 900);
+
     // 보스 웨이브 경고
     if (nextWave === KING_WAVE) {
       this.showWaveAnnounce(`왕이 기다리고 있습니다... (Wave ${nextWave})`, '#ffc24b');

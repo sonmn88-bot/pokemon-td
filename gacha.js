@@ -678,7 +678,7 @@ function _createGachaTower(def, x, y, engine) {
     findTarget(enemies){
       // v27-62 최적화: Math.hypot(제곱근)을 거리² 비교로 대체 - 결과는 완전히 동일하고 sqrt 비용만 제거
       const r2 = this.range * this.range;
-      if(this.target&&!this.target.dead&&!this.target.reachedEnd){
+      if(this.target&&!this.target.dead&&!this.target.reachedEnd&&!(this.target._hidden>0)){ // v6 땅파기 중이면 다른 적
         const dx=this.target.x-this.x, dy=this.target.y-this.y;
         if(dx*dx+dy*dy<=r2) return this.target;
       }
@@ -690,7 +690,7 @@ function _createGachaTower(def, x, y, engine) {
       }
       let best=null,bestP=-1;
       for(const e of enemies){
-        if(e.dead||e.reachedEnd) continue;
+        if(e.dead||e.reachedEnd||e._hidden>0) continue;
         const dx=e.x-this.x, dy=e.y-this.y;
         if(dx*dx+dy*dy>r2) continue;
         if(e.distTraveled>bestP){ bestP=e.distTraveled; best=e; }

@@ -23,7 +23,7 @@ const { newPage } = require('./jsdom-page.js');
   // 웨이브 1~3 (빠르게)
   const waves = [];
   e.onGameOver = () => waves.push('GAMEOVER');
-  for (let wv = 0; wv < 3; wv++) {
+  for (let wv = 0; wv < (+process.env.WAVES || 3); wv++) {
     app.sendWave(); const st = { w: e.currentWave, n: e.spawnQueue.length, limit: Math.round(e.waveTimeRemaining) };
     let t = 0; while (e.state === 'wave' && t < 80) { for (let i = 0; i < 30; i++) { e.dt = 1 / 30; e.update(); } t += 1;
       while (e.gold >= 100 && e.towerSlots.some(x => !x.occupied)) { const g = e.gold; app.doPull('normal'); if (e.gold === g) break; const sl = e.towerSlots.findIndex(x => !x.occupied); if (app._inventory[0]) app._placePulledTower(app._inventory.shift(), sl); }

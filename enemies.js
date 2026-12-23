@@ -362,6 +362,7 @@ class Enemy {
   // ===== UPDATE =====
   update(dt) {
     if (this.dead || this.reachedEnd) return;
+    if (this._affix) this._updateAffix(dt); // v6 새 적 행동
 
     // v27-14 버그수정: 스턴+빙결이 각각 활성화되어 있을 때 if/else if 구조 때문에 빙결 타이머가
     // 스턴이 끝날 때까지 아예 멈춰있어서 두 지속시간이 순차로 더해지고 있었음(요청2의 근본 원인).
@@ -386,6 +387,7 @@ class Enemy {
         if (this.slowed <= 0) this.slowFactor = 1;
       }
       if (this.engine && this.engine.shoreMul) spd *= this.engine.shoreMul(this); // v6 물가 구간 감속
+      if (this._affixSpd) spd *= this._affixSpd; // v6 땅파기·질주
       // 분노 스택
       if (this.def.special === 'rage') {
         spd *= (1 + this.rageStacks * 0.2);
@@ -454,6 +456,8 @@ class Enemy {
   // ===== DAMAGE =====
   takeDamage(amount, type) {
     if (this.dead) return;
+    if (this._hidden > 0) return; // v6 땅파기: 땅속에선 안 맞음
+    if (this._guarded > 0) amount *= 0.7; // v6 수호: 뒤에 붙은 적 피해 -30%
 
     // 방어막 (뮤츠)
     if (this.shieldActive && this.shieldHp > 0) {
@@ -519,6 +523,25 @@ class Enemy {
     }
 
     if (this.hp <= 0) this.die();
+  }
+
+  // v6 새 적 행동 (웨이브가 진행되면 일반 적에게 붙는 수식어, ENEMY_AFFIX 참고)
+  _updateAffix(dt) {
+    const a = this._affix, e = this.engine; this._affixT = (this._affixT || 0) + dt;
+    if (this._guarded > 0) this._guarded -= dt;
+    if (a === 'burrow') { // 4초마다 1.2초 땅속 (안 맞고 1.3배 빠름)
+      if (this._hidden > 0) { this._hidden -= dt; this._affixSpd = 1.3; if (this._hidden <= 0) { this._affixSpd = 1; this._affixT = 0; } }
+      else if (this._affixT >= 4) { this._hidden = 1.2; if (this.target) this.target = null; }
+    } else if (a === 'dash') { // 5초마다 1초 2배속
+      if (this._affixT >= 5) { this._dashT = 1; this._affixT = 0; }
+      if (this._dashT > 0) { this._dashT -= dt; this._affixSpd = 2; } else this._affixSpd = 1;
+    } else if (a === 'healer' && e) { // 2초마다 주변 70px 적 최대체력 4% 회복 (보스 제외)
+      if (this._affixT >= 2) { this._affixT = 0; let n = 0;
+        for (const o of e.enemies) { if (o === this || o.dead || o.isBoss || o.hp >= o.maxHp) continue; if ((o.x - this.x) ** 2 + (o.y - this.y) ** 2 <= 4900) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.04); n++; } }
+        if (n && e.spawnFloatingText && Math.random() < 0.3) e.spawnFloatingText('회복', this.x, this.y - 22, '#7be495', { life: 0.6 }); }
+    } else if (a === 'guard' && e) { // 바로 뒤 60px 안 적 피해 -30%
+      for (const o of e.enemies) { if (o === this || o.dead) continue; const d = this.distTraveled - o.distTraveled; if (d > 0 && d < 60 && (o.x - this.x) ** 2 + (o.y - this.y) ** 2 < 3600) o._guarded = 0.2; }
+    }
   }
 
   applyStatus(status, duration, factor) {
@@ -686,6 +709,9 @@ class Enemy {
 
     ctx.save();
 
+    // v6 새 적 행동: 땅파기 중엔 흐릿하게, 행동 색 작은 띠 (그림 소재 오기 전 임시)
+    if (this._hidden > 0) ctx.globalAlpha = 0.28;
+    if (this._affixColor) { ctx.save(); ctx.fillStyle = this._affixColor; ctx.globalAlpha *= 0.9; ctx.beginPath(); ctx.ellipse(this.x, this.y + s * 0.55, s * 0.7, s * 0.22, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     // v6 카드 '예지' 표식: 보라 점선 고리 (그림 소재 오기 전 임시)
     if (this._foreseen) {
       ctx.save(); ctx.strokeStyle = 'rgba(177,140,255,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);

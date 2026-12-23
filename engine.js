@@ -32,6 +32,15 @@ const TERRAIN = {
 };
 const TERRAIN_BY_MAP = { forest:['grove','shore','rock','wire'], cave:['crystal','shore','rock','wire'], city:['lava','wire','rock','shore'] };
 const TERRAIN_RANGE = 1.2, TERRAIN_DMG = 1.1, SHORE_SLOW = 0.9;
+// v6 새 적 행동: 정해진 웨이브부터 일반 적 일부(12%)에 붙음. 첫 등장 웨이브에 안내 문구
+const ENEMY_AFFIX = [
+  { k:'dash',   debut:3,  name:'질주',   color:'#ffb74d', desc:'5초마다 1초 동안 2배로 빨라져요' },
+  { k:'burrow', debut:6,  name:'땅파기', color:'#a1887f', desc:'4초마다 땅속에 숨어 잠깐 안 맞아요' },
+  { k:'healer', debut:10, name:'응원',   color:'#7be495', desc:'2초마다 주변 적을 회복시켜요' },
+  { k:'guard',  debut:14, name:'수호',   color:'#90caf9', desc:'바로 뒤 적이 받는 피해를 30% 줄여요' },
+];
+const AFFIX_CHANCE = 0.12;
+window.ENEMY_AFFIX = ENEMY_AFFIX;
 Object.assign(window, { TERRAIN, TERRAIN_BY_MAP, TERRAIN_RANGE, TERRAIN_DMG });
 
 class GameEngine {
@@ -793,6 +802,10 @@ class GameEngine {
       }
     }
 
+    if (!enemy.isBoss && !enemy._elite && Math.random() < AFFIX_CHANCE) { // v6 새 적 행동
+      const open = ENEMY_AFFIX.filter(a => this.currentWave >= a.debut);
+      if (open.length) { const a = open[Math.floor(Math.random() * open.length)]; enemy._affix = a.k; enemy._affixColor = a.color; }
+    }
     if (window.CARDS) CARDS.RULES.onSpawn(this, enemy); // v6 예지 표식
     this.enemies.push(enemy);
     this.activeSpawns--;

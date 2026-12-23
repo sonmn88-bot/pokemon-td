@@ -205,7 +205,7 @@ const RULES = {
   pickTarget(t, enemies) {
     const R = this.R(t.engine); if (!R || !R.tk || t.def.type !== 'psychic') return undefined;
     const r2 = t.range * t.range; let best = null, bs = -1;
-    for (const o of enemies) { if (o.dead || o.reachedEnd) continue; if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 > r2) continue; if (o.speed > bs) { bs = o.speed; best = o; } }
+    for (const o of enemies) { if (o.dead || o.reachedEnd || o._hidden > 0) continue; if ((o.x - t.x) ** 2 + (o.y - t.y) ** 2 > r2) continue; if (o.speed > bs) { bs = o.speed; best = o; } }
     t._tkTarget = best; return best;
   },
   fireRateMul(t) { const e = t.engine, R = this.R(e); return (R && R.surge && t.def.type === 'electric' && (e._surgeT || 0) > 0) ? 2 : 1; },
