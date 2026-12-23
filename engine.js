@@ -654,6 +654,10 @@ class GameEngine {
   // ===== SPAWN =====
   startWave(waveData, timeLimit) {
     if (this.state !== 'idle') return false;
+    if (this._waveCountMul && this._waveCountMul < 1) { // 대전: 40초 웨이브에 맞게 일반 몹 수를 줄임 (보스·왕은 그대로)
+      const keep = this._waveCountMul; let acc = 0;
+      waveData = waveData.filter(it => { if (it.bossTier || it.isKing) return true; acc += keep; if (acc >= 1) { acc -= 1; return true; } return false; });
+    }
     this.currentWave++;
     this.state = 'wave';
     // v27-14 버그수정: 연속 스킵하면 이월 큐가 계속 쌓여서, 나중에 한꺼번에 몰아서 스폰되며

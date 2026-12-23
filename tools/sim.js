@@ -55,12 +55,30 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   const app = window.app, ORDER = window.MERGE_ORDER;
   document.querySelectorAll('.end-overlay,.skin-picker,.card-overlay,.merge-overlay').forEach(o => o.remove());
   if (app.engine) app.backToMapSelect();
-  app.starterHero = hero; app.startGame();
+  // ---- 대전 자동 시험 (SIM_VS=1): 두 페이지가 같은 방(공용 메모리)으로 맞붙음. 시계는 게임 시간 ----
+  const VSM = P.vs, VS = window.Versus; let simT = 0;
+  if (VSM) {
+    const VT0 = 1.7e12; Date.now = () => VT0 + simT * 1000; // 대전 시계를 게임 시간으로
+    VS.net = window.__vsNet; VS.code = VSM.code; VS.me = VSM.side; VS.opp = VSM.side === 'p1' ? 'p2' : 'p1';
+    VS.ended = false; VS._resultShown = false; VS.kills = 0; VS.recv = {}; VS.pending = []; VS._cardIdx = 0; VS._comeback = false; VS._mirrorUsed = false;
+    VS.room = await VS.net.get(VSM.code);
+    VS.unsub = VS.net.listen(VSM.code, d => VS._onRoom(d));
+    VS._startAt = Date.now(); VS._start(); clearInterval(VS.spawnTimer); VS.spawnTimer = null;
+  } else { app.starterHero = hero; app.startGame(); }
   await new Promise(r => setTimeout(r, 50));
   document.querySelector('.skin-picker div[style*="cursor"]')?.click(); // 시작 타워 = 첫 번째
   const e = app.engine; e.stop(); e.start = () => {}; // 실시간 루프 끄고 직접 돌림
   app._startAutoWaveCountdown = () => {}; // 자동 카운트다운 타이머 대신 봇이 시작
-  let over = false; const prevGO = e.onGameOver; e.onGameOver = () => { over = true; };
+  let over = false; const prevGO = e.onGameOver; e.onGameOver = () => { over = true; if (VSM) try { prevGO && prevGO(); } catch (_) {} };
+  const VSS = { sent: {}, spent: 0 };
+  const vsBot = () => { // 대전 견제: 골드가 넉넉하면 쿨이 끝난 견제를 삼 (미니보스 > 엘리트 > 몬스터 > 광폭화)
+    if (!VS.active || VS.ended) return;
+    for (const key of (P.vsSend || ['vs_boss', 'vs_elite', 'vs_small', 'vs_haste'])) {
+      const it = window.ShopItems.find(x => x.key === key); if (!it || it.limitFn().used) continue;
+      const c = it.costFn(); if (e.gold < c * (P.vsReserve || 3)) continue;
+      if (e.spendGold(c)) { it.buy(); VSS.sent[key] = (VSS.sent[key] || 0) + 1; VSS.spent += c; }
+    }
+  };
   const gi = g => ORDER.indexOf(g);
   // ===== 봇 v3: 사람처럼 '골드 1당 늘어나는 화력'으로 행동을 고름 =====
   const ST = { boss: { summon: 0, kill: 0, gold: 0 }, spend: {}, megas: 0, feeds: 0, evolves: 0, recipes: [], spells: 0, cardsTaken: 0, cardsSkipped: 0, tm: 0, candy: 0, items: 0 };
@@ -212,24 +230,76 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   { const kd = e.onKingDefeated; e.onKingDefeated = (...a) => { window.__kingDown = true; return kd && kd(...a); }; }
   const DT = 1 / 30; let t = 0, lastBot = 0; const trace = [];
   const t0 = performance.now();
-  while (!over && e.currentWave < maxWave && t < 60 * 60 * 8) { // 게임시간 8시간 상한
-    if (e.state === 'idle') { if (window.__SIMLOG) console.log('idle', e.currentWave, 'pw', Math.round(e.pw||e.currentWave), 't', Math.round(t), 'field', e.enemies.length, 'gold', Math.round(e.gold), 'earned', Math.round(window.__earned||0), 'towers', e.towers.length, 'boss', (e.enemies.filter(x=>x.isBoss||x._summoned).length), 'king', (k=>k?Math.round(k.hp)+'/'+k.maxHp+(k._hidden?'H':'')+(k._spawnGraceTimer>0?'G':''):'-')(e.enemies.find(x=>x._isKing&&!x.dead)), 'bossHp', e.enemies.filter(x=>x.isBoss).map(x=>Math.round(x.hp/1000)+'k').join(','), 'kingDown', !!window.__kingDown); (ST.lvAt = ST.lvAt || []).push(e.heroes && e.heroes[0] ? e.heroes[0].level : 0); trace.push([e.currentWave, Math.round(e.gold), e.towers.length, (app._inventory || []).length, e.enemies.length, document.querySelectorAll('.skin-picker,.card-overlay,.evo-overlay,[class*=overlay]').length]); app.sendWave(); }
+  let lastVs = 0, lastTick = 0, lastSync = 0;
+  while (!over && (VSM ? !VS.ended && t < VS.MATCH.MAX_SEC + 300 : e.currentWave < maxWave) && t < 60 * 60 * 8) { // 게임시간 8시간 상한
+    simT = t;
+    if (VSM) {
+      if (t - lastVs >= 0.38) { lastVs = t; const r0 = e.running; e.running = true; try { VS._spawnPending(); VS._clock(); } catch (err) { console.error('vs', err.message); } e.running = r0; }
+      if (t - lastTick >= 2) { lastTick = t; try { VS._tick(); vsBot(); } catch (err) { console.error('vstick', err.message); } }
+      if (t - lastSync >= 1) { lastSync = t; await window.__vsSync(VSM.side, t); }
+    }
+    if (e.state === 'idle') { if (window.__SIMLOG) console.log('idle', e.currentWave, 'pw', Math.round(e.pw||e.currentWave), 't', Math.round(t), 'field', e.enemies.length, 'gold', Math.round(e.gold), 'earned', Math.round(window.__earned||0), 'towers', e.towers.length, 'boss', (e.enemies.filter(x=>x.isBoss||x._summoned).length), 'king', (k=>k?Math.round(k.hp)+'/'+k.maxHp+(k._hidden?'H':'')+(k._spawnGraceTimer>0?'G':''):'-')(e.enemies.find(x=>x._isKing&&!x.dead)), 'bossHp', e.enemies.filter(x=>x.isBoss).map(x=>Math.round(x.hp/1000)+'k').join(','), 'kingDown', !!window.__kingDown); (ST.lvAt = ST.lvAt || []).push(e.heroes && e.heroes[0] ? e.heroes[0].level : 0); trace.push([e.currentWave, Math.round(e.gold), e.towers.length, (app._inventory || []).length, e.enemies.length, document.querySelectorAll('.skin-picker,.card-overlay,.evo-overlay,[class*=overlay]').length]); if (!VSM) app.sendWave(); }
     if (t - lastBot >= 0.5) { try { bot(); } catch (err) { console.error('bot', err.message); } lastBot = t; }
     { const g0 = e.gold; for (let i = 0; i < 15; i++) { e.dt = DT; e._isLastSubstep = i === 14; try { e.update(); } catch (err) { console.error('upd', err.message); } t += DT; if (over) break; } if (e.gold > g0) window.__earned = (window.__earned||0) + e.gold - g0; }
     if (((t * 30) | 0) % 900 === 0) await new Promise(r => setTimeout(r, 0)); // 가끔 양보 (setTimeout 콜백 처리)
   }
   e.onGameOver = prevGO;
+  if (VSM) { window.__vsDone && window.__vsDone(VSM.side); }
+  const vsOut = VSM ? { side: VSM.side, room: (VS.room && { winner: VS.room.winner, why: VS.room.why, st: VS.room.st }), el: Math.round(VS._el || 0), endT: Math.round(VS._endT || 0), kills: VS.kills, field: e.enemies.length, sent: VSS.sent, spent: VSS.spent, comeback: VS._comeback, cards: Object.keys(e._cards || {}).join(',') } : null;
   const ds = e._dmgStats || {}, tot = Object.values(ds).reduce((a, r) => a + r.dmg, 0) || 1;
   const top = Object.entries(ds).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, 3).map(([k, r]) => [k, Math.round(r.dmg / tot * 100)]);
   const H0 = e.heroes && e.heroes[0];
-  return { skills: H0 ? [...H0.unlockedSkills].join(',') : '', build: H0 ? buildOf(H0.id).name : '', heroLv: H0 ? H0.level : 0, heroSP: H0 ? (H0.skillPoints + [...(H0.unlockedSkills||[])].reduce((a, id) => a + ((SkillTrees[H0.id]?.nodes.find(n => n.id === id)||{}).cost || 0), 0)) : 0, lvAt: ST.lvAt, wave: e.currentWave, over, top, towers: e.towers.length, sec: Math.round(t), ms: Math.round(performance.now() - t0), errs: e._errCount || 0, st: ST, maxStar: Math.max(1, ...e.towers.map(t => (t.def && t.def._stack) || 1)), megaOnField: e.towers.filter(t => t.def && t.def.mega).map(t => t.def.id + '★' + (t.def._stack || 1)), stones: e._megaStones || 0, trace, errLog: (e._errLog || []).slice(0, 3) };
+  return { vs: vsOut, skills: H0 ? [...H0.unlockedSkills].join(',') : '', build: H0 ? buildOf(H0.id).name : '', heroLv: H0 ? H0.level : 0, heroSP: H0 ? (H0.skillPoints + [...(H0.unlockedSkills||[])].reduce((a, id) => a + ((SkillTrees[H0.id]?.nodes.find(n => n.id === id)||{}).cost || 0), 0)) : 0, lvAt: ST.lvAt, wave: e.currentWave, over, top, towers: e.towers.length, sec: Math.round(t), ms: Math.round(performance.now() - t0), errs: e._errCount || 0, st: ST, maxStar: Math.max(1, ...e.towers.map(t => (t.def && t.def._stack) || 1)), megaOnField: e.towers.filter(t => t.def && t.def.mega).map(t => t.def.id + '★' + (t.def._stack || 1)), stones: e._megaStones || 0, trace, errLog: (e._errLog || []).slice(0, 3) };
 };
+
+// ===== 대전 자동 시험: 두 페이지 + 공용 방(메모리) + 게임 시간 맞춤 =====
+// 사용: SIM_JSDOM=1 SIM_VS=1 SIM_VS_HEROES=pikachu,eevee SIM_STRAT='{"build":0}' node tools/sim.js [판수]
+async function runVs(url, errs) {
+  const pairs = (process.env.SIM_VS_HEROES || 'pikachu,pikachu').split(',');
+  const results = [];
+  for (let i = 0; i < RUNS; i++) {
+    const docs = {}, subs = {};
+    const clone = d => JSON.parse(JSON.stringify(d));
+    const setPath = (o, k, v) => { const ks = k.split('.'); for (let j = 0; j < ks.length - 1; j++) o = o[ks[j]] = (o[ks[j]] && typeof o[ks[j]] === 'object') ? o[ks[j]] : {}; o[ks[ks.length - 1]] = v; };
+    const getPath = (o, k) => k.split('.').reduce((a, x) => (a ? a[x] : undefined), o);
+    const emit = c => (subs[c] || []).forEach(f => { try { f(clone(docs[c])); } catch (err) { errs.push('listen ' + err.message); } });
+    const net = { kind: 'sim', create: async (c, d) => { docs[c] = clone(d); emit(c); }, get: async c => docs[c] ? clone(docs[c]) : null,
+      update: async (c, set, inc) => { const d = docs[c]; for (const k in set || {}) setPath(d, k, set[k]); for (const k in inc || {}) setPath(d, k, (getPath(d, k) || 0) + inc[k]); emit(c); },
+      listen: (c, cb) => { (subs[c] = subs[c] || []).push(cb); return () => { subs[c] = subs[c].filter(f => f !== cb); }; }, remove: async () => {} };
+    const prog = { p1: 0, p2: 0 }; let waiters = [];
+    const flush = () => { waiters = waiters.filter(w => { if (prog[w.o] >= w.t) { w.r(); return false; } return true; }); };
+    const sync = (side, t) => { prog[side] = t; flush(); const o = side === 'p1' ? 'p2' : 'p1'; return prog[o] >= t ? Promise.resolve() : new Promise(r => waiters.push({ o, t, r })); };
+    const done = side => { prog[side] = Infinity; flush(); };
+    const code = String(1000 + i), seed = (Math.random() * 1e9) >>> 0, VER = 2;
+    const pl = h => ({ name: h, ready: true, hb: 1.7e12, hero: h, starter: 'charmander', ver: VER });
+    await net.create(code, { code, ver: VER, state: 'playing', startAt: 0, winner: null, seed, speed: 1, p1: pl(pairs[0]), p2: pl(pairs[1] || pairs[0]), st: {}, send: { p1: {}, p2: {} } });
+    const run = async side => {
+      const pg = await require('./jsdom-page.js').newPage(url, x => { if (!/CSS stylesheet/.test(x)) errs.push(side + ' ' + String(x)); });
+      pg.window.__vsNet = net; pg.window.__vsSync = sync; pg.window.__vsDone = done;
+      await pg.evaluate(() => { localStorage.setItem('pokemontd_audio', '{"sfx":false,"bgm":false}'); });
+      const hero = side === 'p1' ? pairs[0] : (pairs[1] || pairs[0]);
+      const strat = Object.assign({}, JSON.parse(process.env.SIM_STRAT || '{}'), JSON.parse(process.env['SIM_STRAT_' + side.toUpperCase()] || '{}'), { vs: { side, code } });
+      try { return await pg.evaluate(RUN_IN_PAGE, { hero, maxWave: 999, STRAT: strat }); } finally { done(side); }
+    };
+    const [a, b] = await Promise.all([run('p1'), run('p2')]);
+    const room = docs[code] || {};
+    const r = { winner: room.winner, why: room.why, minutes: +(Math.max(a.vs.el, b.vs.el) / 60).toFixed(1), endless: Math.max(a.vs.endT, b.vs.endT),
+      p1: { hero: pairs[0], kills: a.vs.kills, field: a.vs.field, sent: a.vs.sent, spent: a.vs.spent, wave: a.wave, lv: a.heroLv, cards: a.vs.cards }, p2: { hero: pairs[1] || pairs[0], kills: b.vs.kills, field: b.vs.field, sent: b.vs.sent, spent: b.vs.spent, wave: b.wave, lv: b.heroLv, cards: b.vs.cards },
+      errLog: [].concat(a.errLog || [], b.errLog || []) };
+    results.push(r); console.log(JSON.stringify(r));
+  }
+  const mins = results.map(r => r.minutes);
+  console.log(`\n=== 대전 요약 ${results.length}판 === 평균 ${(mins.reduce((x, y) => x + y, 0) / mins.length).toFixed(1)}분 · 13~17분 ${mins.filter(m => m >= 13 && m <= 17).length}판 · 승 p1 ${results.filter(r => r.winner === 'p1').length} / p2 ${results.filter(r => r.winner === 'p2').length}`);
+  if (errs.length) console.log('오류:', errs.slice(0, 5));
+  server.close(); process.exit(0);
+}
 
 (async () => {
   await new Promise(r => server.listen(0, r));
   const url = `http://localhost:${server.address().port}/index.html`;
   const b = USE_JSDOM ? null : await chromium.launch();
   const errs = [], out = {};
+  if (process.env.SIM_VS) return runVs(url, errs);
   // 영웅마다 페이지 1개씩 동시에 (CPU 코어 활용 → 3배 빠름)
   await Promise.all(HEROES.map(async hero => {
     let pg;

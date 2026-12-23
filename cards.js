@@ -79,6 +79,10 @@ CARD_DEFS.push(
   { id:'streak',    tier:'rare',   tags:['all'],    icon:'trophy', name:'연승',      max:1, desc:() => `웨이브를 시간 안에 다 잡을 때마다 모든 타워 공격력 +3% (최대 +15%). 시간을 넘기면 쌓인 것 절반` },
   { id:'sp2',       tier:'epic',   tags:['hero'],   icon:'upgrade', name:'각성 촉진', max:1, desc:() => `영웅 스킬 포인트 +2`, cond:hasHero },
   { id:'twoway',    tier:'legend', tags:['hero'],   icon:'compass', name:'두 갈래 길', max:1, desc:() => `스킬트리 갈림길 하나에서 안 고른 쪽도 찍을 수 있음`, cond:hasHero },
+  // ---- 대전 전용 ----
+  { id:'vs_wind',   tier:'rare',   tags:['vs'], icon:'wave',   name:'역풍',  max:1, desc:() => `상대에게 보내는 몬스터 +20%`, cond:() => !!(window.Versus && Versus.active) },
+  { id:'vs_wall',   tier:'rare',   tags:['vs'], icon:'build',  name:'방벽',  max:2, desc:lv => `상대가 보낸 몬스터 체력 -${lv >= 2 ? 35 : 20}%`, cond:() => !!(window.Versus && Versus.active) },
+  { id:'vs_mirror', tier:'epic',   tags:['vs'], icon:'prism',  name:'반사',  max:1, desc:() => `다음에 받는 견제의 절반을 상대에게 되돌림 (되돌린 몬스터는 다시 못 되돌림). 한 번 쓰면 사라짐`, cond:() => !!(window.Versus && Versus.active) },
   // ---- 조합 카드: 두 계열 카드를 가지고 있으면 섞여 나옴 ----
   { id:'steamx',    tier:'combo', tags:['fire','water'],    icon:'water',    name:'증기 폭발',   desc:() => `화상 걸린 적을 물 타워가 맞히면 화상을 터뜨려 가까운 적들에게 폭발 (그 공격의 50%)`, max:1, need:['fire','water'] },
   { id:'swamp',     tier:'combo', tags:['water','grass'],   icon:'grass',    name:'늪',         desc:() => `감속된 적은 덩굴에 1.5배 오래 묶임 (최대 3초)`, max:1, need:['water','grass'] },
@@ -318,6 +322,7 @@ Object.assign(App.prototype, {
   },
 
   _rollCards(guaranteeRare) {
+    const RND = this._cardRng || GachaRng.rand; // 대전: 방 시드 + 카드 순번으로 양쪽이 같은 난수
     const e = this.engine, w = e.pw, owned = e._cards, tagCnt = this._cardTagCounts();
     const fieldTypes = {}; for (const t of e.towers) if (t.def) fieldTypes[t.def.type] = (fieldTypes[t.def.type] || 0) + 1;
     const topType = Object.keys(fieldTypes).sort((a, b) => fieldTypes[b] - fieldTypes[a])[0];
@@ -337,10 +342,10 @@ Object.assign(App.prototype, {
       const forceRare = (k === 0 && guaranteeRare), allIn = (e._allIn || 0) > 0; // 올인: 3장 모두 에픽 이상
       let tier;
       const combos = avail.filter(c => c.tier === 'combo' && !picks.includes(c));
-      if (combos.length && GachaRng.rand() < 0.12) tier = 'combo';
+      if (combos.length && RND() < 0.12) tier = 'combo';
       else {
         const tiers = TIER_ORDER.filter(t => !(forceRare && t === 'common') && !(allIn && (t === 'common' || t === 'rare')));
-        let r = GachaRng.rand() * tiers.reduce((a, t) => a + tierW[t], 0);
+        let r = RND() * tiers.reduce((a, t) => a + tierW[t], 0);
         tier = tiers[tiers.length - 1];
         for (const t of tiers) { r -= tierW[t]; if (r <= 0) { tier = t; break; } }
       }
@@ -355,7 +360,7 @@ Object.assign(App.prototype, {
         if (owned[c.id]) wt *= 1.3;                                     // 레벨업 후보
         return wt;
       });
-      let r = GachaRng.rand() * wts.reduce((a, b) => a + b, 0), pick = pool[pool.length - 1];
+      let r = RND() * wts.reduce((a, b) => a + b, 0), pick = pool[pool.length - 1];
       for (let i = 0; i < pool.length; i++) { r -= wts[i]; if (r <= 0) { pick = pool[i]; break; } }
       picks.push(pick);
     }
@@ -365,7 +370,7 @@ Object.assign(App.prototype, {
       const rules = avail.filter(c => special(c) && c.tier !== 'combo' && !picks.includes(c));
       const onField = rules.filter(c => c.tags.some(t => fieldTypes[t]));
       const pool = onField.length ? onField : rules;
-      if (pool.length) { const slot = guaranteeRare ? 2 : (picks.findIndex(c => c.tier === 'common') >= 0 ? picks.map(c => c.tier).lastIndexOf('common') : 2); picks[slot] = pool[Math.floor(GachaRng.rand() * pool.length)]; }
+      if (pool.length) { const slot = guaranteeRare ? 2 : (picks.findIndex(c => c.tier === 'common') >= 0 ? picks.map(c => c.tier).lastIndexOf('common') : 2); picks[slot] = pool[Math.floor(RND() * pool.length)]; }
     }
     return picks;
   },
@@ -410,7 +415,7 @@ Object.assign(App.prototype, {
           <span class="co-icon">${ICON(c.icon, 40)}</span>
           <b class="co-name">${cardName(c, lv, e)}</b>
           <span class="co-desc">${String(c.desc(lv)).replace(/([+\-×]?\d+(?:\.\d+)?(?:%p|%|배|초|회)?)/g, '<em>$1</em>')}</span>
-          <span class="co-tags">${c.kind === 'gamble' ? '<i class="gb">도박</i>' : ''}${c.tags.filter(t => t !== 'all').map(t => `<i>${TYPE_KR[t] || { gold:'경제', hero:'영웅', mega:'메가', status:'상태이상', boss:'보스' }[t] || t}</i>`).join('')}</span>
+          <span class="co-tags">${c.kind === 'gamble' ? '<i class="gb">도박</i>' : ''}${c.tags.filter(t => t !== 'all').map(t => `<i>${TYPE_KR[t] || { gold:'경제', hero:'영웅', mega:'메가', status:'상태이상', boss:'보스', vs:'대전' }[t] || t}</i>`).join('')}</span>
         </button>`; }).join('')}</div>
       <div class="co-actions">
         <button class="co-btn reroll" ${e.gold < rerollCost ? 'disabled' : ''}>${ICON('refresh', 16)}다시 뽑기 <span class="co-cost">${rerollCost ? ICON('coin', 14) + rerollCost : '무료'}</span></button>

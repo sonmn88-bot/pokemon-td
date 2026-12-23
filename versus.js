@@ -9,21 +9,39 @@
   const COL = 'pokemontd_rooms', SYNC_MS = 2000, LOST_MS = 20000, SPAWN_GAP = 380;
   // v3.16 공정 대전: 같은 시드(웨이브·특성 동일) + 공용 웨이브 시계(배속·스킵 잠금) + 30웨이브 결승 + 25웨이브부터 서든데스
   // v3.18: 70웨이브까지 공용 시계 → 이후 '결전': 웨이브 없이 몹이 한 마리씩 끝없이(점점 빠르고 강하게), 골드 더 — 먼저 무너지는 쪽이 패배
-  const VS_TIER_HP = 1.12; // v4.3: 1.08 → 1.12 (70웨이브 ×1.71 → ×2.21) / v4.1: 대전이 너무 쉬움 → 10웨이브 단위로 몹(보스 포함) 체력 ×1.08씩 (초반 1~9웨이브는 그대로)
-  const WAVE_SEC = 60, FINAL_WAVE = 70, SUDDEN = 70;           // 서든데스(견제 반값·2배 수량)는 결전부터
-  // 결전 난이도·보상: 체력 10초마다 ×1.06(5분 ×5.7, 10분 ×33), 간격 1.1→0.3초.
-  //   처치 골드 = 2.5 × 체력배율^0.7 → 강해지는 만큼 골드도 늘지만 조금 덜 늘어서, 꾸준히 강화해야 버팀 (결국 실력 차이로 승부)
-  const ENDLESS_HP = T => Math.pow(1.06, T / 10), ENDLESS_GAP = T => Math.max(0.3, 1.1 - T / 500), ENDLESS_CARD = 120;
+  // ===== v6 대전 15분 규칙 — 판 길이·경제 값은 여기 한곳에 (docs/overhaul/SKILLS_CARDS.md §3) =====
+  const VS_MATCH = {
+    VER: 2,                    // 대전 규칙 버전: 다르면 대기실에서 시작을 막음 (옛 70웨이브 판과 안 섞이게)
+    WAVE_SEC: 40, WAVES: 18,   // 공용 시계 40초 × 18웨이브 = 12분, 그 뒤 결전
+    COUNT: 0.75,               // 일반 몹 수 (혼자 판 45초 기준 → 40초)
+    HP_TIER: 1.12, HP_TIERS: 3,// 6웨이브마다 몹 체력 ×1.12 (18웨이브 ×1.40)
+    EARLY: 4,                  // 1~2웨이브 체력 75% → 4웨이브에 100%
+    CARD_EVERY: 3, ENDLESS_CARD: 90,                      // 3웨이브마다 카드(결전 전 6번), 결전은 90초마다
+    ENDLESS_HP_STEP: 1.08, GAP0: 1.0, GAP_MIN: 0.3, GAP_DROP: 250, // 결전: 10초마다 체력 ×1.08, 간격 1.0→0.3초
+    MAX_SEC: 18 * 60,          // 18분이 넘으면 처치 수로 판정
+    COMEBACK: 0.15, COMEBACK_COST: 0.8, COMEBACK_GOLD: 1.15, // 역전 바람: 처치가 15% 넘게 뒤지면 견제 -20%·골드 +15%
+    ENDLESS_BOUNTY: 1.5, STONE_EVERY: 4,
+    GOLD_MUL: 2.1, START_GOLD: 1500,
+    PASSIVE: 0.15,             // 가만히 있어도 웨이브 수입의 15% (웨이브 시간에 나눠서)
+    SEND_INC: 0.0015,          // 견제에 실제로 낸 골드 × 0.15%를 초당 수입으로
+    COST_K: 0.25,              // 견제 가격 = 배수 × 웨이브 수입(배율 포함) × 0.25
+  };
+  const VS_TIER_HP = VS_MATCH.HP_TIER;
+  const WAVE_SEC = VS_MATCH.WAVE_SEC, FINAL_WAVE = VS_MATCH.WAVES, SUDDEN = VS_MATCH.WAVES + 1;
+  const ENDLESS_HP = T => Math.pow(VS_MATCH.ENDLESS_HP_STEP, T / 10), ENDLESS_GAP = T => Math.max(VS_MATCH.GAP_MIN, VS_MATCH.GAP0 - T / VS_MATCH.GAP_DROP), ENDLESS_CARD = VS_MATCH.ENDLESS_CARD;
   const ENDLESS_GOLD = T => 2.5 * Math.pow(ENDLESS_HP(T), 0.7);
-  const COOLDOWN = { small: 50, elite: 100, boss: 150, haste: 70, stone: 140, rush: 100, mend: 80 }; // v5.4 쿨타임(게임초) 대폭 단축 — 오가는 견제가 잦도록
-  const inc = w => 95 + 4 * w + 0.15 * w * w;
-  const PASSIVE = 0.55, SEND_INC = 0.006; // v5.4: 가만히 있어도 초당 (웨이브 수입 × 0.55 ÷ 60) 골드 · 몬스터를 보낼 때마다 보낸 값의 0.6%/초씩 수입 영구 증가                  // 웨이브당 골드 수입 추정치(처치+클리어+이자 측정값에 맞춘 식)
-  const sudden = w => w >= SUDDEN;
+  const COOLDOWN = { small: 50, elite: 100, boss: 150, haste: 70, stone: 140, rush: 100, mend: 80 }; // 쿨타임(게임초)
+  const inc = w => Math.min(220, 25 + paceWave(w) * 3) * paceMul(w); // 웨이브 수입(배율 전) = 혼자 판 클리어 보너스와 같은 환산
+  const PASSIVE = VS_MATCH.PASSIVE, SEND_INC = VS_MATCH.SEND_INC;
+  const sudden = () => false; // 서든데스는 결전으로 대체
+  const KINDS = ['small', 'elite', 'boss', 'haste', 'mend', 'rf_small', 'rf_elite', 'rf_boss']; // rf_ = 반사로 되돌아온 것 (다시 못 되돌림)
+  const zeroRecv = () => Object.fromEntries(KINDS.map(k => [k, 0]));
 
   // ---------- 전송 계층 ----------
   const setPath = (obj, path, val) => { const ks = path.split('.'); let o = obj; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]] = o[ks[i]] && typeof o[ks[i]] === 'object' ? o[ks[i]] : {}; o[ks[ks.length - 1]] = val; };
   const getPath = (obj, path) => path.split('.').reduce((o, k) => (o ? o[k] : undefined), obj);
   function makeNet() {
+    if (window.__vsNet) return window.__vsNet; // 자동 시험(tools/vs-sim.js)이 넣어 주는 공용 방
     const local = /[?&]vslocal=1/.test(location.search) || !(window.firebase && firebase.firestore && firebase.apps && firebase.apps.length);
     if (!local) {
       const db = firebase.firestore(), ref = c => db.collection(COL).doc(c), FV = firebase.firestore.FieldValue;
@@ -64,17 +82,17 @@
     { key: 'vs_rush', icon: 'coin', name: '골드 러시', mul: 0.8, bounty: 0, desc: '30초간 처치 골드 ×1.8', vs: 'rush', n: 1, self: 1 },
     { key: 'vs_mend', icon: 'heart', name: '치유의 바람', mul: 0.9, bounty: 0, desc: '상대 필드의 모든 몬스터 체력을 가득 채우고 최대 체력 +15%', vs: 'mend', n: 1, noInc: 1 },
   ];
-  const itemCost = (it, w) => Math.round(it.mul * inc(w) * 1.4 / 5) * 5; // ×1.4 = 대전 수입 배율(1.6)에 맞춤 (결전 할인은 따로)
-  const AUTO = w => 4 + Math.floor(w / 4);                     // 웨이브를 시간 안에 다 잡으면 자동으로 보내는 수
+  const itemCost = (it, w) => Math.round(it.mul * inc(w) * VS_MATCH.GOLD_MUL * VS_MATCH.COST_K * (VS._comeback ? VS_MATCH.COMEBACK_COST : 1) / 5) * 5;
+  const AUTO = w => 4 + Math.floor(w / 2);                     // 웨이브를 시간 안에 다 잡으면 자동으로 보내는 수 (4 → 13)
 
   const HEROES = [['pikachu', '피카츄'], ['togepi', '토게피'], ['eevee', '이브이']], STARTERS = [['bulbasaur', '이상해씨'], ['charmander', '파이리'], ['squirtle', '꼬부기']];
   const heroImg = id => `<img src="assets/heroes/${id}.png" alt="">`;
   const starterImg = id => (window.GachaTowerDefs && GachaTowerDefs[id] && window.PKM) ? PKM(GachaTowerDefs[id], 26) : '';
 
   const VS = window.Versus = {
-    makeNet: () => makeNet(), COL, LOST_MS, // v4.4: 포켓몬 배틀(battle.js)이 같은 방 서버를 씀
+    makeNet: () => makeNet(), COL, LOST_MS, MATCH: VS_MATCH, // v4.4: 포켓몬 배틀(battle.js)이 같은 방 서버를 씀
     net: null, code: null, me: null, opp: null, room: null, unsub: null, active: false,
-    kills: 0, sentAuto: 0, recv: { small: 0, elite: 0, boss: 0, haste: 0, mend: 0 }, pending: [], timer: null, spawnTimer: null, ended: false,
+    kills: 0, sentAuto: 0, recv: zeroRecv(), pending: [], timer: null, spawnTimer: null, ended: false,
 
     // ---------- 로비 UI ----------
     openMenu() {
@@ -98,8 +116,8 @@
       ov.querySelector('[data-a="create"]').onclick = async () => {
         const code = String(1000 + Math.floor(Math.random() * 9000));
         try {
-          await this.net.create(code, { code, state: 'lobby', startAt: 0, winner: null, created: Date.now(), seed: (Math.random() * 1e9) >>> 0, speed: 1,
-            p1: { name: myName(), ready: false, hb: Date.now(), hero: app.starterHero || 'pikachu', starter: 'charmander' }, p2: null,
+          await this.net.create(code, { code, ver: VS_MATCH.VER, state: 'lobby', startAt: 0, winner: null, created: Date.now(), seed: (Math.random() * 1e9) >>> 0, speed: 1,
+            p1: { name: myName(), ready: false, hb: Date.now(), hero: app.starterHero || 'pikachu', starter: 'charmander', ver: VS_MATCH.VER }, p2: null,
             st: {}, send: { p1: { small: 0, elite: 0, boss: 0, haste: 0, mend: 0 }, p2: { small: 0, elite: 0, boss: 0, haste: 0, mend: 0 } } });
           ov.remove(); this._enter(code, 'p1');
         } catch (e) { msg(this._errText(e)); }
@@ -110,9 +128,10 @@
         try {
           const d = await this.net.get(code);
           if (!d) return msg('없는 방이에요');
+          if (d.ver !== VS_MATCH.VER) return msg('대전 규칙 버전이 달라요. 둘 다 새로고침해 주세요');
           if (d.state !== 'lobby') return msg('이미 시작한 방이에요');
           if (d.p2 && d.p2.hb && Date.now() - d.p2.hb < LOST_MS) return msg('방이 꽉 찼어요');
-          await this.net.update(code, { p2: { name: myName(), ready: false, hb: Date.now(), hero: app.starterHero || 'pikachu', starter: 'charmander' } });
+          await this.net.update(code, { p2: { name: myName(), ready: false, hb: Date.now(), hero: app.starterHero || 'pikachu', starter: 'charmander', ver: VS_MATCH.VER } });
           ov.remove(); this._enter(code, 'p2');
         } catch (e) { msg(this._errText(e)); }
       };
@@ -121,7 +140,7 @@
 
     _enter(code, me) {
       this.code = code; this.me = me; this.opp = me === 'p1' ? 'p2' : 'p1'; this.ended = false;
-      this.kills = 0; this.sentAuto = 0; this.recv = { small: 0, elite: 0, boss: 0, haste: 0, mend: 0 }; this.pending = []; this._resultShown = false; this._done = false; this._counting = false; this.active = false;
+      this.kills = 0; this.sentAuto = 0; this.recv = zeroRecv(); this.pending = []; this._cardIdx = 0; this._comeback = false; this._mirrorUsed = false; this._resultShown = false; this._done = false; this._counting = false; this.active = false;
       if (this.unsub) { this.unsub(); this.unsub = null; } clearInterval(this.timer); clearInterval(this.spawnTimer);
       document.querySelectorAll('.vs-lobby').forEach(x => x.remove()); // 대기실이 겹쳐 쌓이지 않게
       const ov = document.createElement('div'); ov.className = 'vs-overlay vs-lobby';
@@ -130,7 +149,7 @@
         <div class="vs-pick"><span>내 영웅</span>${HEROES.map(([id, n]) => `<button data-hero="${id}" title="${n}">${heroImg(id)}</button>`).join('')}</div>
         <div class="vs-pick"><span>시작 몬스터</span>${STARTERS.map(([id, n]) => `<button data-st="${id}" title="${n}">${starterImg(id)}</button>`).join('')}</div>
         <div class="vs-speed"><span>배속 (방장이 선택 · 둘 다 고정)</span><button data-sp="1">1×</button><button data-sp="2">2×</button></div>
-        <small class="vs-sub">웨이브는 둘에게 같은 시각에 와요 · 10웨이브마다 카드 · ${SUDDEN}웨이브부터 서든데스 · ${FINAL_WAVE}웨이브 뒤 결전(끝없이 강해지는 몹)</small>
+        <small class="vs-sub">웨이브는 둘에게 같은 시각에 와요 · ${WAVE_SEC}초 × ${FINAL_WAVE}웨이브(${Math.round(WAVE_SEC * FINAL_WAVE / 60)}분) · ${VS_MATCH.CARD_EVERY}웨이브마다 카드 · 그 뒤 결전(끝없이 강해지는 몹) · 보통 15분</small>
         <button class="vs-btn primary" data-a="ready">준비</button><button class="vs-btn ghost" data-a="leave">나가기</button><div class="vs-msg"></div></div>`;
       document.body.appendChild(ov);
       this._lobby = ov;
@@ -155,19 +174,21 @@
         this._lobby.querySelectorAll('[data-hero]').forEach(b => { b.classList.toggle('on', b.dataset.hero === (mine.hero || 'pikachu')); b.disabled = locked; });
         this._lobby.querySelectorAll('[data-st]').forEach(b => { b.classList.toggle('on', b.dataset.st === (mine.starter || 'charmander')); b.disabled = locked; });
         this._lobby.querySelectorAll('[data-sp]').forEach(b => { b.classList.toggle('on', Number(b.dataset.sp) === (d.speed || 1)); b.disabled = this.me !== 'p1'; });
-        if (d.p1 && d.p2 && d.p1.ready && d.p2.ready) this.net.update(this.code, { state: 'countdown', startAt: Date.now() + 3500 }).catch(() => {}); // 둘 중 누구든 (방장 화면이 꺼져 있어도 시작)
+        const verOk = d.ver === VS_MATCH.VER && (!d.p1 || d.p1.ver === VS_MATCH.VER) && (!d.p2 || d.p2.ver === VS_MATCH.VER);
+        if (!verOk) this._lobbyMsg('상대의 게임 버전이 달라요. 둘 다 새로고침한 뒤 다시 들어와 주세요');
+        if (verOk && d.p1 && d.p2 && d.p1.ready && d.p2.ready) this.net.update(this.code, { state: 'countdown', startAt: Date.now() + 3500 }).catch(() => {}); // 둘 중 누구든 (방장 화면이 꺼져 있어도 시작)
       }
       if ((d.state === 'countdown' || d.state === 'playing') && !this.active && !this._counting && this._lobby) this._countdown(Date.now() + (d.state === 'playing' ? 300 : 3500)); // 받은 순간 기준 → 폰 시계 차이 무관
       if (this.active) {
         this._renderPanel();
         const s = d.send && d.send[this.opp];                                           // 상대가 보낸 누적 수 → 새로 온 만큼 소환 대기열에
-        if (s) for (const k of ['small', 'elite', 'boss', 'haste', 'mend']) { const n = (s[k] || 0) - this.recv[k]; if (n > 0) { this.recv[k] += n; this._incoming(k, n); } }
+        if (s) for (const k of KINDS) { const n = (s[k] || 0) - (this.recv[k] || 0); if (n > 0) { this.recv[k] = (this.recv[k] || 0) + n; this._incoming(k.replace('rf_', ''), n, k.startsWith('rf_')); } }
         if (d.state === 'ended' && !this._resultShown) this._finish(d.winner === this.me ? 'win' : d.winner === 'draw' ? 'draw' : 'lose', d.why);
         // 결승: 둘 다 끝났으면 방장이 판정 (목숨 많은 쪽 → 필드 몹 적은 쪽 → 처치 많은 쪽)
         const a = (d.st || {}).p1, b = (d.st || {}).p2;
-        if (this.me === 'p1' && d.state === 'playing' && a && b && a.done && b.done) {
-          const cmp = (a.l - b.l) || (b.f - a.f) || (a.k - b.k);
-          this.net.update(this.code, { state: 'ended', winner: cmp > 0 ? 'p1' : cmp < 0 ? 'p2' : 'draw', why: `${FINAL_WAVE}웨이브 결승 판정` }).catch(() => {});
+        if (this.me === 'p1' && d.state === 'playing' && a && b && a.d && b.d) { // 18분이 넘으면 처치 수로 판정
+          const cmp = (a.k - b.k) || (b.f - a.f) || (a.l - b.l);
+          this.net.update(this.code, { state: 'ended', winner: cmp > 0 ? 'p1' : cmp < 0 ? 'p2' : 'draw', why: `${Math.round(VS_MATCH.MAX_SEC / 60)}분 판정 (처치 수)` }).catch(() => {});
         }
       }
     },
@@ -204,11 +225,12 @@
       e._runSeed = room.seed || 1; window.__wavePlan = {};
       // v3.17 대전 경제: 웨이브가 시계대로 와서 혼자 할 때보다 준비 시간이 짧음 → 시작 골드 600, 처치·클리어 골드 ×1.6,
       //   초반 몹 체력 낮춤(1~8웨이브 75% → 16웨이브에 100%). 판매 환급 등엔 배율 없음(무한 골드 방지)
-      e._vsGoldMul = this._vsBaseMul = 2.1; e.addGold(1500); e._vsStoneAdd = 0.5; e._vsInc = 0; this._passAcc = 0; this._lastEl = 0; this._rushUntil = 0; // v5.4: 처치·클리어 골드 ×2.1, 시작 골드 +1500, 메가스톤 확률 +50%p
+      e._waveCountMul = VS_MATCH.COUNT; // 40초 웨이브에 맞춘 몹 수
+      e._vsGoldMul = this._vsBaseMul = VS_MATCH.GOLD_MUL; e.addGold(VS_MATCH.START_GOLD); e._vsStoneAdd = 0.5; e._vsInc = 0; this._passAcc = 0; this._lastEl = 0; this._rushUntil = 0; // v5.4: 처치·클리어 골드 ×2.1, 시작 골드 +1500, 메가스톤 확률 +50%p
       const spawn = e._spawnEnemy.bind(e);
       e._spawnEnemy = (item) => { spawn(item); const en = e.enemies[e.enemies.length - 1], w = e.currentWave || 1;
-        if (en && !en._vsHp) { const early = en.isBoss ? 1 : w <= 8 ? 0.75 : w < 16 ? 0.75 + (w - 8) / 8 * 0.25 : 1;
-          const m = early * Math.pow(VS_TIER_HP, Math.floor(Math.min(w, FINAL_WAVE) / 10)); // v4.1 대전 난이도: 10웨이브마다 체력 +8% (복리, 70웨이브 ×1.71)
+        if (en && !en._vsHp) { const E = VS_MATCH.EARLY, early = en.isBoss ? 1 : w <= E / 2 ? 0.75 : w < E ? 0.75 + (w - E / 2) / (E / 2) * 0.25 : 1;
+          const m = early * Math.pow(VS_TIER_HP, Math.floor(Math.min(w, FINAL_WAVE) / (FINAL_WAVE / VS_MATCH.HP_TIERS))); // v4.1 대전 난이도: 10웨이브마다 체력 +8% (복리, 70웨이브 ×1.71)
           en.maxHp = Math.round(en.maxHp * m); en.hp = Math.min(en.hp, en.maxHp); en._vsHp = 1; } };
       this.speed = room.speed || 1; this.startAt = this._startAt || Date.now(); e.speedMul = this.speed; // 공용 시계 기준 = 각자 카운트다운이 끝난 순간
       document.getElementById('game-screen').classList.add('vs-mode');          // 배속·웨이브 버튼 숨김 (공용 시계)
@@ -220,7 +242,7 @@
         this.kills++;
       };
       const wc = e.onWaveComplete;                                                       // 시간 안에 다 잡으면 자동 견제
-      e.onWaveComplete = (w, g, x) => { wc && wc(w, g, x); if (this.active && !this.ended && w <= FINAL_WAVE) { this._send('small', AUTO(w), true); e._vsInc = (e._vsInc || 0) + AUTO(w) * 0.04 * inc(w) / 10 * 1.4 * SEND_INC * 10; } };
+      e.onWaveComplete = (w, g, x) => { wc && wc(w, g, x); if (this.active && !this.ended && w <= FINAL_WAVE && !x) this._send('small', AUTO(w), true); }; // 시간 안에 다 잡았을 때만 (자동 견제는 수입 증가 없음)
       const over = e.onGameOver;
       e.onGameOver = () => {
         if (!this.ended) this.net.update(this.code, { state: 'ended', winner: this.opp, why: '목숨이 다 떨어졌어요' }).catch(() => {});
@@ -236,7 +258,7 @@
           this._cdUntil[it.vs] = (this._el || 0) + COOLDOWN[it.vs];
           if (it.self) return this._useSelf(it);
           this._send(it.vs, it.n);
-          if (!it.noInc) e._vsInc = (e._vsInc || 0) + it.mul * inc(Math.max(1, e.currentWave || 1)) * 1.4 * SEND_INC; // 견제할수록 수입이 늘어요
+          if (!it.noInc) e._vsInc = (e._vsInc || 0) + itemCost(it, Math.max(1, e.currentWave || 1)) * SEND_INC; // 실제로 낸 값만큼 수입 증가
         } })));
       this._panel = document.createElement('div'); this._panel.id = 'vs-panel';
       document.getElementById('game-screen').appendChild(this._panel);
@@ -252,15 +274,16 @@
       if (target > (e.currentWave || 0)) {
         if (e.state === 'wave') e.timeoutWave(); if (e.state === 'idle') app.sendWave();
         const done = (e.currentWave || 0) - 1;                                            // 10웨이브 지날 때마다 카드 (멈추지 않음)
-        if (done > 0 && done % 10 === 0 && this._cardAt !== done && app._offerCards && !app._cardOpen) { this._cardAt = done; app._offerCards(done); }
+        if (done > 0 && done % VS_MATCH.CARD_EVERY === 0 && this._cardAt !== done && app._offerCards) { this._cardAt = done; this._offerSeeded(done); }
       }
       const dt = Math.max(0, Math.min(5, el - (this._lastEl || 0))); this._lastEl = el;        // 패시브 수입 (게임초 기준 → 배속에도 공정)
       const wv = Math.max(1, e.currentWave || 1);
       this._passAcc = (this._passAcc || 0) + dt * (inc(wv) * PASSIVE / WAVE_SEC + (e._vsInc || 0));
       if (this._passAcc >= 1) { const g = Math.floor(this._passAcc); this._passAcc -= g; e.gold = Math.round(e.gold + g); e.onGoldChange && e.onGoldChange(e.gold); }
-      if (target > (this._stoneAt || 0) && target % 8 === 0 && target > 1) { this._stoneAt = target; e._megaStones = (e._megaStones || 0) + 1; app._refreshMegaHud && app._refreshMegaHud(); app._autoGrow && app._autoGrow(); app.showWaveAnnounce(`${target}웨이브 보너스! 메가스톤 +1`, '#b18cff'); } // 8웨이브마다 스톤 1개
+      { const o = ((this.room || {}).st || {})[this.opp]; this._comeback = !!(o && o.k > 20 && this.kills < o.k * (1 - VS_MATCH.COMEBACK)); } // 역전 바람
+      if (target > (this._stoneAt || 0) && target % VS_MATCH.STONE_EVERY === 0 && target > 1) { this._stoneAt = target; e._megaStones = (e._megaStones || 0) + 1; app._refreshMegaHud && app._refreshMegaHud(); app._autoGrow && app._autoGrow(); app.showWaveAnnounce(`${target}웨이브 보너스! 메가스톤 +1`, '#b18cff'); } // 8웨이브마다 스톤 1개
       if (el >= FINAL_WAVE * WAVE_SEC) this._endless(el - FINAL_WAVE * WAVE_SEC);
-      else e._vsGoldMul = (this._vsBaseMul || 2.1) * (this._rushUntil > el ? 1.8 : 1);
+      else e._vsGoldMul = (this._vsBaseMul || VS_MATCH.GOLD_MUL) * (this._rushUntil > el ? 1.8 : 1) * (this._comeback ? VS_MATCH.COMEBACK_GOLD : 1);
       if (this._panel) this._renderPanel();
     },
     // 결전: 몹이 한 마리씩 끝없이 (간격 1.1초 → 0.3초, 체력 10초마다 ×1.07), 처치 골드 ×2.5, 2분마다 카드
@@ -280,14 +303,23 @@
         this._endNext += ENDLESS_GAP(this._endNext);
       }
       if (T >= this._endNext) this._endNext = T;                                          // 밀린 건 버림 (동시 방출 금지)
-      if (T >= this._endCard && app._offerCards && !app._cardOpen) { this._endCard += ENDLESS_CARD; app._offerCards(e.currentWave); }
+      if (T >= this._endCard && app._offerCards) { this._endCard += ENDLESS_CARD; this._offerSeeded(e.currentWave); }
       this._endT = T;
-      e._vsGoldMul = ENDLESS_GOLD(T) * ((this._rushUntil || 0) > (this._el || 0) ? 1.8 : 1); // 몹이 강해지는 만큼 골드도
+      e._vsGoldMul = ENDLESS_GOLD(T) * ((this._rushUntil || 0) > (this._el || 0) ? 1.8 : 1) * (this._comeback ? VS_MATCH.COMEBACK_GOLD : 1); // 몹이 강해지는 만큼 골드도
     },
-    _send(kind, n, auto) {
+    // 카드 후보를 '방 시드 + 카드 순번'으로 → 양쪽이 같은 난수 (올인·도플갱어가 있어도 순번은 안 밀림)
+    _offerSeeded(wave) {
+      const app = window.app; this._cardIdx = (this._cardIdx || 0) + 1;
+      app._cardRng = _mapRng((((this.room && this.room.seed) || 1) ^ Math.imul(this._cardIdx, 2654435761)) >>> 0);
+      app._offerCards(wave);
+    },
+    _send(kind, n, auto, reflected) {
+      const e = window.app.engine;
+      if (!reflected && ['small', 'elite', 'boss'].includes(kind) && e && e._cards && e._cards.vs_wind) n = Math.max(n + 1, Math.round(n * 1.2)); // 역풍
+      if (reflected) kind = 'rf_' + kind;
       this.net.update(this.code, {}, { [`send.${this.me}.${kind}`]: n }).catch(() => {});
-      const label = { small: '몬스터', elite: '황금 엘리트', boss: '미니보스', haste: '광폭화', mend: '치유' }[kind];
-      window.app.showWaveAnnounce(`${auto ? `처치 ${this.kills}! ` : ''}상대에게 ${label} ${n}마리 보냄`, '#ff9f43');
+      const label = { small: '몬스터', elite: '황금 엘리트', boss: '미니보스', haste: '광폭화', mend: '치유' }[kind.replace('rf_', '')];
+      window.app.showWaveAnnounce(`${reflected ? '반사! ' : auto ? `처치 ${this.kills}! ` : ''}상대에게 ${label} ${n}마리 보냄`, '#ff9f43');
     },
     _useSelf(it) {
       const app = window.app, e = app.engine, w = Math.max(1, e.currentWave || 1);
@@ -295,9 +327,16 @@
       else if (it.vs === 'rush') { this._rushUntil = (this._el || 0) + 30; app.showWaveAnnounce('골드 러시! 30초간 처치 골드 ×1.8', '#ffd34d'); }
       try { window.GameAudio && GameAudio.sfx.play('skill'); } catch (_) {}
     },
-    _incoming(kind, n) {
+    _incoming(kind, n, wasReflected) {
       if (kind === 'haste') { this._haste(); return; }
       if (kind === 'mend') { this._mend(); return; }
+      const e = window.app.engine;
+      if (!wasReflected && !this._mirrorUsed && e && e._cards && e._cards.vs_mirror) { // 반사: 절반을 되돌림 (한 번)
+        this._mirrorUsed = true;
+        const back = Math.ceil(n / 2); n -= back;
+        this._send(kind, back, false, true);
+        if (n <= 0) return;
+      }
       for (let i = 0; i < n; i++) this.pending.push(kind);                               // 한꺼번에 쏟아지지 않게 0.38초 간격으로 소환
       const label = { small: '몬스터', elite: '황금 엘리트', boss: '미니보스', haste: '광폭화', mend: '치유' }[kind];
       window.app.showWaveAnnounce(`상대가 ${label} ${n}마리를 보냈다!`, '#ff5c7a');
@@ -328,13 +367,15 @@
       else e._spawnEnemy({ type: ids[Math.floor(Math.random() * ids.length)] });
       const en = e.enemies[e.enemies.length - 1]; if (!en) return;
       en._vsSent = true; en._bounty = false; if (kind === 'boss') en._megaDrop = true; // 받은 미니보스를 잡으면 메가스톤 기회
-      const it = VS_ITEMS.find(x => x.vs === kind); en._vsBounty = Math.round(itemCost(it, w) * it.bounty / it.n);
+      const it = VS_ITEMS.find(x => x.vs === kind); en._vsBounty = Math.round(itemCost(it, w) * it.bounty / it.n * (this._endOn ? VS_MATCH.ENDLESS_BOUNTY : 1));
+      const wall = e._cards && e._cards.vs_wall; // 방벽
+      if (wall) { en.maxHp = Math.round(en.maxHp * (wall >= 2 ? 0.65 : 0.8)); en.hp = Math.min(en.hp, en.maxHp); }
       if (kind === 'elite' && en._elite !== 'gold') { const wasSilver = en._elite === 'silver', base = wasSilver ? en.maxHp / 1.5 : en.maxHp; en._elite = 'gold'; en.maxHp = Math.floor(base * 2.2); en.hp = en.maxHp; en.speed *= wasSilver ? 1.13 : 1.3; } // 받은 엘리트는 항상 황금
     },
     _tick() {
       if (!this.code) return;
       const e = window.app && window.app.engine, set = { [`${this.me}.hb`]: Date.now() };
-      if (this.active && e && !this._done) set[`st.${this.me}`] = { w: e.currentWave || 0, k: this.kills, l: Math.max(0, e.lives || 0), f: e.enemies.length };
+      if (this.active && e && !this._done) set[`st.${this.me}`] = { w: e.currentWave || 0, k: this.kills, l: Math.max(0, e.lives || 0), f: e.enemies.length, d: (this._el || 0) >= VS_MATCH.MAX_SEC };
       this.net.update(this.code, set).catch(() => {});
       const o = this.room && this.room[this.opp];
       if (this.active && !this.ended && o && o.hb && Date.now() - o.hb > LOST_MS) {        // 상대 연결 끊김 → 승리
@@ -349,8 +390,8 @@
       const me = { w: e ? e.currentWave : m.w, k: this.kills, l: e ? Math.max(0, e.lives) : m.l, f: e ? e.enemies.length : m.f };
       const row = (who, s, cls) => `<div class="vs-row ${cls}"><b>${who}</b><span>W${s.w || 0}</span><span>처치 ${s.k || 0}</span><span>❤ ${s.l ?? '-'}</span><span>필드 ${s.f || 0}</span></div>`;
       const w = me.w || 0, T = this._endT || 0, mmss = `${Math.floor(T / 60)}:${String(Math.floor(T % 60)).padStart(2, '0')}`;
-      const head = this._endOn ? `결전 ${mmss} · 몹 체력 ×${ENDLESS_HP(T).toFixed(1)}` : w >= FINAL_WAVE ? `마지막 웨이브 · 결전까지 ${this._nextIn ?? '-'}초` : `다음 웨이브 ${this._nextIn ?? '-'}초 · ${FINAL_WAVE}웨이브 뒤 결전`;
-      this._panel.innerHTML = `<div class="vs-head ${sudden(w) ? 'sd' : ''}">${sudden(w) ? '서든데스 · ' : ''}${head}</div>` + row(on.name || '상대', o, 'opp') + row('나', me, 'me')
+      const head = (this._comeback ? '역전 바람 · ' : '') + (this._endOn ? `결전 ${mmss} · 몹 체력 ×${ENDLESS_HP(T).toFixed(1)}` : w >= FINAL_WAVE ? `마지막 웨이브 · 결전까지 ${this._nextIn ?? '-'}초` : `W${w}/${FINAL_WAVE} · 다음 ${this._nextIn ?? '-'}초 · 그 뒤 결전`);
+      this._panel.innerHTML = `<div class="vs-head ${this._endOn ? 'sd' : ''}">${head}</div>` + row(on.name || '상대', o, 'opp') + row('나', me, 'me')
         + (this.pending.length ? `<div class="vs-inc">받는 중 ${this.pending.length}</div>` : '');
     },
     _finish(res, why) {
@@ -370,6 +411,7 @@
       clearInterval(this.timer); clearInterval(this.spawnTimer); this.timer = this.spawnTimer = null;
       this.unsub && this.unsub(); this.unsub = null;
       if (window.ShopItems) for (let i = window.ShopItems.length - 1; i >= 0; i--) if (window.ShopItems[i].vs) window.ShopItems.splice(i, 1);
+      if (window.app) window.app._cardRng = null;
       this._panel && this._panel.remove(); this._panel = null; this._done = false; this._stoneAt = 0; this._endOn = false; this._endT = 0; this._cardAt = 0;
       document.getElementById('game-screen')?.classList.remove('vs-mode');
       const tg = window.HeroDefs && HeroDefs.togepi && HeroDefs.togepi.attack;          // 대전 끝나면 혼자 하기 수치로 되돌림
