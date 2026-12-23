@@ -107,6 +107,7 @@ Object.assign(App.prototype, {
     const slotIdx = this.engine.towerSlots.findIndex(s => s.tower === t);
     if (!panel) {
       panel = document.createElement('div');
+      window.closeOtherPanels && closeOtherPanels('#tower-panel');
       panel.id = 'tower-panel';
       document.getElementById('game-screen').appendChild(panel);
     }
@@ -463,6 +464,7 @@ Object.assign(App.prototype, {
     const sheet = document.getElementById('upgrade-sheet');
     if (!sheet) return;
     const on = open === undefined ? !sheet.classList.contains('open') : open;
+    if (on && window.closeOtherPanels) closeOtherPanels('#upgrade-sheet');
     sheet.classList.toggle('open', on);
     document.querySelector('.upg-open-btn')?.classList.toggle('active', on);
     if (on) this.buildTypeUpgradeBar();
@@ -521,6 +523,7 @@ Object.assign(App.prototype, {
 
   // v28 세션 C: 3갈래 × 4단계 스킬트리 화면 (모바일에서도 설명이 보이도록 노드 안에 표시)
   openSkillTree(hero) {
+    window.closeOtherPanels && closeOtherPanels('.skilltree-overlay');
     document.querySelector('.skilltree-overlay')?.remove();
     const tree = window.SkillTrees[hero.id];
     if (!tree) return;
@@ -602,6 +605,7 @@ Object.assign(App.prototype, {
 
   // v27-18: 종합 전력 요약 (요청E) - 타입별 배율/최고시너지/타워수를 한 화면에
   openPowerSummary() {
+    window.closeOtherPanels && closeOtherPanels('.mission-overlay');
     const existing = document.querySelector('.power-overlay');
     if (existing) { existing.remove(); return; }
     if (!this.engine) return;
@@ -647,6 +651,7 @@ Object.assign(App.prototype, {
   },
 
   openSynergyChart() {
+    window.closeOtherPanels && closeOtherPanels('.mission-overlay');
     const existing = document.querySelector('.synergy-overlay');
     if (existing) { existing.remove(); return; }
 
@@ -722,6 +727,7 @@ Object.assign(App.prototype, {
   },
 
   openMissionBoard() {
+    window.closeOtherPanels && closeOtherPanels('.mission-overlay');
     const existing = document.querySelector('.mission-overlay');
     if (existing) { existing.remove(); return; }
 

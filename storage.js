@@ -161,6 +161,7 @@ Object.assign(App.prototype, {
   // ---------- 합성 패널 ----------
   openMergePanel() {
     if (!this.engine) return;
+    window.closeOtherPanels && closeOtherPanels('.merge-overlay');
     document.querySelector('.merge-overlay')?.remove();
     document.getElementById('hero-panel')?.remove(); // v6: 뒤에 비치지 않게
     if (!this._mergeUi) this._mergeUi = { grade: 'normal', field: false, sel: new Set() }; // v3.10: 기본 OFF — 켜져 있으면 합성할 때 필드 타워가 빠져 수비가 무너졌음
@@ -221,8 +222,8 @@ Object.assign(App.prototype, {
         </div>
         <div class="mg-grid">${cards}</div>
         ${(this.engine._luckyCoins || 0) > 0 ? `<div class="mg-coin">행운의 동전 ${this.engine._luckyCoins}개 — 다음 랜덤 합성은 2개 중 선택</div>` : ''}
-        <div class="mg-hint">${nextG ? `같은 등급 아무거나 3개 → <b style="color:${nextG.color}">${nextG.name}</b> 랜덤 · 같은 종 3개면 확정 진화도 가능` : '이 등급은 랜덤 합성이 없어요 (유니크는 위 레시피로)'}</div>
         <div class="mg-actions">
+        <div class="mg-hint" style="grid-column:1/-1">${nextG ? `같은 등급 아무거나 3개 → <b style="color:${nextG.color}">${nextG.name}</b> 랜덤 · 같은 종 3개면 확정 진화도 가능` : '이 등급은 랜덤 합성이 없어요 (유니크는 위 레시피로)'}</div>
           <button class="mg-btn rnd" data-act="random" ${canRandom ? '' : 'disabled'}>${ICON('dice', 16)}랜덤 합성 <span class="mg-n">${n}/3</span></button>
           <button class="mg-btn evo" data-act="evolve" ${evoId ? '' : 'disabled'}>${ICON('sparkle', 15)}확정 진화${evoId ? ' → ' + [].concat(evoId).map(x => window.GachaTowerDefs[x].name).join('/') + (Array.isArray(evoId) ? ' 중 1' : '') : ''}</button>
           <button class="mg-btn sell" data-act="sell" ${n ? '' : 'disabled'}>판매 +${sellSum}</button>
@@ -428,7 +429,7 @@ Object.assign(App.prototype, {
     const pool = opts.evolve && opts.from ? [opts.from] : opts.recipe ? [def] : (window.GRADE_POOLS[def.grade] || [def.id]).map(id => window.GachaTowerDefs[id]).filter(Boolean); // 레시피는 결과가 정해져 있어 다른 포켓몬(뮤츠 등)을 굴리지 않음
     const big = def.grade === 'legend' || def.grade === 'unique';
     const ov = document.createElement('div');
-    ov.className = 'merge-reveal';
+    ov.className = 'merge-reveal' + (opts.evolve && opts.from ? ' evolve' : '');
     ov.style.setProperty('--gc', G.color);
     ov.innerHTML = `<div class="mr-card spinning"><div class="mr-emoji">${ICON('help', 48)}</div><div class="mr-name">합성 중...</div></div><div class="mr-skip">탭해서 건너뛰기</div>`;
     document.getElementById('game-screen').appendChild(ov);
@@ -442,7 +443,7 @@ Object.assign(App.prototype, {
       if (big) ov.classList.add('cutin');
       em.innerHTML = opts.evolve && opts.from ? `<span class="mr-evo">${PKM(opts.from, 40)}<i>→</i>${PKM(def, 72)}</span>` : PKM(def, 72); // v6 진화 전후
       const tag = opts.birds ? '전설의 새 3신조! ' : opts.jumped ? '행운의 2단 상승! ' : opts.evolve ? '진화! ' : '';
-      nm.innerHTML = `<div class="mr-tag">${tag}${'★'.repeat(G.stars)} ${G.name}</div><b>${def.name}</b><small>${opts.evolve && opts.from ? `공격력 ${opts.from.damage} → ${def.damage} · 사거리 ${opts.from.range} → ${def.range}` : (def.desc || '')}</small>`;
+      nm.innerHTML = `<div class="mr-tag">${tag}${'★'.repeat(G.stars)} ${G.name}</div><b>${def.name}</b><small>${opts.evolve && opts.from ? `<span class="mr-stat">공격력 ${opts.from.damage} → ${def.damage}</span><span class="mr-stat">사거리 ${opts.from.range} → ${def.range}</span>` : (def.desc || '')}</small>`;
       ov.querySelector('.mr-skip').textContent = '탭해서 계속';
       this.SFX.play(big ? 'merge' : def.grade === 'epic' ? 'pull_epic' : 'pull_rare');
       if (big) { try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (e) {} this.engine?.triggerScreenShake(8, 0.35); }

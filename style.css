@@ -2013,3 +2013,31 @@ html, body { overscroll-behavior: none; }
 .mr-evo { display: inline-flex; align-items: center; gap: 8px; }
 .mr-evo .pk:first-child { opacity: .6; }
 .mr-evo i { font-style: normal; color: var(--accent-yel, #ffc24b); font-weight: 800; }
+
+/* v6 2차 다듬기 */
+/* 겹친 창 뒤 글자가 비치지 않게 배경을 더 불투명하게 */
+.merge-overlay { background: radial-gradient(ellipse at 50% 0%, rgba(124,77,255,0.18), transparent 60%), rgba(4,6,14,0.98) !important; }
+.skilltree-overlay { background: rgba(4,6,14,0.97) !important; }
+.skin-picker { background: rgba(4,6,14,0.95) !important; }
+/* 영웅 진화 고르기: 카드 넓게, 제목은 위 정보와 안 겹치게 */
+.skin-card.evo-card { width: 240px; max-width: 80vw; padding: 14px 16px; }
+.evo-title { margin-top: max(8px, env(safe-area-inset-top)); }
+@media (max-height: 430px) { .skin-picker { justify-content: center; padding-top: 16px; } .evo-pair img { width: 48px; height: 48px; } .evo-pair img:first-child { width: 38px; height: 38px; } }
+/* 확정 진화 연출: 카드 넓게, 능력은 줄마다 하나 */
+.merge-reveal.evolve .mr-card { width: 300px; padding: 22px 20px; }
+.mr-stat { display: block; }
+/* 소환 버튼 + ▲ : 한 덩어리 버튼처럼 붙이기 */
+.pull-wrap .pull-main { border-radius: 14px 0 0 14px !important; }
+.pull-more { margin-left: 0 !important; border-radius: 0 14px 14px 0 !important; border-left: 1px solid rgba(255,255,255,.08) !important; background: rgba(255,255,255,.045) !important; border-color: rgba(255,255,255,.05) !important; }
+/* 가로 폰: 하단 칸이 바 밖으로 넘쳐 윗부분이 잘리던 것 */
+@media (max-height: 430px) and (orientation: landscape) {
+  :root { --bar-h: calc(66px + var(--bar-gap)); }
+  .tower-bar-scroll { padding: 4px 14px; align-items: center; }
+  .tower-btn, .pull-more { height: 56px; padding: 3px !important; gap: 0 !important; justify-content: center; }
+  .tower-btn .tower-btn-emoji svg, .tower-btn .tower-btn-emoji img { width: 24px !important; height: 24px !important; }
+  .storage-item { height: 52px !important; }
+}
+.mg-actions { background: rgba(4,6,14,0.98); padding-bottom: 2px; } .mg-hint { margin-bottom: 6px; }
+/* 가로 폰: 합성 창 설명 글이 아래 버튼에 가리지 않게 / 정보창 배경 덜 비치게 */
+/* 합성 창 설명 글은 버튼 줄 맨 위 한 줄로 (가리지 않게) */
+#tower-panel, #hero-panel { background: rgba(10,13,22,0.96) !important; }

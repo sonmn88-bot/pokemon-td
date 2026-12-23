@@ -9,3 +9,12 @@ window.JUICE = {
   // 화면 확대 배율에 맞춰 유닛 크기 배율
   unitScale(baseSize, zoom) { const px = baseSize * (zoom || 1); return px >= this.unitMinPx ? 1 : Math.min(this.unitMaxScale, this.unitMinPx / Math.max(1, px)); },
 };
+
+// v6: 창은 한 번에 하나만 — 새 창을 열기 전에 다른 창·정보창을 닫음 (keep = 지금 여는 창 선택자)
+window.closeOtherPanels = function (keep) {
+  const sel = ['.merge-overlay', '.skilltree-overlay', '.mission-overlay', '#hero-panel', '#tower-panel'];
+  for (const s of sel) if (s !== keep) document.querySelectorAll(s).forEach(n => n.remove());
+  if (keep !== '#tower-panel' && window.app && app.engine) app.engine.selectedTower = null;
+  if (keep !== '#upgrade-sheet') { const u = document.getElementById('upgrade-sheet'); if (u && u.classList.contains('open')) { u.classList.remove('open'); document.querySelector('.upg-open-btn')?.classList.remove('active'); } }
+  if (keep !== '.pull-sheet') { const p = document.querySelector('.pull-sheet'); if (p) p.hidden = true; }
+};

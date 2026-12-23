@@ -811,6 +811,7 @@ class App {
   }
 
   openEvolutionPicker(hero) {
+    window.closeOtherPanels && closeOtherPanels('');
     const existing = document.querySelector('.skin-picker');
     if (existing) existing.remove();
     if (this.engine) this.engine.stop();
@@ -818,7 +819,7 @@ class App {
     const overlay = document.createElement('div');
     overlay.className = 'skin-picker';
     const title = document.createElement('div');
-    title.className = 'skin-picker-title';
+    title.className = 'skin-picker-title evo-title';
     title.textContent = `${hero.def.name} 진화! 어떤 모습으로 진화할까?`;
     overlay.appendChild(title);
 
@@ -826,7 +827,7 @@ class App {
     grid.className = 'skin-grid';
     for (const option of hero.def.evolution.options) {
       const card = document.createElement('div');
-      card.className = 'skin-card';
+      card.className = 'skin-card evo-card';
       card.style.borderColor = option.color;
       card.innerHTML = `
         <div class="evo-pair">${window.HeroSpriteImages?.[hero.id] ? `<img src="${window.HeroSpriteImages[hero.id]}" alt="" draggable="false">` : ''}<span>${ICON('arrow', 14) || '→'}</span>${window.HeroSpriteImages?.[option.id] ? `<img src="${window.HeroSpriteImages[option.id]}" alt="" draggable="false">` : ''}</div>
@@ -1424,6 +1425,7 @@ class App {
   }
 
   _showHeroPanel(hero) {
+    window.closeOtherPanels && closeOtherPanels('#hero-panel');
     let panel = document.getElementById('hero-panel');
     if (!panel) {
       panel = document.createElement('div');
