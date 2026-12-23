@@ -69,7 +69,7 @@ def texture(rel, seed=11):
     return Image.fromarray(new.clip(0, 255).astype(np.uint8))
 
 
-def cutout(rel, prompt, scale_to, denoise, seed=5, src=None):
+def cutout(rel, prompt, scale_to, denoise, seed=5, src=None, keep_edge=False):
     """투명 배경 그림: 윤곽은 원본, 안쪽만 img2img."""
     src = src or original(rel).convert("RGBA")
     w, h = src.size
@@ -94,6 +94,12 @@ def cutout(rel, prompt, scale_to, denoise, seed=5, src=None):
     gen = cv2.inpaint(gen.clip(0, 255).astype(np.uint8), (a < .7).astype(np.uint8), 3, cv2.INPAINT_TELEA)
     soft = np.clip((a - .5) / .4, 0, 1)[..., None]  # 반투명 그림자·빛 번짐은 원본 색 그대로
     gen = gen * soft + big[..., :3] * (1 - soft)
+    if keep_edge:  # 가장자리와, 새 그림이 채우지 못해 회색 바탕이 남은 자리는 원본 색 그대로
+        inner = cv2.erode((a > .95).astype(np.float32), np.ones((13, 13), np.uint8))
+        gray = (np.abs(gen - 128).max(-1) < 30) & (np.abs(rgb.astype(np.float32) - 128).max(-1) > 30)
+        inner[cv2.dilate(gray.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0] = 0
+        inner = cv2.GaussianBlur(inner, (0, 0), 3)[..., None]
+        gen = gen * inner + rgb * (1 - inner)
     pm = np.dstack([gen / 255 * a[..., None], a]).astype(np.float32)
     small = cv2.resize(pm, (W, H), interpolation=cv2.INTER_AREA if W < gw else cv2.INTER_CUBIC).clip(0, 1)
     al = small[..., 3:]
@@ -101,10 +107,36 @@ def cutout(rel, prompt, scale_to, denoise, seed=5, src=None):
     return Image.fromarray((np.dstack([col, al]).clip(0, 1) * 255).round().astype(np.uint8), "RGBA")
 
 
+def mushroom(rel, seed=43):
+    """21×48px 뿐인 보라 버섯은 새로 생성해 원본과 같은 가로세로 비율에 맞춤"""
+    w, h = original(rel).size
+    im = np.asarray(run(graph(f"single purple mushroom with a short thick cream stem and a round violet cap, whole object, floating, no grass, no ground, {PAINT}, plain flat bright green background",
+                              seed, size=(768, 1344))))
+    gm = np.zeros(im.shape[:2], np.uint8)  # GrabCut: 둘레는 배경, 가운데에서 버섯을 찾음
+    bgm, fgm = np.zeros((1, 65)), np.zeros((1, 65))
+    cv2.grabCut(im[..., ::-1].copy(), gm, (60, 80, 648, 1220), bgm, fgm, 6, cv2.GC_INIT_WITH_RECT)
+    fg = np.isin(gm, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8)
+    cnt = max(cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0], key=cv2.contourArea)
+    mask = cv2.drawContours(np.zeros(fg.shape, np.uint8), [cnt], -1, 1, -1)
+    r, g, b = [im[..., i].astype(int) for i in range(3)]
+    mask[(g > r + 8) & (g > b + 8)] = 0  # 버섯엔 초록이 없으므로 남은 초록 바탕은 지움
+    mask = cv2.GaussianBlur(cv2.erode(mask, np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 1.2)
+    x, y, bw, bh = cv2.boundingRect(cnt)
+    cut = Image.fromarray(np.dstack([im, mask * 255]).astype(np.uint8), "RGBA").crop((x, y, x + bw, y + bh))
+    W, H = 256, round(256 * h / w)
+    k = min(W / bw, H / bh)
+    cut = cut.resize((round(bw * k), round(bh * k)), Image.LANCZOS)
+    out = Image.new("RGBA", (W, H))
+    out.paste(cut, ((W - cut.width) // 2, H - cut.height))
+    return out
+
+
 def prop(rel):
+    if rel.endswith("mush_purple.png"):
+        return mushroom(rel)
     n = re.sub(r"( [abc]|2)$", "", os.path.basename(rel)[:-4].replace("_", " "))
     return cutout(rel, f"single {n} game map prop, {PAINT}, detailed, plain grey background",
-                  lambda w, h: min(max(256 / min(w, h), 2), 768 / max(w, h)), .55)
+                  lambda w, h: min(max(256 / min(w, h), 2), 768 / max(w, h)), .4, keep_edge=True)
 
 
 ICON_NAMES = {"capsuleBlue": "blue capsule toy ball", "capsules": "two purple capsule toy balls", "luckycoin": "green lucky coin with clover",
@@ -160,6 +192,6 @@ if __name__ == "__main__":
         if dst.endswith(".jpg"):
             im.save(dst, quality=88)
         else:
-            im.save(dst, optimize=True)
+            im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG).save(dst, optimize=True)
         print(rel, im.size, flush=True)
     print("done")
