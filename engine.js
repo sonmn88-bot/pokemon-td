@@ -962,7 +962,25 @@ class GameEngine {
 
   // ===== FX =====
   // v3.3 발열 최적화: 화면이 바쁠 때(파티클 많음)는 데미지 숫자·튀는 불꽃을 생략 - 중요한 안내(life 지정 X 큰 글씨)는 유지
-  spawnFloatingText(text, x, y, color, opts={}) { if (opts.life && opts.life <= 0.6 && this.particles.length > 70) return; this.particles.push(new FloatingText(text,x,y,color,opts)); }
+  // v7 피해 숫자: 좌우 흔들림 없이 놓고, 이미 떠 있는 다른 피해 숫자와 겹치면 그 위로 비켜 감(최대 4번), 그래도 겹치면 작은 숫자는 생략
+  spawnDmgText(text, x, y, color, opts={}) {
+    if (this.particles.length > 70) return null;
+    const ft = new FloatingText(text, x, y, color, opts); ft.x = x; ft._dmg = true;
+    // 화면 좌표로 비교 (3D에선 바닥 투영 + 글자 배율 s)
+    const W3 = this.w3, box = t => { if (!W3) return { x: t.x, y: t.y, w: t.text.length * t.fontSize * 0.6, h: t.fontSize * 0.95 }; const p = W3.project(t.x, t.y); return { x: p.x, y: p.y, w: t.text.length * t.fontSize * 0.6 * p.s, h: t.fontSize * 0.95 * p.s * W3.groundK }; };
+    for (let k = 0; k < 6; k++) {
+      const B = box(ft); let hit = null;
+      for (const p of this.particles) { if (!p._dmg || p.dead) continue; const A = box(p); if (Math.abs(A.x - B.x) < (A.w + B.w) * 0.58 + 6 && Math.abs(A.y - B.y) < (A.h + B.h) * 0.55) { hit = A; break; } }
+      if (!hit) { this.particles.push(ft); return ft; }
+      if (k === 5) break;
+      const need = (hit.y - (hit.h + B.h) * 0.55 - 1) - B.y; // 화면에서 위로 올릴 픽셀(음수)
+      const per = W3 ? Math.max(0.2, B.h / (ft.fontSize * 0.95)) : 1; // 세계 1단위당 화면 픽셀(세로)
+      ft.y += need / per;
+    }
+    if (opts.fontSize >= 12 || text.length > 5) { this.particles.push(ft); return ft; } // 큰 숫자·글자는 그래도 보임
+    return null;
+  }
+  spawnFloatingText(text, x, y, color, opts={}) { if (text === '크리!') return void this.spawnDmgText(text, x, y, color, { fontSize: 12, life: 0.6 }); if (opts.life && opts.life <= 0.6 && this.particles.length > 70) return; this.particles.push(new FloatingText(text,x,y,color,opts)); }
   spawnHitParticle(x, y, color) {
     const ty = this._dmgSrc && this._dmgSrc.def && this._dmgSrc.def.type; // v6 타입별 명중 이펙트·소리
     const sh = ty && window.FXSheets && FXSheets.get(ty, 'hit');

@@ -1384,6 +1384,7 @@ class App {
     bar.querySelectorAll('.boss-tier-chip').forEach(chip => {
       chip.style.borderColor = Number(chip.dataset.tier) === this._bossSummonTier ? '#ffc24b' : 'rgba(255,255,255,0.2)';
       chip.style.background = Number(chip.dataset.tier) === this._bossSummonTier ? 'rgba(255,194,75,0.25)' : 'rgba(0,0,0,0.4)';
+      chip.classList.toggle('on', Number(chip.dataset.tier) === this._bossSummonTier);
     });
     const btn = document.getElementById('boss-summon-btn');
     if (!btn) return;

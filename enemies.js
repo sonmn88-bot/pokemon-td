@@ -520,8 +520,17 @@ class Enemy {
       const hpTop = this.y + (this.flyOffset || 0) - (this._standLift || 0) - this.size * 0.7 - 12; // v7 체력 막대 위에서 뜸 (겹침 방지)
       let color = armored ? '#8a8f99' : dmg >= 30 ? '#ff5252' : dmg >= 10 ? '#ffc24b' : '#fff';
       if (!armored && eff > 1) { size += 3; color = '#6dffa8'; } else if (!armored && eff < 1) { size -= 1; color = '#9aa3b2'; }
-      this.engine.spawnFloatingText(armored ? '방어' : `-${fmtNum(dmg)}${eff > 1 ? '!' : ''}`, this.x + (Math.random()*16-8), hpTop - 4, color, { fontSize: size, life: 0.5 });
-      if (eff > 1 && !(this._effT > performance.now())) { this._effT = performance.now() + 2500; this.engine.spawnFloatingText('효과 굉장!', this.x, hpTop - 20, '#6dffa8', { fontSize: 11, life: 0.8 }); }
+      // v7: 같은 적에 0.3초 안에 또 맞으면 숫자 하나로 합침(숫자 수 줄임), 다른 적 숫자와 겹치면 위로 비켜 감
+      const E = this.engine, ft = this._dmgFt;
+      if (!armored && ft && !ft.dead && ft.life < 0.3 && E.particles.includes(ft)) {
+        ft._sum += dmg; ft._eff = ft._eff || eff > 1; ft.text = `-${fmtNum(ft._sum)}${ft._eff ? '!' : ''}`; ft.life = Math.min(ft.life, 0.06); ft.alpha = 1;
+        if (eff > 1) ft.color = color; else if (!ft._eff && ft._sum >= 30) ft.color = '#ff5252'; else if (!ft._eff && ft._sum >= 10) ft.color = '#ffc24b';
+        ft.fontSize = Math.max(ft.fontSize, Math.max(15, (ft._sum >= 30 ? 15 : ft._sum >= 10 ? 12 : 10) * 1.1 + (ft._eff ? 3.3 : 0)));
+      } else {
+        const t = E.spawnDmgText(armored ? '방어' : `-${fmtNum(dmg)}${eff > 1 ? '!' : ''}`, this.x, hpTop - 4, color, { fontSize: size, life: 0.55 });
+        if (t) { t._sum = dmg; t._eff = eff > 1; this._dmgFt = armored ? null : t; }
+      }
+      if (eff > 1 && !(this._effT > performance.now())) { this._effT = performance.now() + 2500; E.spawnDmgText('효과 굉장!', this.x, hpTop - 22, '#6dffa8', { fontSize: 11, life: 0.8 }); }
     }
 
     // 분노 (갸라도스)
