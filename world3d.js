@@ -125,9 +125,9 @@ function axis(min, max, inner0, inner1, fine) {
   return a.concat(tail.reverse());
 }
 // v7 2안(주소 ?look=2): 숲 바닥에 손그림 잔디(grass_b) 깔기 + 따뜻한 빛·채도 조금 낮춘 나무 (시험용)
-const LOOK2 = typeof location !== 'undefined' && /[?&]look=2/.test(location.search);
+const LOOK2 = typeof location !== 'undefined' && /[?&]look=2/.test(location.search); // look=2b: 꽃무늬 옅게
 if (LOOK2) Object.assign(THEMES.forest, {
-  tex: 'assets/terrain/grass_b.jpg', texAvg: 0x55871f, texRep: 460, texK: 0.45,
+  tex: 'assets/terrain/grass_b.jpg', texAvg: 0x55871f, texRep: /[?&]look=2b/.test(location.search) ? 640 : 460, texK: /[?&]look=2b/.test(location.search) ? 0.2 : 0.45, // 2b = 꽃 적게
   sunC: 0xffe6bf, sunI: 2.25, hemiS: 0xeaf4ff, hemiG: 0x7c8a4c, hemiI: 1.25, fog: 0xdfeee9, sky: 0xd2ecf2,
   mat: Object.assign({}, THEMES.forest.mat, { leafsGreen: 0x6fb85c, leafsDark: 0x4e9658, grass: 0x7abb5c, woodBark: 0x8f6a4c }),
 });
