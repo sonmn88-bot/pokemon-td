@@ -38,6 +38,19 @@ class SheetFx {
   draw(ctx) { FXSheets.draw(ctx, this.e, this.t, this.x, this.y, this.e.size || 56, 0, false); }
 }
 window.SheetFx = SheetFx;
+// v6 쓰러짐: 마지막 모습이 납작하게 퍼지며 사라짐 (JUICE.deathT)
+class DeathPop {
+  constructor(en) { const d = en._lastDraw; this.x = en.x; this.y = en.y; this.d = d; this.t = 0; this.T = (window.JUICE && JUICE.deathT) || 0.25; this.dead = !d; }
+  update(dt) { this.t += dt; if (this.t >= this.T) this.dead = true; }
+  draw(ctx) {
+    const p = Math.min(1, this.t / this.T), d = this.d, s = d.size, b = window.SpriteBoundsCache && SpriteBoundsCache[d.imgPath];
+    const w = s * (1 + 0.35 * p), h = s * (1 - 0.8 * p);
+    ctx.save(); ctx.globalAlpha = 1 - p; const im = window.litSprite ? litSprite(d.img) : d.img;
+    if (b) ctx.drawImage(im, b.x, b.y, b.w, b.h, this.x - w / 2, this.y + s / 2 - h, w, h); else ctx.drawImage(im, this.x - w / 2, this.y + s / 2 - h, w, h);
+    ctx.restore();
+  }
+}
+window.DeathPop = DeathPop;
 
 class Projectile {
   constructor(x, y, target, opts) {

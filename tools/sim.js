@@ -190,7 +190,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   const DT = 1 / 30; let t = 0, lastBot = 0; const trace = [];
   const t0 = performance.now();
   while (!over && e.currentWave < maxWave && t < 60 * 60 * 8) { // 게임시간 8시간 상한
-    if (e.state === 'idle') { trace.push([e.currentWave, Math.round(e.gold), e.towers.length, (app._inventory || []).length, e.enemies.length, document.querySelectorAll('.skin-picker,.card-overlay,.evo-overlay,[class*=overlay]').length]); app.sendWave(); }
+    if (e.state === 'idle') { if (window.__SIMLOG) console.log('idle', e.currentWave, Math.round(t), e.enemies.length, Math.round(e.gold), document.querySelectorAll('[class*=overlay]').length); trace.push([e.currentWave, Math.round(e.gold), e.towers.length, (app._inventory || []).length, e.enemies.length, document.querySelectorAll('.skin-picker,.card-overlay,.evo-overlay,[class*=overlay]').length]); app.sendWave(); }
     if (t - lastBot >= 0.5) { try { bot(); } catch (err) { console.error('bot', err.message); } lastBot = t; }
     for (let i = 0; i < 15; i++) { e.dt = DT; e._isLastSubstep = i === 14; try { e.update(); } catch (err) { console.error('upd', err.message); } t += DT; if (over) break; }
     if (((t * 30) | 0) % 900 === 0) await new Promise(r => setTimeout(r, 0)); // 가끔 양보 (setTimeout 콜백 처리)
@@ -216,6 +216,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
       await pg.goto(url, { waitUntil: 'load' });
     }
     await pg.evaluate(() => { localStorage.setItem('pokemontd_audio', '{"sfx":false,"bgm":false}'); });
+    if (process.env.SIM_LOG) await pg.evaluate(() => { window.__SIMLOG = 1; });
     out[hero] = [];
     for (let i = 0; i < RUNS; i++) {
       const r = await pg.evaluate(RUN_IN_PAGE, { hero, maxWave: MAXW, STRAT: Object.assign(process.env.SIM_BOSS ? { boss: process.env.SIM_BOSS } : {}, JSON.parse(process.env.SIM_STRAT || '{}')) });

@@ -703,6 +703,7 @@ function _createGachaTower(def, x, y, engine) {
       this.engine=engine;
       this.cooldown-=dt;
       if(this.fireFlash>0) this.fireFlash-=dt;
+      if(this._leanT>0) this._leanT-=dt;
       if(this._typeGlowTimer>0) this._typeGlowTimer-=dt;
       if(this._evolveGlowTimer>0) this._evolveGlowTimer-=dt; // v27-5: 합체진화 연출 (item1)
       // v27-29 버그수정: 포켓몬센터 임시버프가 만료 처리가 아예 없어서 재사용할 때마다 데미지가
@@ -719,6 +720,7 @@ function _createGachaTower(def, x, y, engine) {
       if(this.target&&this.cooldown<=0){
         this.cooldown=1/this.fireRate;
         this.fireFlash=0.1;
+        if (window.JUICE) { const dx = this.target.x - this.x, dy = this.target.y - this.y, L = Math.hypot(dx, dy) || 1; this._leanDx = dx / L; this._leanDy = dy / L; this._leanT = JUICE.leanT; } // v6 공격 숙임
         this._shots = (this._shots || 0) + 1; // v3.5 카드 '강타': 3번째 공격마다 배율
         const sun = RU ? RU.preFire(this, engine) : 1;
         engine._dmgStrike = (this._cardStrike && this._shots % 3 === 0) ? this._cardStrike : (sun > 1 ? sun : 0);
@@ -816,7 +818,8 @@ function _createGachaTower(def, x, y, engine) {
         || window.EnemySpriteImages?.[def.id] || window.EnemySpriteImages?.[def.pokemonId];
       const img=imgPath?window.loadSpriteImage?.(imgPath):null;
       const gradeBonus={normal:0,rare:2,epic:5,legend:7,unique:10};
-      const sz=40+(gradeBonus[def.grade]||0); // v4: 34→40 (폰에서 구분되게)
+      const sz0=40+(gradeBonus[def.grade]||0); // v4: 34→40 (폰에서 구분되게)
+      const sz=sz0*(window.JUICE&&this.engine?JUICE.unitScale(sz0,this.engine.camera.zoom):1); // v6 멀리 봐도 폰에서 30px 이상
       if(img&&img.complete&&img.naturalWidth>0){
         // v27-10: 이미지 여백 자동크롭 적용 - 스프라이트마다 다른 여백 비율을 통일해서 원 안에 고르게 꽉 차 보이게
         const b = window.SpriteBoundsCache?.[imgPath];
@@ -827,7 +830,11 @@ function _createGachaTower(def, x, y, engine) {
         // (타워별로 위상차를 둬서 전부 같은 박자로 안 움직이게 함)
         const bobY = Math.sin(this._rotAngle*2.2 + this._bobPhase) * 2.2;
         // v3.13 세워 그리기: 받침은 땅에, 포켓몬은 받침 위에 발을 딛고 서 있게 (세로 STAND_K배, 발끝 기준)
-        const SK = window.STAND_K || 1, sh = dh * SK, feet = this.y + dh * 0.3, sy = feet - sh + bobY;
+        const SK = window.STAND_K || 1, sh = dh * SK, feet = this.y + dh * 0.3;
+        // v6 공격 숙임: 쏘는 순간 표적 쪽으로 살짝 숙였다 돌아옴
+        let lx = 0, ly = 0; if (this._leanT > 0 && window.JUICE) { const k = Math.sin(Math.PI * this._leanT / JUICE.leanT) * JUICE.leanPx; lx = (this._leanDx || 0) * k; ly = (this._leanDy || 0) * k; }
+        const sy = feet - sh + bobY + ly;
+        ctx.translate(lx, 0);
         ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.beginPath(); ctx.ellipse(this.x, feet - 1, dw * 0.34, 4, 0, 0, Math.PI * 2); ctx.fill();
         if (b) ctx.drawImage(window.litSprite ? litSprite(img) : img, b.x, b.y, b.w, b.h, this.x-dw/2, sy, dw, sh); // 3D: 햇빛 방향 입체감
         else ctx.drawImage(window.litSprite ? litSprite(img) : img,this.x-dw/2,sy,dw,sh);

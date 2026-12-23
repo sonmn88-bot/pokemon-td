@@ -13,6 +13,7 @@ async function newPage(url, onError) {
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => onError && onError('JSDOM ' + (e.message || e)));
   vc.on('error', (...a) => onError && onError('CONSOLE ' + a.join(' ')));
+  if (process.env.SIM_LOG) vc.on('log', (...a) => console.log('[page]', ...a));
   const dom = await JSDOM.fromURL(url, { runScripts: 'dangerously', resources: new LocalOnly(), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.HTMLCanvasElement.prototype.getContext = function () { return this._c || (this._c = ctx2d()); };

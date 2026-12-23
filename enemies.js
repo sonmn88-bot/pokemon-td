@@ -775,7 +775,8 @@ class Enemy {
     const isDarkElite = this._elite === 'gold'; // v27-38: ctx.filter(4중 체인, 매우 비쌈) 대신 저비용 틴트로 교체
 
     if (img && img.complete && img.naturalWidth > 0) {
-      const drawSize = s * 1.7;
+      const drawSize = s * 1.7 * (window.JUICE && this.engine ? JUICE.unitScale(s * 1.7, this.engine.camera.zoom) : 1); // v6 폰에서 30px 이상
+      this._lastDraw = { img, imgPath, size: drawSize }; // v6 쓰러짐 연출용
       // v27-10: 이미지 여백 자동크롭 적용
       const b = window.SpriteBoundsCache?.[imgPath];
       // v3.13 세워 그리기: 발끝 기준으로 세로 STAND_K배 + 발밑 그림자 (기울어진 판에서도 서 있어 보이게)
