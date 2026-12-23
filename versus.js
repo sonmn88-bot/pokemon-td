@@ -69,6 +69,11 @@
 
   const HEROES = [['pikachu', '피카츄'], ['togepi', '토게피'], ['eevee', '이브이']], STARTERS = [['bulbasaur', '이상해씨'], ['charmander', '파이리'], ['squirtle', '꼬부기']];
   const heroImg = id => `<img src="assets/heroes/${id}.png" alt="">`;
+  // 방 문서는 누구나 쓸 수 있으므로, 상대가 보낸 값은 화면에 넣기 전에 반드시 거름 (HTML 주입 방지)
+  const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = v => Number(v) || 0;
+  const pickId = (list, id) => (list.some(([k]) => k === id) ? id : null);
+  const heroId = id => pickId(HEROES, id) || 'pikachu', starterId = id => pickId(STARTERS, id) || 'charmander';
   const starterImg = id => (window.GachaTowerDefs && GachaTowerDefs[id] && window.PKM) ? PKM(GachaTowerDefs[id], 26) : '';
 
   const VS = window.Versus = {
@@ -148,7 +153,7 @@
       if (!d) return;
       this.room = d;
       if (this._lobby && d.state === 'lobby') {
-        const row = (p, k) => `<div class="vs-p ${p && p.ready ? 'ready' : ''}"><b>${k === this.me ? '나' : '상대'}</b><span>${p ? p.name : '기다리는 중…'}</span>${p ? `<em class="vs-pk">${heroImg(p.hero || 'pikachu')}${starterImg(p.starter || 'charmander')}</em>` : ''}<i>${p ? (p.ready ? '준비 완료' : '대기') : ''}</i></div>`;
+        const row = (p, k) => `<div class="vs-p ${p && p.ready ? 'ready' : ''}"><b>${k === this.me ? '나' : '상대'}</b><span>${p ? esc(String(p.name).slice(0, 12)) : '기다리는 중…'}</span>${p ? `<em class="vs-pk">${heroImg(heroId(p.hero))}${starterImg(starterId(p.starter))}</em>` : ''}<i>${p ? (p.ready ? '준비 완료' : '대기') : ''}</i></div>`;
         this._lobby.querySelector('.vs-players').innerHTML = row(d.p1, 'p1') + row(d.p2, 'p2');
         this._lobby.querySelector('[data-a="ready"]').textContent = d[this.me] && d[this.me].ready ? '준비 취소' : '준비';
         const mine = d[this.me] || {}, locked = !!mine.ready;                             // 준비 누르면 선택 잠금
@@ -194,7 +199,7 @@
       this.active = true;
       // 같은 시드로 시작 → 두 사람의 판 특성·강조 몬스터·웨이브 구성이 똑같음 (뽑기 운만 다름)
       const mine = room[this.me] || {};
-      app.starterHero = mine.hero || 'pikachu'; app._vsStarter = mine.starter || 'charmander';   // 대기실에서 고른 영웅·시작 몬스터
+      app.starterHero = heroId(mine.hero); app._vsStarter = starterId(mine.starter);   // 대기실에서 고른 영웅·시작 몬스터
       // 대전 전용 밸런스(혼자 하기는 그대로): 토게피 공격 6→9 (골드 +20%는 heroes.js에서 _vsGoldMul 보고 적용)
       const tg = window.HeroDefs && HeroDefs.togepi && HeroDefs.togepi.attack;
       if (tg && this._tgDmg === undefined) { this._tgDmg = tg.baseDamage; tg.baseDamage = 9; }
@@ -347,10 +352,10 @@
       const st = this.room.st || {}, o = st[this.opp] || {}, m = st[this.me] || {}, on = this.room[this.opp] || {};
       const e = window.app.engine;
       const me = { w: e ? e.currentWave : m.w, k: this.kills, l: e ? Math.max(0, e.lives) : m.l, f: e ? e.enemies.length : m.f };
-      const row = (who, s, cls) => `<div class="vs-row ${cls}"><b>${who}</b><span>W${s.w || 0}</span><span>처치 ${s.k || 0}</span><span>❤ ${s.l ?? '-'}</span><span>필드 ${s.f || 0}</span></div>`;
+      const row = (who, s, cls) => `<div class="vs-row ${cls}"><b>${who}</b><span>W${num(s.w)}</span><span>처치 ${num(s.k)}</span><span>❤ ${s.l == null ? '-' : num(s.l)}</span><span>필드 ${num(s.f)}</span></div>`;
       const w = me.w || 0, T = this._endT || 0, mmss = `${Math.floor(T / 60)}:${String(Math.floor(T % 60)).padStart(2, '0')}`;
       const head = this._endOn ? `결전 ${mmss} · 몹 체력 ×${ENDLESS_HP(T).toFixed(1)}` : w >= FINAL_WAVE ? `마지막 웨이브 · 결전까지 ${this._nextIn ?? '-'}초` : `다음 웨이브 ${this._nextIn ?? '-'}초 · ${FINAL_WAVE}웨이브 뒤 결전`;
-      this._panel.innerHTML = `<div class="vs-head ${sudden(w) ? 'sd' : ''}">${sudden(w) ? '서든데스 · ' : ''}${head}</div>` + row(on.name || '상대', o, 'opp') + row('나', me, 'me')
+      this._panel.innerHTML = `<div class="vs-head ${sudden(w) ? 'sd' : ''}">${sudden(w) ? '서든데스 · ' : ''}${head}</div>` + row(esc(String(on.name || '상대').slice(0, 12)), o, 'opp') + row('나', me, 'me')
         + (this.pending.length ? `<div class="vs-inc">받는 중 ${this.pending.length}</div>` : '');
     },
     _finish(res, why) {
@@ -360,7 +365,7 @@
       e && e.stop();
       const T = { win: ['승리!', '#ffd34d', '상대의 목숨이 먼저 다 떨어졌어요'], lose: ['패배', '#ff5c7a', '상대가 더 잘 버텼어요'], draw: ['무승부', '#9ecbff', '완전히 같은 기록이에요'] }[res];
       const ov = document.createElement('div'); ov.className = 'vs-overlay';
-      ov.innerHTML = `<div class="vs-box"><div class="vs-title" style="color:${T[1]}">${T[0]}</div><small class="vs-sub">${why || T[2]}</small>
+      ov.innerHTML = `<div class="vs-box"><div class="vs-title" style="color:${T[1]}">${T[0]}</div><small class="vs-sub">${esc(why || T[2])}</small>
         <div class="vs-sub">웨이브 ${e ? e.currentWave : '-'} · 처치 ${this.kills} · 목숨 ${e ? Math.max(0, e.lives) : '-'}</div><button class="vs-btn primary" data-a="ok">나가기</button></div>`;
       document.body.appendChild(ov);
       ov.querySelector('[data-a="ok"]').onclick = () => { ov.remove(); this.leave(); app.backToMapSelect ? app.backToMapSelect() : location.reload(); };

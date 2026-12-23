@@ -24,7 +24,9 @@ add('관리자', 'delete', LB, 'ALLOW'); add('관리자', 'update', LB, 'ALLOW',
 add('비로그인', 'get', LB, 'ALLOW'); add('비로그인', 'list', LB, 'ALLOW'); add('비로그인', 'create', LB, 'ALLOW', rec);
 add('비로그인', 'create', LB, 'ALLOW', { ...rec, daily: '20261222' });
 add('비로그인', 'create', LB, 'DENY', { ...rec, name: '열세글자가넘는아주긴이름입니다' });
-add('비로그인', 'create', 'pokemontd_rooms/1234', 'ALLOW', { a: 1 }); add('비로그인', 'delete', 'pokemontd_rooms/1234', 'ALLOW');
+add('비로그인', 'create', 'pokemontd_rooms/1234', 'ALLOW', { code: '1234', state: 'lobby', p1: { name: '트레이너' }, p2: null });
+add('비로그인', 'create', 'pokemontd_rooms/1234', 'DENY', { a: 1 }); add('비로그인', 'create', 'pokemontd_rooms/1234', 'DENY', { p1: { name: '<img src=x onerror=alert(1)>' } });
+ add('비로그인', 'delete', 'pokemontd_rooms/1234', 'ALLOW');
 add('비로그인', 'create', 'pokemontd_telemetry/t', 'ALLOW', { kind: 'run' }); add('비로그인', 'get', 'pokemontd_telemetry/t', 'DENY');
 (async () => {
   const a = getGlobalDefaultAccount();

@@ -9,10 +9,13 @@ service cloud.firestore {
     // 랭킹: 누구나 읽기·새 기록 등록. 기존 기록 수정·삭제는 관리자만
     match /pokemontd_leaderboard/{doc} {
       allow read: if true;
-      allow create: if request.resource.data.name is string
+      allow create: if request.resource.data.keys().hasOnly(['name', 'score', 'wave', 'daily', 'ts'])
+        && request.resource.data.name is string
         && request.resource.data.name.size() <= 12
-        && request.resource.data.score is int
-        && request.resource.data.wave is int;
+        && request.resource.data.score is int && request.resource.data.score >= 0
+        && request.resource.data.wave is int && request.resource.data.wave >= 0 && request.resource.data.wave <= 10000
+        && (!('daily' in request.resource.data) || (request.resource.data.daily is string && request.resource.data.daily.matches('^[0-9]{8}$')))
+        && (!('ts' in request.resource.data) || request.resource.data.ts == request.time);
       allow update, delete: if isAdmin();
     }
 
@@ -21,9 +24,24 @@ service cloud.firestore {
       allow get: if isAdmin();
     }
 
-    // 2인 대전 방 (방 코드 4자리 문서)
+    // 2인 대전 방 (방 코드 4자리 문서). 로그인이 없어 코드만 알면 쓸 수 있으므로, 값의 종류·길이를 제한
+    // (화면 쪽 방어는 versus.js·battle.js의 esc). 목록 조회는 막고 코드로 한 건만 읽게
+    function okText(m, k, n) {
+      return !(k in m) || m[k] == null || (m[k] is string && m[k].size() <= n);
+    }
+    function okPlayer(d, k) {
+      return !(k in d) || d[k] == null || (d[k] is map
+        && okText(d[k], 'name', 12) && okText(d[k], 'hero', 20)
+        && okText(d[k], 'starter', 20) && okText(d[k], 'trainer', 20));
+    }
+    function okRoom(d) {
+      return d.keys().hasOnly(['code', 'kind', 'state', 'startAt', 'winner', 'why', 'created', 'seed', 'speed', 'p1', 'p2', 'st', 'send', 'log', 'cmd'])
+        && okText(d, 'state', 12) && okText(d, 'winner', 4) && okText(d, 'why', 60)
+        && okPlayer(d, 'p1') && okPlayer(d, 'p2');
+    }
     match /pokemontd_rooms/{code} {
-      allow read, write: if code.matches('^[0-9]{4}$');
+      allow get, delete: if code.matches('^[0-9]{4}$');
+      allow create, update: if code.matches('^[0-9]{4}$') && okRoom(request.resource.data);
     }
 
     // 게임 오류 기록 (보내기만 가능, 읽기 불가)
