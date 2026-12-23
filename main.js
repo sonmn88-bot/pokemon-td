@@ -813,11 +813,11 @@ class App {
   openEvolutionPicker(hero) {
     window.closeOtherPanels && closeOtherPanels('');
     const existing = document.querySelector('.skin-picker');
-    if (existing) existing.remove();
+    if (existing) { existing._chip && existing._chip.remove(); existing.remove(); }
     if (this.engine) this.engine.stop();
 
     const overlay = document.createElement('div');
-    overlay.className = 'skin-picker';
+    overlay.className = 'skin-picker evo-pick';
     const title = document.createElement('div');
     title.className = 'skin-picker-title evo-title';
     title.textContent = `${hero.def.name} 진화! 어떤 모습으로 진화할까?`;
@@ -837,12 +837,17 @@ class App {
       `;
       card.addEventListener('click', () => {
         hero.evolve(option.id, this.engine);
+        overlay._chip && overlay._chip.remove();
         overlay.remove();
         if (this.engine) this.engine.start();
       });
       grid.appendChild(card);
     }
     overlay.appendChild(grid);
+    const later = document.createElement('button'); // v6 3차: 급할 땐 접어 두고 나중에 고르기
+    later.className = 'evo-later'; later.type = 'button'; later.textContent = '나중에 고르기';
+    later.onclick = () => this._deferPick(overlay);
+    overlay.appendChild(later);
     document.getElementById('game-screen').appendChild(overlay);
   }
 
@@ -1747,6 +1752,19 @@ class App {
       old.el.remove();
       clearTimeout(old.timer);
     }
+    // v6 3차: 같은 알림이 몰리면 하나로 합치고 ×n 표시
+    const gm = typeof text === 'string' && text.match(/^(.+?) 획득! → 보관함$/); // 뽑기 획득 알림은 한 줄로 모음
+    if (gm) { const g = this._activeAnnounces.find(a => a.getName); if (g) { g.getN = (g.getN || 1) + 1; text = `${gm[1]} 외 ${g.getN - 1}마리 획득! → 보관함`; g.el.textContent = text; g.text = text; clearTimeout(g.timer);
+      g.el.style.animation = 'none'; void g.el.offsetWidth; g.el.style.animation = '';
+      g.timer = setTimeout(() => { g.el.remove(); const i = this._activeAnnounces.indexOf(g); if (i >= 0) this._activeAnnounces.splice(i, 1); }, 1700 / (this.engine?.speedMul || 1)); return; } }
+    const dup = this._activeAnnounces.find(a => a.text === text);
+    if (dup) {
+      dup.n = (dup.n || 1) + 1; clearTimeout(dup.timer);
+      if (/<(br|span|b)\b/.test(text)) dup.el.innerHTML = text + ` <small class="ann-n">×${dup.n}</small>`; else { dup.el.textContent = text; const n = document.createElement('small'); n.className = 'ann-n'; n.textContent = ' ×' + dup.n; dup.el.appendChild(n); }
+      dup.el.style.animation = 'none'; void dup.el.offsetWidth; dup.el.style.animation = '';
+      dup.timer = setTimeout(() => { dup.el.remove(); const i = this._activeAnnounces.indexOf(dup); if (i >= 0) this._activeAnnounces.splice(i, 1); }, 1700 / (this.engine?.speedMul || 1));
+      return;
+    }
     const el = document.createElement('div');
     el.className = 'wave-announce band';
     el.style.setProperty('--ac', color || '#ffc24b');
@@ -1755,7 +1773,7 @@ class App {
     let stack = document.getElementById('announce-stack');
     if (!stack) { stack = document.createElement('div'); stack.id = 'announce-stack'; document.getElementById('game-screen').appendChild(stack); }
     stack.prepend(el);
-    const entry = { el, timer: null };
+    const entry = { el, timer: null, text, getName: !!gm };
     this._activeAnnounces.push(entry);
     this._repositionAnnounces();
     entry.timer = setTimeout(() => {

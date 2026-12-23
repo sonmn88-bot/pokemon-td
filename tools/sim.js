@@ -34,6 +34,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
     place: 'smart',       // smart: 센 타워 = 길 많이 덮는 초입, 감속·빙결·스턴 = 중간 / first: 빈 자리 아무 데나
     rearrangeEvery: 3,    // 몇 웨이브마다 배치 재정렬
     utilSlots: 3,         // 중간에 둘 보조(감속·빙결·스턴) 타워 수
+    ban: [],              // 비교용: 안 쓸 상점 항목 키 (monsterball, evacuate, tm, type, candy, plot)
   }, STRAT || {});
   const BOSS = P.boss;
   const app = window.app, ORDER = window.MERGE_ORDER;
@@ -111,7 +112,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
       if (open.length) { app._summonBoss(open[BOSS === 'low' ? 0 : open.length - 1].tier); ST.boss.summon++; }
     }
     // --- 위험 대응 아이템: 필드 150+ 대피, 175+ 몬스터볼 ---
-    const useItem = (key, need) => { const it = ShopItems.find(i => i.key === key), u = (e._shopWaveUses && e._shopWaveUses[key]) || 0;
+    const useItem = (key, need) => { if (P.ban.includes(key)) return; const it = ShopItems.find(i => i.key === key), u = (e._shopWaveUses && e._shopWaveUses[key]) || 0;
       if (n >= need && it && u < it.perWave) { const c = shopItemCost(it, e); if (e.spendGold(c)) { it.buy(e); e._shopWaveUses = e._shopWaveUses || {}; e._shopWaveUses[key] = u + 1; spent('위험아이템', c); ST.items++; } } };
     useItem('evacuate', 150); useItem('monsterball', 175);
     // --- 무료 성장: 먹이기(★) → 메가진화 → 확정 진화 → 레시피 ---
@@ -156,7 +157,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
       const ep = !(e._oneTimeUsed && e._oneTimeUsed.rarecandy) && e.towers.filter(t => t.def && t.def.grade === 'epic').sort((a, b) => tdps(a) - tdps(b))[0];
       if (ep) { const it = ShopItems.find(i => i.key === 'rarecandy'); C.push({ k: 'candy', t: ep, cost: shopItemCost(it, e), v: Math.max(0, GD.legend - tdps(ep)) }); }
       if (!empty) { const it = ShopItems.find(i => i.key === 'revive'), best = (app._inventory || []).filter(d => !keepD(d)).reduce((m, d) => Math.max(m, defDps(d)), 0); if (best > 0) C.push({ k: 'plot', cost: shopItemCost(it, e), v: best * 0.9 }); } // 먹이로 남긴 재료는 놓을 대상이 아님
-      const ok = C.filter(c => c.cost > 0 && e.gold - c.cost >= reserve && c.v > 0).sort((a, b) => b.v / b.cost - a.v / a.cost);
+      const ok = C.filter(c => !P.ban.includes(c.k) && c.cost > 0 && e.gold - c.cost >= reserve && c.v > 0).sort((a, b) => b.v / b.cost - a.v / a.cost);
       const c = ok[0]; if (!c) break;
       if (c.k === 'ten') { if (e.gold < PULL_COSTS.ten) break; const ei = emptyIdx(); e.selectedSlotIdx = ei >= 0 ? ei : null; app.doPull('ten'); e.selectedSlotIdx = null; spent('10연', c.cost); }
       else if (c.k === 'normal' || c.k === 'premium' || c.k === 'gamble') { const ei = emptyIdx(); e.selectedSlotIdx = ei >= 0 ? ei : null; app.doPull(c.k); e.selectedSlotIdx = null; spent(c.k === 'normal' ? '일반뽑기' : c.k === 'premium' ? '프리미엄' : '도박', c.cost); }

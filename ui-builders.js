@@ -592,10 +592,11 @@ Object.assign(App.prototype, {
       this.engine.addGold(mission.reward);
     }
     // 팝업
+    document.querySelectorAll('.mission-popup').forEach(o => o.remove()); // v6 3차: 몰리면 최신 하나만
     const el = document.createElement('div');
     el.className = 'mission-popup';
     el.innerHTML = `
-      <div class="mission-popup-title">🎯 미션 완료!</div>
+      <div class="mission-popup-title">미션 완료!</div>
       <div class="mission-popup-name">${mission.name}</div>
       <div class="mission-popup-reward">+${mission.reward}g 획득!</div>
     `;

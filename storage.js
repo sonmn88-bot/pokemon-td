@@ -288,8 +288,9 @@ Object.assign(App.prototype, {
         const ov = document.createElement('div');
         ov.className = 'merge-bulk';
         ov.innerHTML = `<div class="mb-card"><b>${results.length}번 합성 완료</b><div class="mb-row">${results.map(d =>
-          `<span style="--gc:${window.GRADES[d.grade].color}">${PKM(d, 40)}<i>${d.name}</i></span>`).join('')}</div>${note ? `<small>${note}</small>` : ''}<small>탭해서 닫기</small></div>`;
-        ov.onclick = () => ov.remove();
+          `<span style="--gc:${window.GRADES[d.grade].color}">${PKM(d, 40)}<i>${d.name}</i></span>`).join('')}</div>${note ? `<small>${note}</small>` : ''}</div>`;
+        document.querySelectorAll('.merge-bulk').forEach(o => o.remove());
+        setTimeout(() => { ov.classList.add('out'); setTimeout(() => ov.remove(), 250); }, 2400); // v6 3차: 안 막고 잠깐 보였다 사라짐
         document.getElementById('game-screen').appendChild(ov);
       };
       overlay.querySelector('[data-act="random"]').onclick = () => {
@@ -428,15 +429,17 @@ Object.assign(App.prototype, {
     const G = window.GRADES[def.grade];
     const pool = opts.evolve && opts.from ? [opts.from] : opts.recipe ? [def] : (window.GRADE_POOLS[def.grade] || [def.id]).map(id => window.GachaTowerDefs[id]).filter(Boolean); // 레시피는 결과가 정해져 있어 다른 포켓몬(뮤츠 등)을 굴리지 않음
     const big = def.grade === 'legend' || def.grade === 'unique';
+    document.querySelectorAll('.merge-reveal.toast').forEach(o => o.remove()); // v6 3차: 결과는 안 막는 작은 표시 — 몰리면 최신 것 하나만
     const ov = document.createElement('div');
-    ov.className = 'merge-reveal' + (opts.evolve && opts.from ? ' evolve' : '');
+    ov.className = 'merge-reveal toast' + (opts.evolve && opts.from ? ' evolve' : '');
     ov.style.setProperty('--gc', G.color);
-    ov.innerHTML = `<div class="mr-card spinning"><div class="mr-emoji">${ICON('help', 48)}</div><div class="mr-name">합성 중...</div></div><div class="mr-skip">탭해서 건너뛰기</div>`;
+    ov.innerHTML = `<div class="mr-card spinning"><div class="mr-emoji">${ICON('help', 48)}</div><div class="mr-name">합성 중...</div></div>`;
     document.getElementById('game-screen').appendChild(ov);
     const card = ov.querySelector('.mr-card'), em = ov.querySelector('.mr-emoji'), nm = ov.querySelector('.mr-name');
 
     let phase = 'spin', t = 0, delay = 55, timer = null, closeTimer = null;
-    const finish = () => { if (phase === 'closed') return; phase = 'closed'; clearTimeout(timer); clearTimeout(closeTimer); ov.remove(); done && done(); };
+    let doneCalled = false; const callDone = () => { if (doneCalled) return; doneCalled = true; done && done(); };
+    const finish = () => { if (phase === 'closed') return; phase = 'closed'; clearTimeout(timer); clearTimeout(closeTimer); ov.classList.add('out'); setTimeout(() => ov.remove(), 250); callDone(); };
     const reveal = () => {
       phase = 'shown'; clearTimeout(timer);
       card.classList.remove('spinning'); card.classList.add('shown');
@@ -444,19 +447,19 @@ Object.assign(App.prototype, {
       em.innerHTML = opts.evolve && opts.from ? `<span class="mr-evo">${PKM(opts.from, 40)}<i>→</i>${PKM(def, 72)}</span>` : PKM(def, 72); // v6 진화 전후
       const tag = opts.birds ? '전설의 새 3신조! ' : opts.jumped ? '행운의 2단 상승! ' : opts.evolve ? '진화! ' : '';
       nm.innerHTML = `<div class="mr-tag">${tag}${'★'.repeat(G.stars)} ${G.name}</div><b>${def.name}</b><small>${opts.evolve && opts.from ? `<span class="mr-stat">공격력 ${opts.from.damage} → ${def.damage}</span><span class="mr-stat">사거리 ${opts.from.range} → ${def.range}</span>` : (def.desc || '')}</small>`;
-      ov.querySelector('.mr-skip').textContent = '탭해서 계속';
       this.SFX.play(big ? 'merge' : def.grade === 'epic' ? 'pull_epic' : 'pull_rare');
       if (big) { try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (e) {} this.engine?.triggerScreenShake(8, 0.35); }
-      closeTimer = setTimeout(finish, big ? 2600 : 1500);
+      callDone(); // 결과는 바로 반영, 표시는 잠깐 보였다 사라짐
+      closeTimer = setTimeout(finish, big ? 1900 : 1300);
     };
     const spin = () => {
       if (phase !== 'spin') return;
       const d = pool[Math.floor(Math.random() * pool.length)];
       em.innerHTML = PKM(d, 72); nm.textContent = d.name;
       t += delay; delay *= 1.12; // 점점 느려지는 슬롯머신
-      if (t >= 1200) reveal(); else timer = setTimeout(spin, delay);
+      if (t >= 520) reveal(); else timer = setTimeout(spin, delay);
     };
-    ov.addEventListener('click', () => { if (phase === 'spin') reveal(); else finish(); });
+    if (opts.evolve && opts.from) { reveal(); return; } // 진화는 돌리기 없이 그 자리에서 바로
     this.SFX.play('pull_normal');
     spin();
   },

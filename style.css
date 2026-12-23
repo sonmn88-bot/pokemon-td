@@ -2041,3 +2041,91 @@ html, body { overscroll-behavior: none; }
 /* 가로 폰: 합성 창 설명 글이 아래 버튼에 가리지 않게 / 정보창 배경 덜 비치게 */
 /* 합성 창 설명 글은 버튼 줄 맨 위 한 줄로 (가리지 않게) */
 #tower-panel, #hero-panel { background: rgba(10,13,22,0.96) !important; }
+
+/* ===== v6 3차: 창 줄이기 · 안 막는 알림 · 접어 둔 선택 창 ===== */
+/* 알림은 조작을 막지 않음 */
+.merge-reveal.toast, .merge-bulk, .mission-popup, #field-warning-banner, .grade-flash { pointer-events: none !important; }
+.merge-reveal.toast { inset: auto; top: calc(var(--hud-h) + 10px); left: 50%; transform: translateX(-50%); background: none; gap: 0; z-index: 260; }
+.merge-reveal.toast .mr-card { width: auto; min-width: 200px; padding: 10px 16px; border-radius: 16px; display: flex; align-items: center; gap: 12px; text-align: left;
+  box-shadow: 0 8px 28px rgba(0,0,0,.55), 0 0 0 1px var(--gc); }
+.merge-reveal.toast .mr-emoji { font-size: 0; }
+.merge-reveal.toast .mr-emoji img, .merge-reveal.toast .mr-emoji svg { width: 52px !important; height: 52px !important; }
+.merge-reveal.toast .mr-evo img:first-child { width: 34px !important; height: 34px !important; }
+.merge-reveal.toast .mr-name b { font-size: 16px; }
+.merge-reveal.toast.cutin .mr-card { transform: none; }
+.merge-reveal.toast.cutin::before { opacity: .35; }
+.merge-reveal.toast.evolve .mr-card { width: auto; }
+.merge-reveal.out, .merge-bulk.out { opacity: 0; transition: opacity .25s; }
+.merge-bulk { inset: auto; top: calc(var(--hud-h) + 10px); left: 50%; transform: translateX(-50%); background: none; z-index: 260; }
+.merge-bulk .mb-card { padding: 10px 14px; gap: 6px; box-shadow: 0 8px 28px rgba(0,0,0,.55); }
+.mission-popup { top: calc(var(--hud-h) + 10px); right: 12px; padding: 8px 12px; }
+.ann-n { font-size: .75em; opacity: .8; margin-left: 4px; }
+
+/* 접어 둔 선택 창 → 위쪽 작은 버튼 */
+.card-overlay.deferred, .skin-picker.deferred { display: none !important; }
+.pick-chip { position: absolute; top: calc(var(--hud-h) + 10px); left: 50%; transform: translateX(-50%); z-index: 270;
+  display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 22px;
+  background: rgba(10,13,22,.96); color: #ffc24b; font: 800 14px var(--font-ui); border: 1.5px solid #ffc24b;
+  box-shadow: 0 6px 22px rgba(0,0,0,.5); animation: chipPulse 1.6s ease-in-out infinite; cursor: pointer; }
+@keyframes chipPulse { 50% { box-shadow: 0 6px 22px rgba(0,0,0,.5), 0 0 0 5px rgba(255,194,75,.18); } }
+.card-overlay::after, .skin-picker.evo-pick::after { content: '바깥을 누르면 접어 두고 나중에 고를 수 있어요'; position: absolute; bottom: 10px; left: 0; right: 0;
+  text-align: center; font-size: 11px; color: var(--text-mid); pointer-events: none; }
+
+/* 가로 화면·PC: 큰 창은 오른쪽 서랍, 정보창은 오른쪽 작은 카드 → 전투 길이 보임 */
+@media (min-aspect-ratio: 1/1) {
+  .merge-overlay, .skilltree-overlay, .mission-overlay {
+    top: var(--hud-h) !important; bottom: var(--bar-h) !important; right: 0 !important; left: auto !important;
+    width: min(440px, 52vw); padding: 10px 12px !important; gap: 8px !important;
+    border-left: 1px solid rgba(255,255,255,.12); border-radius: 16px 0 0 16px;
+    box-shadow: -12px 0 32px rgba(0,0,0,.5); animation: drawerIn .18s ease-out; }
+  @keyframes drawerIn { from { transform: translateX(24px); opacity: 0; } }
+  .mg-recipes { grid-template-columns: 1fr 1fr; }
+  .mg-recipe { padding: 6px 8px; }
+  .mg-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); min-height: 0; }
+  .st2-bar, .st2-sub, .st2-grid { max-width: none; }
+  .st2-grid { gap: 6px; }
+  .st2-node { padding: 6px; }
+  #upgrade-sheet { top: var(--hud-h); bottom: var(--bar-h); left: auto; right: 0; width: min(440px, 52vw); max-height: none !important;
+    border-radius: 16px 0 0 16px; border-top: 0; border-left: 1px solid rgba(106,168,255,.3); transform: translateX(110%); }
+  #upgrade-sheet.open { transform: translateX(0); }
+  .us-grid { grid-template-columns: 1fr 1fr !important; }
+  #tower-panel, #hero-panel { left: auto !important; right: 8px; top: calc(var(--hud-h) + 8px); bottom: auto !important; transform: none !important;
+    width: 300px; min-width: 0; max-height: calc(100dvh - var(--hud-h) - var(--bar-h) - 16px); overflow-y: auto; animation: drawerIn .15s ease-out; }
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 600px) {
+  .merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet { width: min(520px, 42vw); }
+  #tower-panel, #hero-panel { width: 320px; }
+}
+/* 3차 보정: 결과 표시는 서랍 위·화면 아래쪽 가운데, 알림 띠는 서랍보다 위에 작게 */
+.merge-reveal.toast, .merge-bulk { top: auto; bottom: calc(var(--bar-h) + 12px); z-index: 410; }
+#announce-stack { z-index: 310; }
+@media (max-height: 430px) {
+  #announce-stack { width: min(320px, calc(100% - 32px)); top: calc(var(--hud-h) + 56px); }
+  #announce-stack .wave-announce.band { font-size: 14px; padding: 6px 12px; }
+  #hero-panel .tp-flavor, #hero-panel .tp-calc { display: none; }
+  #tower-panel .tp-thumb, #hero-panel .tp-thumb { width: 44px; height: 44px; }
+  #tower-panel .tp-thumb img, #hero-panel .tp-thumb img { width: 44px !important; height: 44px !important; }
+  .mg-recipe small { display: none; }
+  .mg-recipe img { width: 30px !important; height: 30px !important; }
+  .mg-hint { font-size: 11px; }
+  .st2-sub { display: none; }
+}
+.card-overlay::after, .skin-picker.evo-pick::after { content: none; }
+.co-btn.later { flex: 0 0 auto; padding: 0 16px; color: var(--text-mid); }
+.evo-later { margin-top: 14px; min-height: 44px; padding: 0 22px; border-radius: 22px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18);
+  color: var(--text-mid); font: 700 14px var(--font-ui); cursor: pointer; }
+body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.open) #announce-stack { left: calc((100% - min(440px, 52vw)) / 2); }
+@media (min-aspect-ratio: 1/1) and (min-height: 600px) { body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.open) #announce-stack { left: calc((100% - min(520px, 42vw)) / 2); } }
+@media (max-height: 430px) {
+  .mg-recipe:not(.ready) { display: none; }
+  .mg-recipes:not(:has(.ready)) { display: none; }
+  .mg-hint { display: none; }
+  .mg-btn { min-height: 44px; }
+}
+.co-actions { grid-template-columns: 1fr auto 1fr; }
+.merge-overlay > *, .skilltree-overlay > *, .mission-overlay > * { flex-shrink: 0; }
+@media (min-aspect-ratio: 1/1) {
+  body:has(#tower-panel, #hero-panel) #announce-stack { left: calc((100% - 316px) / 2); width: min(320px, calc(100% - 360px)); }
+  .merge-overlay .mg-actions { margin-top: auto; }
+}
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) { .merge-overlay { padding-bottom: 0 !important; } .merge-overlay .mg-actions { padding-bottom: 8px; } }

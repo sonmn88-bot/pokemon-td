@@ -245,6 +245,27 @@ window.CARDS = { CARD_DEFS, CARD_TIERS, cardMods, applyCardsToTowers, cardHitMul
 
 // ================= UI · 흐름 =================
 Object.assign(App.prototype, {
+  // v6 3차: 꼭 골라야 하는 창(보상 카드·영웅 진화)을 위쪽 작은 버튼으로 접어 두기 — 접은 동안 게임은 계속 흐름
+  _deferPick(ov) {
+    if (!ov || ov.classList.contains('deferred')) return;
+    const isCard = ov.classList.contains('card-overlay');
+    ov.classList.add('deferred');
+    const chip = document.createElement('button');
+    chip.className = 'pick-chip'; chip.type = 'button';
+    chip.innerHTML = `${ICON(isCard ? 'card' : 'sparkle', 16)}<span>${isCard ? '보상 카드 고르기' : '진화 고르기'}</span>`;
+    document.getElementById('game-screen').appendChild(chip);
+    chip.onclick = () => this._reopenPick(ov);
+    ov._chip = chip;
+    if (isCard) { this._cardOpen = false; if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } }
+    if (!(window.Versus && Versus.active) && this.engine && !this.engine.running) this.engine.start();
+  },
+  _reopenPick(ov) {
+    if (!ov || !ov.isConnected) return;
+    ov._chip && ov._chip.remove(); ov._chip = null;
+    ov.classList.remove('deferred');
+    if (ov.classList.contains('card-overlay')) this._cardOpen = true;
+    if (!(window.Versus && Versus.active) && this.engine) this.engine.stop();
+  },
   _cardsInit() {
     const e = this.engine;
     e._cards = {}; e._cardCount = 0; e._cardRerolls = 0; e._cardCommonStreak = 0; e._cardDoppel = false;
@@ -312,6 +333,8 @@ Object.assign(App.prototype, {
 
   _offerCards(wave) {
     const e = this.engine;
+    const deferred = document.querySelector('.card-overlay.deferred'); // 접어 둔 카드가 있으면 그걸 다시 열어 고르게 함
+    if (deferred) { this.SFX && this.SFX.play('card'); this._reopenPick(deferred); return true; }
     const guarantee = wave % 6 === 0 || // v6: 원정 페이스 (예전 20웨이브 ≒ 6웨이브)
        e._cardCommonStreak >= 3 || e._cardSkipBank; // v3.15: 건너뛰면 다음 카드 희귀 이상 확정
     e._cardSkipBank = false;
@@ -345,10 +368,11 @@ Object.assign(App.prototype, {
         </button>`; }).join('')}</div>
       <div class="co-actions">
         <button class="co-btn reroll" ${e.gold < rerollCost ? 'disabled' : ''}>${ICON('refresh', 16)}다시 뽑기 <span class="co-cost">${rerollCost ? ICON('coin', 14) + rerollCost : '무료'}</span></button>
+        <button class="co-btn later" title="바깥을 눌러도 접혀요. 위쪽 버튼으로 다시 열 수 있어요">나중에 고르기</button>
         <button class="co-btn skip" title="몬스터 체력 적응이 오르지 않고, 다음 카드에 희귀 이상이 확정으로 나와요"><span class="co-skip-main">건너뛰기 <span class="co-cost">+${ICON('coin', 14)}${skipGold}</span></span><small class="co-skip-sub">적응 없음 · 다음 카드 희귀 이상</small></button>
       </div>`;
     document.getElementById('game-screen').appendChild(ov);
-    const close = () => { ov.remove(); this._cardOpen = false; if (!(window.Versus && Versus.active)) this.engine.start(); if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } };
+    const close = () => { ov._chip && ov._chip.remove(); ov.remove(); this._cardOpen = false; if (!(window.Versus && Versus.active)) this.engine.start(); if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } };
     ov.querySelectorAll('.co-card').forEach(b => b.onclick = () => {
       if (e._cardDoppel) { e._cardDoppel = false; cards.forEach(c => this._takeCard(c)); }
       else this._takeCard(cards[Number(b.dataset.i)]);
@@ -359,6 +383,7 @@ Object.assign(App.prototype, {
       e._cardRerolls++;
       this._showCardOverlay(this._rollCards(false));
     };
+    ov.querySelector('.later').onclick = () => this._deferPick(ov);
     ov.querySelector('.skip').onclick = () => { e.addGold(skipGold); e._cardSkipBank = true; close(); this.showWaveAnnounce(`카드 건너뛰기 +${skipGold}g · 다음 카드 희귀 이상 확정`, '#ffc24b'); };
   },
 

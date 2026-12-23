@@ -18,3 +18,35 @@ window.closeOtherPanels = function (keep) {
   if (keep !== '#upgrade-sheet') { const u = document.getElementById('upgrade-sheet'); if (u && u.classList.contains('open')) { u.classList.remove('open'); document.querySelector('.upg-open-btn')?.classList.remove('active'); } }
   if (keep !== '.pull-sheet') { const p = document.querySelector('.pull-sheet'); if (p) p.hidden = true; }
 };
+
+/* v6 3차: 창 빨리 닫기 — 창 바깥 아무 곳·같은 버튼·Esc로 닫힘. 바깥을 누른 한 번은 뒤의 타워·버튼까지 누르지 않음.
+   꼭 골라야 하는 창(웨이브 보상 카드·영웅 진화)은 바깥을 누르면 위쪽 작은 버튼으로 접히고, 누르면 다시 열림. */
+(function () {
+  const CLOSABLE = '.merge-overlay:not(.recipe-pick), .skilltree-overlay, .mission-overlay, #hero-panel, #tower-panel, #upgrade-sheet.open, .pull-sheet:not([hidden])';
+  const MUST = '.card-overlay:not(.deferred), .skin-picker.evo-pick:not(.deferred)';
+  const IGNORE = '.merge-reveal, .skin-picker, .end-overlay, .pause-overlay, .card-overlay, .vs-overlay, .recipe-pick, .pick-chip, #rotate-hint';
+  let swallowing = false, swallowTimer = null;
+  const swallow = ev => { if (!swallowing) return; ev.stopPropagation(); ev.stopImmediatePropagation(); if (ev.cancelable) ev.preventDefault();
+    if (ev.type === 'click') { swallowing = false; clearTimeout(swallowTimer); }
+    else if (ev.type === 'pointerup' || ev.type === 'touchend') { clearTimeout(swallowTimer); swallowTimer = setTimeout(() => { swallowing = false; }, 150); } }; // 손을 뗀 뒤 따라오는 click까지만 막음
+  ['pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'contextmenu'].forEach(t => window.addEventListener(t, swallow, { capture: true, passive: false }));
+  const startSwallow = ev => { ev.stopPropagation(); ev.stopImmediatePropagation(); if (ev.cancelable) ev.preventDefault();
+    swallowing = true; clearTimeout(swallowTimer); swallowTimer = setTimeout(() => { swallowing = false; }, 700); };
+  const inside = (t, sel) => [...document.querySelectorAll(sel)].some(el => el.contains(t));
+  const closeAll = () => { window.closeOtherPanels && closeOtherPanels(''); window.app && app.renderStorageStrip && app.renderStorageStrip(); };
+  const isBackdrop = (ov, t) => t === ov || (t.classList && (t.classList.contains('co-row') || t.classList.contains('skin-grid')));
+  window.addEventListener('pointerdown', ev => {
+    const gs = document.getElementById('game-screen'), t = ev.target;
+    if (!gs || !gs.contains(t)) return;
+    const must = document.querySelector(MUST);
+    if (must) { if (isBackdrop(must, t) && window.app && app._deferPick) { app._deferPick(must); startSwallow(ev); } return; }
+    if (!document.querySelector(CLOSABLE) || inside(t, CLOSABLE) || inside(t, IGNORE)) return;
+    closeAll(); startSwallow(ev);
+  }, { capture: true });
+  window.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape') return;
+    const must = document.querySelector(MUST);
+    if (must) { window.app && app._deferPick && app._deferPick(must); return; }
+    if (document.querySelector(CLOSABLE)) closeAll();
+  });
+})();
