@@ -317,7 +317,7 @@ Object.assign(App.prototype, {
         this._consumeMaterials(selected);
         const res = { ...window.GachaTowerDefs[window.getEvolutionId(selected[0].def.id)], _starLevel: 1 };
         overlay.remove();
-        this._playMergeReveal(res, { evolve: true }, () => { this._addToStorage([res]); this._trackNewTower(res); this.openMergePanel(); });
+        this._playMergeReveal(res, { evolve: true, from: selected[0].def }, () => { this._addToStorage([res]); this._trackNewTower(res); this.openMergePanel(); });
       };
       overlay.querySelector('[data-act="sell"]').onclick = () => {
         if (!n) return;
@@ -425,12 +425,12 @@ Object.assign(App.prototype, {
   // ---------- 합성 연출: 슬롯머신 → 공개 (탭하면 스킵) ----------
   _playMergeReveal(def, opts, done) {
     const G = window.GRADES[def.grade];
-    const pool = opts.recipe ? [def] : (window.GRADE_POOLS[def.grade] || [def.id]).map(id => window.GachaTowerDefs[id]).filter(Boolean); // 레시피는 결과가 정해져 있어 다른 포켓몬(뮤츠 등)을 굴리지 않음
+    const pool = opts.evolve && opts.from ? [opts.from] : opts.recipe ? [def] : (window.GRADE_POOLS[def.grade] || [def.id]).map(id => window.GachaTowerDefs[id]).filter(Boolean); // 레시피는 결과가 정해져 있어 다른 포켓몬(뮤츠 등)을 굴리지 않음
     const big = def.grade === 'legend' || def.grade === 'unique';
     const ov = document.createElement('div');
     ov.className = 'merge-reveal';
     ov.style.setProperty('--gc', G.color);
-    ov.innerHTML = `<div class="mr-card spinning"><div class="mr-emoji">❓</div><div class="mr-name">합성 중...</div></div><div class="mr-skip">탭해서 건너뛰기</div>`;
+    ov.innerHTML = `<div class="mr-card spinning"><div class="mr-emoji">${ICON('help', 48)}</div><div class="mr-name">합성 중...</div></div><div class="mr-skip">탭해서 건너뛰기</div>`;
     document.getElementById('game-screen').appendChild(ov);
     const card = ov.querySelector('.mr-card'), em = ov.querySelector('.mr-emoji'), nm = ov.querySelector('.mr-name');
 
@@ -440,9 +440,9 @@ Object.assign(App.prototype, {
       phase = 'shown'; clearTimeout(timer);
       card.classList.remove('spinning'); card.classList.add('shown');
       if (big) ov.classList.add('cutin');
-      em.innerHTML = PKM(def, 72);
-      const tag = opts.birds ? '🌟 전설의 새 3신조! ' : opts.jumped ? '🍀 행운의 2단 상승! ' : opts.evolve ? '✨ 진화! ' : '';
-      nm.innerHTML = `<div class="mr-tag">${tag}${'★'.repeat(G.stars)} ${G.name}</div><b>${def.name}</b><small>${def.desc || ''}</small>`;
+      em.innerHTML = opts.evolve && opts.from ? `<span class="mr-evo">${PKM(opts.from, 40)}<i>→</i>${PKM(def, 72)}</span>` : PKM(def, 72); // v6 진화 전후
+      const tag = opts.birds ? '전설의 새 3신조! ' : opts.jumped ? '행운의 2단 상승! ' : opts.evolve ? '진화! ' : '';
+      nm.innerHTML = `<div class="mr-tag">${tag}${'★'.repeat(G.stars)} ${G.name}</div><b>${def.name}</b><small>${opts.evolve && opts.from ? `공격력 ${opts.from.damage} → ${def.damage} · 사거리 ${opts.from.range} → ${def.range}` : (def.desc || '')}</small>`;
       ov.querySelector('.mr-skip').textContent = '탭해서 계속';
       this.SFX.play(big ? 'merge' : def.grade === 'epic' ? 'pull_epic' : 'pull_rare');
       if (big) { try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (e) {} this.engine?.triggerScreenShake(8, 0.35); }

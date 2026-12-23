@@ -2008,3 +2008,8 @@ html, body { overscroll-behavior: none; }
   #tower-panel, #hero-panel { max-height: calc(100dvh - var(--hud-h) - var(--bar-h) - 16px); overflow-y: auto; }
   #tower-panel .tp-calc, #tower-panel .tp-flavor, #hero-panel .tp-calc { display: none; }
 }
+
+/* v6 확정 진화 연출: 전 → 후 */
+.mr-evo { display: inline-flex; align-items: center; gap: 8px; }
+.mr-evo .pk:first-child { opacity: .6; }
+.mr-evo i { font-style: normal; color: var(--accent-yel, #ffc24b); font-weight: 800; }
