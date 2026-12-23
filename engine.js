@@ -190,16 +190,23 @@ class GameEngine {
     setTimeout(() => this.resetCamera(), 0);
   }
   // 엔티티 하나를 3D 위치에 세워 그리기: 화면 수직(빌보드), 바닥 압축 groundK
-  _xfBill(ctx, x, y, P) {
+  _xfBill(ctx, x, y, P, o) {
+    if (o && this._camKey && o._bK === this._camKey) { const C = o._bC; ctx.setTransform(C[0], 0, 0, C[1], C[2], C[3]); P.x = C[4]; P.y = C[5]; P.s = C[6]; P.d = C[7]; return P; } // v7 안 움직이는 타워: 지난 계산 재사용
     const W3 = this.w3, p = W3.project(x, y, undefined, P), d = this._dpr3, s = p.s, k = W3.groundK, sh = this._shk;
-    ctx.setTransform(d * s, 0, 0, d * s * k, d * (p.x - s * x + sh.x), d * (p.y - s * k * y + sh.y));
+    const m4 = d * (p.x - s * x + sh.x), m5 = d * (p.y - s * k * y + sh.y);
+    ctx.setTransform(d * s, 0, 0, d * s * k, m4, m5);
+    if (o) { o._bK = this._camKey; o._bC = [d * s, d * s * k, m4, m5, p.x, p.y, p.s, p.d]; }
     return p;
   }
   // 바닥에 붙는 것(링·사거리·충격파): 그 지점의 실제 바닥 기울기(야코비안)로 붙임
-  _xfGround(ctx, x, y) {
+  _xfGround(ctx, x, y, o) {
+    // v7 가볍게: 움직이지 않는 타워는 카메라가 그대로면 지난 계산을 다시 씀 (투영 3번 생략)
+    if (o && this._camKey && o._gK === this._camKey) { const M = o._gM; ctx.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]); return; }
     const W3 = this.w3, P0 = W3.project(x, y), P1 = W3.project(x + 1, y), P2 = W3.project(x, y + 1), d = this._dpr3, sh = this._shk;
     const a = P1.x - P0.x, b = P1.y - P0.y, c = P2.x - P0.x, e = P2.y - P0.y;
-    ctx.setTransform(d * a, d * b, d * c, d * e, d * (P0.x - a * x - c * y + sh.x), d * (P0.y - b * x - e * y + sh.y));
+    const m4 = d * (P0.x - a * x - c * y + sh.x), m5 = d * (P0.y - b * x - e * y + sh.y);
+    ctx.setTransform(d * a, d * b, d * c, d * e, m4, m5);
+    if (o) { o._gK = this._camKey; o._gM = [d * a, d * b, d * c, d * e, m4, m5]; }
   }
   _softShadow() {
     if (this._shadowSpr) return this._shadowSpr;
@@ -222,6 +229,7 @@ class GameEngine {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const s = this.shakeTimer > 0 ? (this.shakeTimer / 0.35) * this.shakeAmt : 0;
     this._shk = { x: (Math.random() - 0.5) * s, y: (Math.random() - 0.5) * s };
+    this._camKey = s ? null : cam.x + ',' + cam.y + ',' + cam.zoom + ',' + d + ',' + this.width; // v7 바닥 변환 재사용 키 (흔들릴 땐 안 씀)
     const onScr = (p) => p.x > -90 && p.x < this.width + 90 && p.y > -140 && p.y < this.height + 140;
     const err = (o, e) => { this._logError('draw ' + (o._gachaId || o.typeId || o.constructor.name), e); this._ctxDirty = true; };
     // 빈 자리 강조(배치 모드·선택·호버)만 위층에 — 돌판 자체는 3D
@@ -239,7 +247,8 @@ class GameEngine {
     // 타워·영웅·적: 먼 것부터(깊이 큰 것부터)
     const L = this._drawList || (this._drawList = []); L.length = 0;
     const put = (o) => { const p = W3.project(o.x, o.y); if (!onScr(p)) return; o._dk = p.d; L.push(o); };
-    for (const t of this.towers) put(t);
+    const key = this._camKey;
+    for (const t of this.towers) { if (key && t._pK === key) { if (t._pOn) L.push(t); continue; } const p = W3.project(t.x, t.y); t._pK = key; t._pOn = onScr(p); t._dk = p.d; if (t._pOn) L.push(t); } // v7 타워 깊이·화면 안 여부 재사용
     for (const h of this.heroes) put(h);
     for (const e of this.enemies) put(e);
     L.sort((a, b) => b._dk - a._dk);
@@ -249,11 +258,12 @@ class GameEngine {
       try {
         // 햇빛(왼쪽 위 뒤) 반대쪽으로 길게 드리운 부드러운 그림자 → 서 있는 입체감
         const r = Math.max(13, Math.min(30, (o.size || 15) * 1.15));
-        this._xfGround(ctx, o.x, o.y); ctx.translate(o.x, o.y); ctx.rotate(0.62); ctx.globalAlpha = 0.32;
+        const st = o._gachaId !== undefined ? o : null; // 타워만 (안 움직임)
+        this._xfGround(ctx, o.x, o.y, st); ctx.translate(o.x, o.y); ctx.rotate(0.62); ctx.globalAlpha = 0.32;
         ctx.drawImage(this._softShadow(), -r * 0.35, -r * 0.42, r * 2.3, r * 0.84); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-        if (o._gachaId !== undefined && o.def) { this._xfGround(ctx, o.x, o.y); ctx.drawImage(towerBaseSprite(o.def.grade), o.x - 30, o.y - 30, 60, 60); } // 받침 링은 바닥에
-        const p = this._xfBill(ctx, o.x, o.y, P);
-        if (W3.occluded(o.x, o.y, p)) ctx.globalAlpha = 0.38;           // 나무·언덕 뒤 = 반투명
+        if (o._gachaId !== undefined && o.def) { this._xfGround(ctx, o.x, o.y, o); ctx.drawImage(towerBaseSprite(o.def.grade), o.x - 30, o.y - 30, 60, 60); } // 받침 링은 바닥에
+        const p = this._xfBill(ctx, o.x, o.y, P, st);
+        if (st ? (st._ocK === this._camKey && this._camKey ? st._oc : (st._ocK = this._camKey, st._oc = W3.occluded(o.x, o.y, p))) : W3.occluded(o.x, o.y, p)) ctx.globalAlpha = 0.38; // 타워는 가림 판정도 재사용           // 나무·언덕 뒤 = 반투명
         o.draw(ctx);
       } catch (e) { err(o, e); }
       ctx.restore();

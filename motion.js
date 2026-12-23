@@ -10,7 +10,7 @@
   Object.assign(J, {
     motion: !/[?&]motion=0/.test(location.search),
     lodPx: 160,        // 미리 줄여 둘 그림 크기(긴 쪽 px)
-    slices: 10,        // 몸을 나눌 가로 띠 수 (작게 보이면 자동으로 줄임)
+    slices: 8,         // 몸을 나눌 가로 띠 수 (작게 보이면 자동으로 줄임)
     chargeT: 0.22,     // 쏘기 전 힘 모으는 시간(초) — 공격 간격보다 길면 간격의 45%로 줄임
     fireT: 0.18,       // 쏘고 늘어났다 돌아오는 시간(초)
     squashC: 0.16,     // 힘 모을 때 눌림
@@ -23,10 +23,20 @@
     shockT: 0.36,      // 전기 맞은 적이 찌릿거리는 시간(초)
     shockJit: 2.6,     // 떨림 폭(월드 px)
     sparkPerSec: 26,   // 전기 불꽃 다시 만드는 횟수
+    fxBudget: 10,      // 한 프레임에 맞는 효과(불꽃·물방울·잎 등)를 자세히 그리는 적 수 — 넘으면 색만 (적이 많을 때 가볍게)
   });
   // v7 1안이 기본: 화면 재질(놋쇠·법랑) + 포켓몬 크게. 주소에 ?ui=0 / ?big=0 이면 예전 모습(전후 비교용). 바닥 그림은 ?look=2(2b) 스위치
   if (!/[?&]ui=0/.test(location.search)) document.documentElement.classList.add('ui7');
   if (!/[?&]big=0/.test(location.search)) { J.unitMinPx = 44; J.unitMaxScale = 2.6; }
+
+  // ---------- 0) 새 그림이 오면 자동으로 쓰기 (파일 이름은 docs/overhaul/ART_BRIEF.md) ----------
+  // assets/towers/attack/manifest.json = 공격 자세 그림이 있는 포켓몬 id 목록, assets/ui/manifest.json = 들어온 화면 재질 이름 목록
+  J._atk = new Set(); J._atkImg = {};
+  if (typeof fetch !== 'undefined') {
+    fetch('assets/towers/attack/manifest.json').then(r => r.ok ? r.json() : []).then(a => { (a || []).forEach(id => J._atk.add(id)); }).catch(() => {});
+    fetch('assets/ui/manifest.json').then(r => r.ok ? r.json() : []).then(a => { (a || []).forEach(n => document.documentElement.classList.add('ui7-' + n)); }).catch(() => {});
+  }
+  const atkImg = id => { if (!J._atk.has(id)) return null; const im = J._atkImg[id] || (J._atkImg[id] = (window.loadSpriteImage ? loadSpriteImage('assets/towers/attack/' + id + '.png') : null)); return im && im.complete && im.naturalWidth ? im : null; };
 
   // ---------- 1) 미리 줄인 그림 ----------
   const LOD = new Map();
@@ -46,14 +56,14 @@
     let m = LOD.get(img); if (!m) LOD.set(img, m = {});
     const k = (b ? 'b' : 'n') + (tint || '');
     if (m[k]) return m[k];
-    const w0 = b ? b.w : img.naturalWidth, h0 = b ? b.h : img.naturalHeight;
+    const w0 = b ? b.w : (img.naturalWidth || img.width), h0 = b ? b.h : (img.naturalHeight || img.height);
     const s = Math.min(1, J.lodPx / Math.max(w0, h0)), tw = Math.max(4, Math.round(w0 * s)), th = Math.max(4, Math.round(h0 * s));
     let c;
     if (tint) {
       const base = lod(img, b, null); c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
       const g = c.getContext('2d'); g.drawImage(base, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, c.width, c.height);
     } else {
-      const src = window.litSprite ? litSprite(img) : img;
+      const src = window.litSprite && img.naturalWidth ? litSprite(img) : img;
       c = stepDown(src, b ? b.x : 0, b ? b.y : 0, w0, h0, tw, th);
     }
     return (m[k] = c);
@@ -91,72 +101,95 @@
       }
     }
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const p of m._sp) strokeBolt(ctx, p.map(q => [cx + q[0] * rx, cy + q[1] * ry]), w, a);
+    const pass = [[3.2, 0.28, '#ffd23a'], [1.4, 0.85, '#ffe96a'], [0.5, 1, '#fffbe6']]; // 굵은 빛 → 가는 심 (배열 새로 안 만듦)
+    for (const [k, al, col] of pass) { ctx.beginPath(); for (const p of m._sp) { ctx.moveTo(cx + p[0][0] * rx, cy + p[0][1] * ry); for (let i = 1; i < p.length; i++) ctx.lineTo(cx + p[i][0] * rx, cy + p[i][1] * ry); }
+      ctx.globalAlpha = a * al; ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.6, w * k); ctx.stroke(); }
     ctx.restore();
   }
 
-  // ---------- 2) 포켓몬 움직임 ----------
+  // ---------- 2) 포켓몬 움직임 (타워·영웅 공통) ----------
   const now = () => (window.app && app.engine && app.engine.gameTime) || performance.now() / 1000;
-  function towerUpdate(t, dt) {
+  // 타입마다 색: 기운(glow)·번쩍(flash)·불꽃(spark)
+  const TY = {
+    electric: { g: 'rgba(255,236,110,A)', f: '#fff4a0', c: '#ffe96a' },
+    fire:     { g: 'rgba(255,150,60,A)',  f: '#ffd2a0', c: '#ff8a3a' },
+    water:    { g: 'rgba(110,190,255,A)', f: '#d6efff', c: '#6cc4ff' },
+    grass:    { g: 'rgba(140,230,110,A)', f: '#e2ffd0', c: '#7be06a' },
+    psychic:  { g: 'rgba(205,140,255,A)', f: '#f3dcff', c: '#c77dff' },
+    normal:   { g: 'rgba(255,255,240,A)', f: '#ffffff', c: '#ffffff' },
+  };
+  const tyOf = t => TY[t] ? t : 'normal';
+  const tGlow = ty => glow(TY[ty].g, 'g_' + ty);
+  const mo = u => u._mo || (u._mo = { s: 0, v: 0, chg: 0, fire: 0, dir: 1, ph: Math.random() * 6.28 });
+  // u: 타워나 영웅, tgt: 지금 노리는 적, cd: 남은 쿨타임, fr: 초당 공격
+  function unitUpdate(u, dt, tgt, cd, fr) {
     if (!J.motion) return;
-    const m = t._mo || (t._mo = { s: 0, v: 0, chg: 0, fire: 0, dir: 1, ph: Math.random() * 6.28 });
-    if (t.target) m.dir = t.target.x >= t.x ? 1 : -1;
-    const fr = t.fireRate || 1, cT = Math.min(J.chargeT, 0.45 / fr);
-    if (t.target && t.cooldown > 0 && t.cooldown < cT) m.chg = Math.max(m.chg, 1 - t.cooldown / cT);
+    const m = mo(u);
+    if (tgt) m.dir = tgt.x >= u.x ? 1 : -1;
+    const cT = Math.min(J.chargeT, 0.45 / (fr || 1));
+    if (tgt && cd > 0 && cd < cT) m.chg = Math.max(m.chg, 1 - cd / cT);
     else m.chg = Math.max(0, m.chg - dt * 7);
     if (m.fire > 0) m.fire = Math.max(0, m.fire - dt);
     const goal = -m.dir * J.anticip * m.chg;
     m.v += (J.springK * (goal - m.s) - J.springD * m.v) * dt; m.s += m.v * dt;
     if (m.s > 14) m.s = 14; else if (m.s < -14) m.s = -14;
   }
-  function onFire(t) {
+  const towerUpdate = (t, dt) => unitUpdate(t, dt, t.target, t.cooldown, t.fireRate);
+  function onFire(u, ty) {
     if (!J.motion) return;
-    const m = t._mo; if (!m) return;
-    m.fire = J.fireT; m.v += m.dir * J.kick; m.chg = 0;
-    const E = t.engine, ty = t.def && t.def.type;
+    const m = mo(u); m.fire = J.fireT; m.v += m.dir * J.kick; m.chg = 0;
+    ty = ty || u._moType || (u.def && u.def.type);
+    const E = u.engine || (window.app && app.engine);
     if (ty === 'electric' && E && E.w3) m._boltNext = true; // 투사체가 생기면 번개 줄기를 붙임
   }
   // 몸을 띠로 나눠 그림 (src = 미리 줄인 그림, x = 가운데, feet = 발끝 y)
-  function drawSlices(ctx, src, t, m, x, feet, W, H, N, lean, alpha) {
+  function drawSlices(ctx, src, m, x, feet, W, H, N, lean, alpha) {
     const sw = src.width, sh = src.height, tm = now();
     if (alpha !== undefined) ctx.globalAlpha = alpha;
     for (let i = 0; i < N; i++) {
       const hTop = 1 - i / N, hBot = 1 - (i + 1) / N, h = (hTop + hBot) / 2;          // 발끝 0 ~ 머리 1
       const off = m.s * Math.pow(h, 1.6) + lean * h + Math.sin(tm * 1.9 + m.ph + h * 2.2) * 0.5 * h;
       const sy0 = Math.floor(sh * i / N), sy1 = Math.floor(sh * (i + 1) / N);
-      const dy0 = feet - H + H * i / N;
-      ctx.drawImage(src, 0, sy0, sw, Math.max(1, sy1 - sy0), x - W / 2 + off, dy0, W, H / N + 0.7); // 0.7 겹쳐 틈 방지
+      ctx.drawImage(src, 0, sy0, sw, Math.max(1, sy1 - sy0), x - W / 2 + off, feet - H + H * i / N, W, H / N + 0.7); // 0.7 겹쳐 틈 방지
     }
   }
-  // 반환 true면 그렸음. dw·sh = 원래 그리던 폭·높이, feet = 발끝, bobY = 숨쉬기 위아래
-  function drawTower(ctx, t, img, b, imgPath, dw, sh, feet, bobY) {
+  // 힘 모을 때 타입별 작은 움직임 (몸 주위)
+  function chargeFx(ctx, m, ty, cx, cy, W, H, a, tm) {
+    const C = TY[ty].c;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    if (ty === 'electric') { ctx.restore(); sparks(ctx, m, cx + m.s * 0.6, cy, W * 0.6, H * 0.55, 3, Math.max(1.1, W * 0.05), a, tm); return; }
+    ctx.fillStyle = C; ctx.strokeStyle = C;
+    if (ty === 'fire') { for (let k = 0; k < 5; k++) { const p = (tm * 1.6 + k / 5 + m.ph) % 1, x = cx + Math.sin(k * 2.3 + m.ph) * W * 0.35, y = cy + H * 0.35 - p * H * 0.9, r = Math.max(1, W * 0.045 * (1 - p)); ctx.globalAlpha = a * (1 - p); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); } }
+    else if (ty === 'water') { for (let k = 0; k < 6; k++) { const an = tm * 4 + k * 1.047, x = cx + Math.cos(an) * W * 0.5, y = cy + Math.sin(an) * H * 0.18 + H * 0.15; ctx.globalAlpha = a * 0.9; ctx.beginPath(); ctx.arc(x, y, Math.max(1, W * 0.04), 0, 6.283); ctx.fill(); } }
+    else if (ty === 'grass') { for (let k = 0; k < 4; k++) { const an = tm * 2.4 + k * 1.571, x = cx + Math.cos(an) * W * 0.45, y = cy + Math.sin(an) * H * 0.3; ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(x, y, Math.max(1.2, W * 0.07), Math.max(0.6, W * 0.03), an, 0, 6.283); ctx.fill(); } }
+    else if (ty === 'psychic') { ctx.lineWidth = Math.max(1, W * 0.035); for (let k = 0; k < 2; k++) { const p = (tm * 1.8 + k * 0.5) % 1; ctx.globalAlpha = a * (1 - p); ctx.beginPath(); ctx.ellipse(cx, cy, W * (0.3 + p * 0.5), H * (0.12 + p * 0.2), 0, 0, 6.283); ctx.stroke(); } }
+    else { ctx.globalAlpha = a * 0.6; const gs = W * (0.9 + a * 0.4); ctx.drawImage(tGlow(ty), cx - gs / 2, cy - gs / 2, gs, gs); }
+    ctx.restore();
+  }
+  // 그림 한 장을 움직임 붙여 그림. dw·sh = 원래 폭·높이, feet = 발끝
+  function drawUnit(ctx, u, img, b, dw, sh, feet, bobY, ty) {
     if (!J.motion) return false;
-    const m = t._mo || (t._mo = { s: 0, v: 0, chg: 0, fire: 0, dir: 1, ph: Math.random() * 6.28 });
-    const E = t.engine; if (E && E._moCull && !E._moCull(t)) return false;
-    const src = lod(img, b), tm = now();
+    const m = mo(u), tm = now(); ty = tyOf(ty);
+    const ai = m.fire > 0 && u.def ? atkImg(u.def.id) : null; // 쏘는 동안 공격 자세 그림(있으면)
+    if (ai) { img = ai; b = window.SpriteBoundsCache && SpriteBoundsCache['assets/towers/attack/' + u.def.id + '.png'] || null; }
+    const src = lod(img, b);
     const fp = m.fire > 0 ? m.fire / J.fireT : 0, st = fp > 0 ? Math.sin(Math.PI * Math.min(1, (1 - fp) * 1.6 + 0.35)) * fp : 0; // 쏘는 순간 늘어났다 빠르게 복귀
     const br = Math.sin(tm * 2.6 + m.ph);
     const sy = 1 - J.squashC * m.chg + J.stretchF * st + J.breathe * br, sx = 1 + J.squashC * 0.7 * m.chg - J.stretchF * 0.55 * st - J.breathe * 0.5 * br;
     const W = dw * sx, H = sh * sy, f = feet + bobY * 0.4, lean = m.dir * J.lunge * st;
     const px = (window.app && app.engine && app.engine.camera ? app.engine.camera.zoom : 1) * H;
-    const N = px < 26 ? 4 : px < 44 ? 7 : J.slices;
-    const ty = t.def && t.def.type, elec = ty === 'electric';
-    // 힘 모으기: 몸 뒤 노란 기운
-    if (elec && (m.chg > 0.05 || fp > 0)) {
-      const a = Math.max(m.chg, fp), gs = W * (1.1 + 0.5 * a);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 * a;
-      ctx.drawImage(yGlow(), t.x - gs / 2 + m.s * 0.5, f - H * 0.55 - gs / 2, gs, gs); ctx.restore();
-    }
-    drawSlices(ctx, src, t, m, t.x, f, W, H, N, lean);
-    // 쏘는 순간 몸이 하얗게·노랗게 번쩍
-    if (fp > 0.25) { ctx.save(); drawSlices(ctx, lod(img, b, elec ? '#fff4a0' : '#ffffff'), t, m, t.x, f, W, H, N, lean, (fp - 0.25) * 0.9); ctx.restore(); }
-    if (elec && (m.chg > 0.25 || fp > 0)) {
-      const a = Math.min(1, Math.max(m.chg, fp * 1.2));
-      sparks(ctx, m, t.x + m.s * 0.6, f - H * 0.5, W * 0.6, H * 0.55, 3 + (fp > 0 ? 3 : 0), Math.max(1.1, W * 0.05), a, tm);
-      if (fp > 0) { const gs = W * 1.6 * fp; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fp; ctx.drawImage(wGlow(), t.x + m.dir * W * 0.38 - gs / 2, f - H * 0.62 - gs / 2, gs, gs); ctx.restore(); }
-    }
+    const N = px < 30 ? 3 : px < 56 ? 5 : J.slices; // 작게 보일수록 띠 수를 줄여 가볍게
+    const a = Math.max(m.chg, fp);
+    if (a > 0.05) { const gs = W * (1.1 + 0.5 * a); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 * a; ctx.drawImage(tGlow(ty), u.x - gs / 2 + m.s * 0.5, f - H * 0.55 - gs / 2, gs, gs); ctx.restore(); }
+    // 쉬는 중(힘 모으기·쏘기·출렁임 없음)엔 띠로 나누지 않고 한 장으로 → 대부분의 프레임이 가벼움
+    if (a < 0.02 && Math.abs(m.s) < 0.25 && Math.abs(m.v) < 3) ctx.drawImage(src, u.x - W / 2, f - H, W, H);
+    else drawSlices(ctx, src, m, u.x, f, W, H, N, lean);
+    if (fp > 0.25) { ctx.save(); drawSlices(ctx, lod(img, b, TY[ty].f), m, u.x, f, W, H, N, lean, (fp - 0.25) * 0.85); ctx.restore(); }
+    if (m.chg > 0.25 || fp > 0) chargeFx(ctx, m, ty, u.x, f - H * 0.5, W, H, Math.min(1, Math.max(m.chg, fp * 1.2)), tm);
+    if (fp > 0) { const gs = W * 1.5 * fp; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fp; ctx.drawImage(tGlow(ty), u.x + m.dir * W * 0.38 - gs / 2, f - H * 0.62 - gs / 2, gs, gs); ctx.restore(); }
     return true;
   }
+  function drawTower(ctx, t, img, b, imgPath, dw, sh, feet, bobY) { return drawUnit(ctx, t, img, b, dw, sh, feet, bobY, t.def && t.def.type); }
 
   // ---------- 번개 줄기: 포켓몬 볼 → 적 몸 가운데, 투사체가 날아가는 만큼 뻗어 맞는 순간 닿음 ----------
   class BoltFX {
@@ -188,25 +221,78 @@
     proj._bolt = true; E.particles.push(new BoltFX(t, proj, E)); return true;
   }
 
-  // ---------- 3) 맞는 쪽: 타입별 반응 (시안은 전기만 완성, 나머지는 틀) ----------
-  const HIT = {
-    electric: { t: () => J.shockT },
-    // fire:  { t: () => 0.3 },  // 그을림(어두운 주황 덧칠) + 움찔(뒤로 1px) — 다음 단계
-    // water: { t: () => 0.25 }, // 맞은 방향으로 밀림 — 다음 단계
-  };
-  function onEnemyHit(en, ty) { if (!J.motion || !HIT[ty]) return; en._hitFx = ty; en._hitFxT = HIT[ty].t(); }
+  // ---------- 3) 맞는 쪽: 타입마다 한눈에 다르게 ----------
+  // 전기: 찌릿 떨림·노랑/하양 번갈아·몸 위 전기  /  불: 뒤로 움찔·주황 그을림·불티와 연기
+  // 물: 맞은 방향으로 밀림·파란 물기·물방울 튐  /  풀: 납작 눌림·초록 물듦·잎사귀 흩날림
+  // 에스퍼: 좌우로 일렁임·보라 물듦·파동 고리  /  노말: 크게 눌림·하얀 번쩍·별 모양 충격선
+  const HIT = { electric: 0.36, fire: 0.42, water: 0.36, grass: 0.4, psychic: 0.45, normal: 0.24 };
+  function onEnemyHit(en, ty, src) {
+    if (!J.motion || !HIT[ty]) return;
+    en._hitFx = ty; en._hitFxT = en._hitFxT0 = ty === 'electric' ? J.shockT : HIT[ty];
+    if (src) { const dx = en.x - src.x, dy = en.y - src.y, L = Math.hypot(dx, dy) || 1; en._hitDx = dx / L; en._hitDy = dy / L; } else { en._hitDx = 1; en._hitDy = 0; }
+  }
   function enemyUpdate(en, dt) { if (en._hitFxT > 0) en._hitFxT -= dt; }
-  // 적 그리기 전에 떨림 오프셋, 그린 뒤 덧그림
-  function enemyJitter(en) { if (!(en._hitFxT > 0) || en._hitFx !== 'electric') return 0; return (Math.random() - 0.5) * 2 * J.shockJit; }
+  // 그리기 전 모양 바꾸기: {ox, oy, sx, sy}
+  const XF = { ox: 0, oy: 0, sx: 1, sy: 1 };
+  function enemyXform(en) {
+    XF.ox = 0; XF.oy = 0; XF.sx = 1; XF.sy = 1;
+    if (!(en._hitFxT > 0)) return XF;
+    const p = en._hitFxT / en._hitFxT0, e = p * p, tm = now(), dx = en._hitDx || 0;
+    switch (en._hitFx) {
+      case 'electric': XF.ox = (Math.random() - 0.5) * 2 * J.shockJit; XF.oy = (Math.random() - 0.5) * J.shockJit; break;
+      case 'fire': XF.ox = dx * 3 * e; XF.sy = 1 - 0.08 * e; XF.sx = 1 + 0.05 * e; break;
+      case 'water': XF.ox = dx * 7 * Math.sin(Math.PI * Math.min(1, (1 - p) * 1.3)) * p + dx * 2 * e; XF.sx = 1 + 0.06 * e; break;
+      case 'grass': XF.sy = 1 - 0.18 * e; XF.sx = 1 + 0.12 * e; break;
+      case 'psychic': XF.ox = Math.sin(tm * 38) * 3 * p; XF.sx = 1 + Math.sin(tm * 38 + 1.5) * 0.08 * p; XF.oy = -3 * Math.sin(Math.PI * (1 - p)); break;
+      case 'normal': XF.sy = 1 - 0.22 * e; XF.sx = 1 + 0.18 * e; break;
+    }
+    return XF;
+  }
+  const enemyJitter = en => enemyXform(en).ox; // 예전 호출부 호환
+  // 덧그림: 물들임 + 타입별 작은 효과
   function enemyOver(ctx, en, img, b, dx, dy, w, h) {
-    if (!(en._hitFxT > 0) || en._hitFx !== 'electric') return;
-    const p = en._hitFxT / J.shockT, fl = Math.floor(now() * 30) % 2; // 1/30초마다 노랑·하양 번갈아
-    ctx.save(); ctx.globalAlpha = (0.45 + 0.45 * p) * (fl ? 1 : 0.5);
-    ctx.drawImage(lod(img, b, fl ? '#fff36a' : '#ffffff'), dx, dy, w, h); ctx.restore();
-    const m = en._mo || (en._mo = {});
-    sparks(ctx, m, dx + w / 2, dy + h * 0.55, w * 0.55, h * 0.5, 4, Math.max(1, w * 0.045), 0.6 + 0.4 * p, now());
-    if (p > 0.7) { const gs = w * 1.8 * (p - 0.7) / 0.3; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(yGlow(), dx + w / 2 - gs / 2, dy + h * 0.5 - gs / 2, gs, gs); ctx.restore(); } // 맞는 순간 번쩍
+    if (!(en._hitFxT > 0)) return;
+    const ty = en._hitFx, p = Math.max(0, en._hitFxT / en._hitFxT0), tm = now(), cx = dx + w / 2, cy = dy + h * 0.55, age = 1 - p;
+    const E = window.app && app.engine; let rich = true; if (E) { if (E._moFrame !== E._frameSkip) { E._moFrame = E._frameSkip; E._moFx = 0; } rich = E._moFx++ < J.fxBudget; }
+    const m = en._mo || (en._mo = {}), lw = Math.max(1, w * 0.035);
+    ctx.save();
+    if (ty === 'electric') {
+      const fl = Math.floor(tm * 30) % 2;
+      ctx.globalAlpha = (0.45 + 0.45 * p) * (fl ? 1 : 0.5); ctx.drawImage(lod(img, b, fl ? '#fff36a' : '#ffffff'), dx, dy, w, h); ctx.restore();
+      if (!rich) return;
+      sparks(ctx, m, cx, cy, w * 0.55, h * 0.5, 3, Math.max(1, w * 0.045), 0.6 + 0.4 * p, tm);
+      if (p > 0.7) { const gs = w * 1.8 * (p - 0.7) / 0.3; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9; ctx.drawImage(tGlow('electric'), cx - gs / 2, cy - gs / 2, gs, gs); ctx.restore(); }
+      return;
+    }
+    const sheet = window.FXSheets && FXSheets.get(ty, 'hit'); // 효과 그림이 들어오면 그것으로 (assets/v6/fx)
+    if (sheet) { FXSheets.draw(ctx, sheet, en._hitFxT0 - en._hitFxT, cx, cy, w * 1.8, 0, false); }
+    const T = TY[ty];
+    if (ty === 'fire') { ctx.globalAlpha = 0.5 * p; ctx.drawImage(lod(img, b, '#ff6a1a'), dx, dy, w, h); ctx.globalAlpha = 0.3 * p; ctx.drawImage(lod(img, b, '#3a1606'), dx, dy, w, h); }
+    else { ctx.globalAlpha = (ty === 'normal' ? 0.8 : 0.5) * p; ctx.drawImage(lod(img, b, ty === 'normal' ? '#ffffff' : T.c), dx, dy, w, h); }
+    if (!rich) { ctx.restore(); return; }
+    // 맞는 순간 터짐
+    if (p > 0.6) { const gs = w * 1.6 * (p - 0.6) / 0.4; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85; ctx.drawImage(tGlow(ty), cx - gs / 2, cy - gs / 2, gs, gs); ctx.globalCompositeOperation = 'source-over'; }
+    const seed = (en._sd || (en._sd = Math.random() * 100));
+    if (ty === 'fire') {        // 불티(위로) + 연기(회색, 천천히)
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#ffb347';
+      for (let k = 0; k < 5; k++) { const x = cx + Math.sin(seed + k * 1.9) * w * 0.35, y = cy - age * h * (0.5 + 0.12 * k); ctx.globalAlpha = p; ctx.beginPath(); ctx.arc(x, y, Math.max(0.9, w * 0.04 * p), 0, 6.283); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#5a5050';
+      for (let k = 0; k < 2; k++) { const x = cx + (k ? 1 : -1) * w * 0.15, y = dy + h * 0.25 - age * h * 0.5, r = w * (0.12 + age * 0.18); ctx.globalAlpha = 0.35 * p; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); }
+    } else if (ty === 'water') { // 물방울이 바깥으로 튀며 떨어짐
+      ctx.fillStyle = '#bfe6ff';
+      for (let k = 0; k < 7; k++) { const an = -Math.PI * (0.15 + 0.7 * k / 6) + (en._hitDx || 0) * 0.4, v = w * (0.6 + 0.25 * Math.sin(seed + k)); const x = cx + Math.cos(an) * v * age, y = cy + Math.sin(an) * v * age + age * age * h * 0.9; ctx.globalAlpha = p; ctx.beginPath(); ctx.arc(x, y, Math.max(0.9, w * 0.045), 0, 6.283); ctx.fill(); }
+    } else if (ty === 'grass') { // 잎사귀가 돌며 흩날림
+      ctx.fillStyle = '#5fcf63';
+      for (let k = 0; k < 7; k++) { const an = seed + k * 0.898, x = cx + Math.cos(an) * w * (0.2 + age * 0.75), y = cy + Math.sin(an) * h * 0.35 - age * h * 0.35; ctx.globalAlpha = Math.min(1, p * 1.3); ctx.fillStyle = k % 2 ? '#5fcf63' : '#9be36a'; ctx.beginPath(); ctx.ellipse(x, y, Math.max(1.6, w * 0.12), Math.max(0.8, w * 0.05), an + tm * 8, 0, 6.283); ctx.fill(); }
+    } else if (ty === 'psychic') { // 보라 파동 고리
+      ctx.strokeStyle = '#d6a6ff'; ctx.lineWidth = lw * 1.4;
+      for (let k = 0; k < 2; k++) { const q = Math.min(1, age * 1.4 + k * 0.25); ctx.globalAlpha = (1 - q) * 0.9; ctx.beginPath(); ctx.ellipse(cx, cy, w * (0.3 + q * 0.6), h * (0.12 + q * 0.25), 0, 0, 6.283); ctx.stroke(); }
+    } else {                     // 노말: 별 모양 충격선
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = lw * 1.3; ctx.lineCap = 'round'; ctx.globalAlpha = p;
+      for (let k = 0; k < 6; k++) { const an = k * 1.047 + seed, r0 = w * (0.25 + age * 0.3), r1 = r0 + w * 0.2 * p; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * r0, cy + Math.sin(an) * r0 * 0.7); ctx.lineTo(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1 * 0.7); ctx.stroke(); }
+    }
+    ctx.restore();
   }
 
-  window.MOTION = { lod, towerUpdate, onFire, drawTower, onProjectile, onEnemyHit, enemyUpdate, enemyJitter, enemyOver, BoltFX };
+  window.MOTION = { lod, towerUpdate, unitUpdate, onFire, drawTower, drawUnit, onProjectile, onEnemyHit, enemyUpdate, enemyXform, enemyJitter, enemyOver, BoltFX };
 })();

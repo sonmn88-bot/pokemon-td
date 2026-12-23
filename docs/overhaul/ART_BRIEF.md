@@ -179,3 +179,9 @@ coin, wave, medal, monster, dice, compass, target, chart, pause, upgrade(강화 
 ### 공격 자세 그림 (움직임이 더 자연스러워지는 것, 우선순위 순)
 지금은 한 장을 띠로 나눠 휘게 해서 쏘는 느낌을 냄. 아래가 있으면 쏘는 순간만 그림을 바꿔 훨씬 자연스러움.
 - assets/towers/attack/<id>.png 512×512, 같은 포켓몬이 앞으로 몸을 내밀고 기술을 쓰는 자세(원래 모습·색 그대로). 1차: pikachu, raichu, jolteon, electabuzz, charizard, blastoise, venusaur, gengar, alakazam, dragonite (자주 쓰는 10마리), 나머지는 쓰임 많은 순.
+
+### 그림을 넣는 방법 (코드는 이미 연결됨)
+- 화면 재질: 파일을 assets/ui/ 에 넣고, assets/ui/manifest.json 목록에 이름(확장자 빼고, 예 "panel_9s")을 추가하면 그 자리에 바로 쓰여요. 9분할 그림은 가장자리 24px(go 버튼은 28px) 기준.
+- 아이콘: assets/icons/ 같은 이름으로 덮어쓰기.
+- 효과 시트: assets/v6/fx/ 에 넣고 manifest.json 에 {"<타입>": {"hit": {"src": "fire_hit.png", "frames": 8, "fps": 20}}} 식으로 등록하면 맞는 반응에 그림이 겹쳐 나와요 (타입: electric, fire, water, grass, psychic, normal).
+- 공격 자세: assets/towers/attack/<id>.png 넣고 assets/towers/attack/manifest.json 목록에 id 추가 → 쏘는 순간 그 그림으로 바뀌어요.

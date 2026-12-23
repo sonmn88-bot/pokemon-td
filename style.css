@@ -2378,3 +2378,43 @@ html.ui7 #game-screen .tower-btn-emoji { width:28px !important; height:28px !imp
 html.ui7 #game-screen .tower-btn-emoji img { width:24px !important; height:24px !important; }
 html.ui7 #game-screen .tower-bar-scroll { align-items:center !important; }
 body:has(.skin-picker:not(.deferred)) .wave-announce { opacity:0 !important; }
+
+/* ===== v7 1안 재질을 창에도 (법랑 판 + 놋쇠 테두리). 크기·위치·닫기 규칙은 그대로 ===== */
+html.ui7 { --ui7-win: linear-gradient(180deg, #24505f 0%, #163642 38%, #102a34 100%); --ui7-card: linear-gradient(180deg, rgba(59,116,134,.55), rgba(18,48,60,.75)); }
+html.ui7 #tower-panel, html.ui7 #hero-panel, html.ui7 .merge-overlay, html.ui7 .skilltree-overlay, html.ui7 .mission-overlay,
+html.ui7 #upgrade-sheet, html.ui7 .pull-sheet, html.ui7 .st3-detail {
+  background:var(--ui7-win) !important; border:2px solid var(--b-mid) !important; box-shadow:inset 0 1px 0 rgba(255,244,210,.45), inset 0 0 0 1px rgba(0,0,0,.25), 0 0 0 1px var(--b-dark), 0 8px 22px rgba(0,0,0,.45) !important; }
+html.ui7 #tower-panel, html.ui7 #hero-panel, html.ui7 .st3-detail { border-radius:18px !important; }
+/* 창 안 칸·카드: 한 단계 밝은 법랑 + 얇은 놋쇠 */
+html.ui7 .us-card, html.ui7 .mg-card, html.ui7 .co-card, html.ui7 .mb-card, html.ui7 .po-card, html.ui7 .tp-stats > div, html.ui7 .tp-hint, html.ui7 .tp-evo, html.ui7 .st3-node, html.ui7 .mr-card {
+  background:var(--ui7-card) !important; border:1px solid rgba(224,176,82,.55) !important; box-shadow:inset 0 1px 0 rgba(255,244,210,.18) !important; }
+html.ui7 .st3-node.have { border-color:var(--b-hi) !important; box-shadow:inset 0 1px 0 rgba(255,244,210,.3), 0 0 0 1px var(--b-mid) !important; }
+/* 창 버튼: 보조는 법랑, 주된 행동은 금빛 */
+html.ui7 .tp-btn, html.ui7 .mg-btn, html.ui7 .po-btn, html.ui7 .co-btn, html.ui7 .mg-tab, html.ui7 .us-close, html.ui7 .mg-x {
+  background:linear-gradient(180deg, var(--e-hi), var(--e-lo)) !important; border:1.5px solid var(--b-mid) !important; color:var(--cream) !important; box-shadow:inset 0 1px 0 rgba(255,244,210,.35), 0 2px 4px rgba(0,0,0,.3) !important; }
+html.ui7 .tp-evo-go, html.ui7 .mg-btn.evo, html.ui7 .po-btn.go, html.ui7 .st3-detail button, html.ui7 .co-btn:not(.skip), html.ui7 .mega-btn {
+  background:linear-gradient(180deg, var(--b-hi), var(--b-mid) 55%, var(--b-lo)) !important; color:#3a2306 !important; text-shadow:0 1px 0 rgba(255,240,200,.6); border-color:var(--b-dark) !important; }
+html.ui7 .tp-sell, html.ui7 .mg-btn.sell, html.ui7 .po-btn.quit { background:linear-gradient(180deg, #8a3b3b, #4e1c22) !important; }
+html.ui7 .mg-tab.on { background:linear-gradient(180deg, var(--b-hi), var(--b-mid) 60%, var(--b-lo)) !important; color:#3a2306 !important; }
+html.ui7 .tower-panel-name, html.ui7 .skilltree-title, html.ui7 .mg-title, html.ui7 .skin-picker-title { color:var(--cream) !important; text-shadow:0 1px 0 #061418, 0 0 6px rgba(0,0,0,.35); }
+html.ui7 .wave-announce.band { background:linear-gradient(90deg, transparent, rgba(16,42,52,.92) 12%, rgba(16,42,52,.92) 88%, transparent) !important; border-top:1px solid var(--b-mid); border-bottom:1px solid var(--b-mid); }
+html.ui7 .pick-chip { background:var(--ui7-panel) !important; border:2px solid var(--b-mid) !important; color:var(--cream) !important; box-shadow:var(--ui7-rim) !important; }
+html.ui7 .end-btn { background:linear-gradient(180deg, var(--b-hi), var(--b-mid) 55%, var(--b-lo)) !important; color:#3a2306 !important; border:1.5px solid var(--b-dark) !important; box-shadow:inset 0 1px 0 #fff6d0, 0 3px 6px rgba(0,0,0,.35) !important; }
+@media (max-height: 430px) and (orientation: landscape) { /* 가로 폰: 정보창 버튼까지 한 화면에 (스크롤 없이) */
+  #tower-panel, #hero-panel { gap:5px !important; padding:10px 12px !important; }
+  #tower-panel .tp-stats > div, #hero-panel .tp-stats > div { padding-top:4px !important; padding-bottom:4px !important; }
+  #tower-panel .tp-hint { padding-top:4px !important; padding-bottom:4px !important; min-height:0 !important; }
+  #tower-panel .tp-evo { padding-top:5px !important; padding-bottom:5px !important; }
+  #tower-panel .tp-evo img, #tower-panel .tp-evo .pk { width:34px !important; height:34px !important; }
+  #tower-panel .tp-btn, #hero-panel .tp-btn { min-height:44px !important; padding-top:6px !important; padding-bottom:6px !important; }
+}
+/* v7 새 화면 재질 그림이 들어오면 자동으로 씀 (assets/ui/manifest.json 에 이름 추가 → html에 ui7-이름 클래스) */
+html.ui7.ui7-pill_9s #game-screen .hud-cell, html.ui7.ui7-pill_9s #game-screen #hud-speed, html.ui7.ui7-pill_9s #game-screen .hero-skills-group, html.ui7.ui7-pill_9s #game-screen .spell-btn { background:none !important; border:12px solid transparent !important; border-image:url(assets/ui/pill_9s.png) 24 fill / 12px stretch !important; box-shadow:none !important; }
+html.ui7.ui7-panel_9s #game-screen .tower-btn, html.ui7.ui7-panel_9s #game-screen .pull-more, html.ui7.ui7-panel_9s #tower-panel, html.ui7.ui7-panel_9s #hero-panel, html.ui7.ui7-panel_9s .merge-overlay, html.ui7.ui7-panel_9s .skilltree-overlay, html.ui7.ui7-panel_9s .mission-overlay, html.ui7.ui7-panel_9s #upgrade-sheet, html.ui7.ui7-panel_9s .pull-sheet, html.ui7.ui7-panel_9s .st3-detail { background:none !important; border:14px solid transparent !important; border-image:url(assets/ui/panel_9s.png) 24 fill / 14px stretch !important; box-shadow:0 6px 16px rgba(0,0,0,.4) !important; }
+html.ui7.ui7-btn_gold_9s #game-screen .gacha-btn.pull-main, html.ui7.ui7-btn_gold_9s .end-btn, html.ui7.ui7-btn_gold_9s .tp-evo-go, html.ui7.ui7-btn_gold_9s .st3-detail button { background:none !important; border:12px solid transparent !important; border-image:url(assets/ui/btn_gold_9s.png) 24 fill / 12px stretch !important; }
+html.ui7.ui7-btn_go_9s #game-screen #btn-wave { background:none !important; border:14px solid transparent !important; border-image:url(assets/ui/btn_go_9s.png) 28 fill / 14px stretch !important; }
+html.ui7.ui7-ring_skill #game-screen .skill-btn { border:none !important; background:url(assets/ui/ring_skill.png) center/100% 100% no-repeat, radial-gradient(circle at 50% 35%, #4d8fa3, #1c4655 70%, #102b35) !important; }
+html.ui7.ui7-ring_skill #game-screen .skill-btn.on-cooldown { background:url(assets/ui/ring_skill_cd.png) center/100% 100% no-repeat, radial-gradient(circle at 50% 35%, #34606e, #142f39 70%) !important; }
+html.ui7.ui7-medallion #game-screen .hud-cell > img.ic { background:url(assets/ui/medallion.png) center/100% 100% no-repeat !important; box-shadow:none !important; }
+html.ui7.ui7-well #game-screen .tower-btn-emoji { background:url(assets/ui/well.png) center/100% 100% no-repeat !important; box-shadow:none !important; }
+html.ui7.ui7-shelf #game-screen #tower-bar::before { height:12px; top:-4px; background:url(assets/ui/shelf.png) center/auto 100% repeat-x; opacity:1; }

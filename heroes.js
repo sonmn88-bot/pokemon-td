@@ -1,3 +1,5 @@
+// v7 영웅 움직임 타입 (힘 모으기·맞는 반응 색과 모양)
+const HERO_MO_TYPE = { pikachu: 'electric', raichu: 'electric', gmax_pikachu: 'electric', jolteon: 'electric', eevee: 'normal', flareon: 'fire', vaporeon: 'water', togepi: 'normal', togetic: 'psychic', togekiss: 'psychic', mew: 'psychic' };
 // ===== HEROES.JS - 영웅 3종 + 스킬트리 + 스킨 시스템 =====
 
 // v27-10: 영웅별 속성 매핑 (요청5 - 어떤 타입강화가 이 영웅에게 적용되는지 UI에 표시하기 위해)
@@ -783,11 +785,13 @@ class Hero {
       this.attackTarget = this.findAttackTarget(engine.enemies);
       if (this.attackTarget && this.attackCooldown <= 0) {
         this.attackCooldown = 1 / this.attackFireRate;
+        if (window.MOTION) { this._moType = HERO_MO_TYPE[this.evolved || this.id] || 'normal'; this.engine = engine; MOTION.onFire(this); } // v7 쏘는 움직임
         this.fireBasicAttack(engine);
       }
     }
 
     if (this.rig) this.rig.update(dt, false);
+    if (window.MOTION && this.def.attack) MOTION.unitUpdate(this, dt, this.attackTarget, this.attackCooldown, this.attackFireRate); // v7
   }
 
   _stores(idx) { return idx === 0 && this.id === 'pikachu' && this._skillVal('voltStore', 0) > 0; }
@@ -873,7 +877,9 @@ class Hero {
       const SK = window.STAND_K || 1, dh = drawSize * SK, top = this.y + drawSize / 2 - dh + bob;
       ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(this.x, this.y + drawSize * 0.44, drawSize * 0.32, drawSize * 0.1, 0, 0, Math.PI * 2); ctx.fill();
       const _lit = window.litSprite ? litSprite(spriteImg) : spriteImg; // 3D: 햇빛 방향 입체감
-      if (_b) ctx.drawImage(_lit, _b.x, _b.y, _b.w, _b.h, this.x - drawSize/2, top, drawSize, dh);
+      this._moH = dh;
+      if (window.MOTION && MOTION.drawUnit(ctx, this, spriteImg, spriteImg === this._shineCache?.c ? null : _b, drawSize, dh, this.y + drawSize / 2, bob, HERO_MO_TYPE[this.evolved || this.id] || 'normal')) { /* v7 움직임 */ }
+      else if (_b) ctx.drawImage(_lit, _b.x, _b.y, _b.w, _b.h, this.x - drawSize/2, top, drawSize, dh);
       else ctx.drawImage(_lit, this.x - drawSize/2, top, drawSize, dh);
       ctx.restore();
 
