@@ -1,1 +1,54 @@
-{}
+{
+  "electric": {
+    "charge": {
+      "src": "elec_charge.png",
+      "frames": 8,
+      "fps": 24,
+      "size": 64
+    },
+    "hit": {
+      "src": "elec_hit.png",
+      "frames": 8,
+      "fps": 24,
+      "size": 56
+    },
+    "shock": {
+      "src": "elec_shock_loop.png",
+      "frames": 6,
+      "fps": 16,
+      "size": 48
+    }
+  },
+  "fire": {
+    "hit": {
+      "src": "fire_hit.png",
+      "frames": 8,
+      "fps": 24,
+      "size": 56
+    }
+  },
+  "water": {
+    "hit": {
+      "src": "water_hit.png",
+      "frames": 8,
+      "fps": 24,
+      "size": 56
+    }
+  },
+  "grass": {
+    "hit": {
+      "src": "grass_hit.png",
+      "frames": 8,
+      "fps": 24,
+      "size": 56
+    }
+  },
+  "psychic": {
+    "hit": {
+      "src": "psychic_hit.png",
+      "frames": 8,
+      "fps": 24,
+      "size": 56
+    }
+  }
+}

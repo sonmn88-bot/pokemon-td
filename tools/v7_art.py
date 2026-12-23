@@ -257,12 +257,30 @@ def icons(work, seeds):
         save(fit(c, 128, 128, 3), f"assets/icons/{k}.png")
 
 
+SKILL_PICK = {"ev_j3": 41, "pk_snipe": 41}
+PROP_PICK = {"bush_tall": 63, "bush_wide": 7, "mush_purple": 6}
+
+
+def dash(work):
+    """질주: 생성한 화살표의 촉만 오른쪽으로 눕혀 세 개 겹침 (배경도 생성 그림)"""
+    bg = Image.fromarray(load(work, "dashbg", 3).astype(np.uint8)).resize((256, 256), Image.LANCZOS).convert("RGBA")
+    arrow = Image.fromarray(cut(load(work, "upgrade", 31)), "RGBA")
+    head = arrow.crop((0, 0, arrow.width, int(arrow.height * .56))).rotate(-90, expand=True)
+    head = head.resize((round(head.width * 120 / head.height), 120), Image.LANCZOS)
+    for x in (52, 102, 152):
+        bg.alpha_composite(head, (x, 68))
+    return bg.convert("RGB")
+
+
 def skills(work, seeds):
     """테두리는 지금 아이콘 것 그대로, 안쪽 그림만 새로"""
     for k in SKILLS:
         rel = f"assets/icons/sk_{k}.png"
         old = np.asarray(Image.open(io.BytesIO(subprocess.check_output(["git", "-C", ROOT, "show", f"origin/claude/td-overhaul:{rel}"]))).convert("RGBA")).astype(np.float32)
-        a = Image.fromarray(load(work, k, seeds.get(k, 21)).astype(np.uint8)).crop((80, 80, 944, 944)).resize((256, 256), Image.LANCZOS)
+        if k == "ev_j2b":
+            a = dash(work)
+        else:
+            a = Image.fromarray(load(work, k, seeds.get(k, SKILL_PICK[k])).astype(np.uint8)).crop((80, 80, 944, 944)).resize((256, 256), Image.LANCZOS)
         yy, xx = np.mgrid[0:256, 0:256] + .5
         hole = np.clip(104 - np.hypot(xx - 128, yy - 128) + .5, 0, 1)[..., None]
         old[..., :3] = np.asarray(a) * hole + old[..., :3] * (1 - hole)
@@ -273,13 +291,20 @@ def props(work, seeds):
     for k in PROPS:
         rel = f"assets/props/{k}.png"
         W, H = Image.open(os.path.join(ROOT, rel)).size
-        save(fit(cut(load(work, k, seeds.get(k, 5))), W, H, 3, bottom=True), rel)
+        c = cut(load(work, k, seeds.get(k, PROP_PICK[k])))
+        if k == "bush_wide":  # 가로로 긴 자리라 생성한 울타리 두 토막을 겹쳐 이음
+            h, w = c.shape[:2]
+            two = Image.new("RGBA", (w * 7 // 4, h))
+            two.alpha_composite(Image.fromarray(c, "RGBA"), (w * 3 // 4, 0))
+            two.alpha_composite(Image.fromarray(c, "RGBA"), (0, 0))
+            c = np.asarray(two)
+        save(fit(c, W, H, 3, bottom=True), rel)
 
 
 # ---------- 효과 ----------
 def glow_rgba(im):
     """검은 바탕 그림 → 밝기를 투명도로"""
-    a = np.clip((im.max(-1) - 14) / 200, 0, 1)
+    a = np.clip((im.max(-1) - 34) / 190, 0, 1)
     yy, xx = np.mgrid[0:im.shape[0], 0:im.shape[1]] / (im.shape[0] / 2) - 1
     a *= np.clip((1 - np.hypot(xx, yy)) / .18, 0, 1)
     col = np.clip(im / np.maximum(a, .05)[..., None], 0, 255)
@@ -305,10 +330,13 @@ def warp(rgba, scale, rot, alpha, hole=0.0):
 HIT = [(.42, 1, 0), (.68, 1, 0), (.86, 1, 0), (.96, .97, .1), (1.03, .86, .24), (1.08, .66, .38), (1.12, .44, .52), (1.16, .22, .66)]  # 크기, 진하기, 가운데 비움
 
 
+FX_PICK = {"elec_charge": (14, 11, 12), "elec_hit": (7,), "elec_shock_loop": (11, 12, 14), "fire_hit": (11,),
+           "water_hit": (11,), "grass_hit": (7,), "psychic_hit": (7,)}
+
+
 def fx(work, seeds):
     for k in FX:
-        base = seeds.get(k, 5)
-        imgs = [cv2.resize(glow_rgba(load(work, k, s)), (512, 512), interpolation=cv2.INTER_AREA) for s in dict.fromkeys((base, 5, 6, 7))]
+        imgs = [cv2.resize(glow_rgba(load(work, k, s)), (512, 512), interpolation=cv2.INTER_AREA) for s in ([seeds[k]] if k in seeds else FX_PICK[k])]
         if k.endswith("loop"):
             frames = [warp(imgs[i % len(imgs)], .92 + .08 * (i % 2), i * 60, 1) for i in range(6)]
         elif k.endswith("charge"):
