@@ -63,7 +63,7 @@ Object.assign(App.prototype, {
   _mergeAvailable() {
     const counts = {};
     for (const d of this._allMaterials().map(m => m.def)) counts[d.grade] = (counts[d.grade] || 0) + 1;
-    if (['normal', 'rare', 'epic'].some(g => (counts[g] || 0) >= 3)) return true;
+    if (['normal', 'rare', 'epic'].some(g => (counts[g] || 0) >= (this.engine?._mergeNeed || 3))) return true;
     const defs = this._allMaterials().map(m => m.def);
     return (window.RECIPES || []).some(r => r.pick(defs, { miracle: this.engine?._miracle }));
   },
@@ -203,8 +203,8 @@ Object.assign(App.prototype, {
           ${window.MEGA_OF?.[m.def.id] ? '<span class="mg-megabadge">메가</span>' : ''}${(m.def._stack || 1) > 1 ? `<span class="mg-grown">★${m.def._stack}</span>` : ''}<span class="mg-emoji">${PKM(m.def, 34)}</span><span class="mg-name">${m.def.name}</span>
         </button>`).join('') : `<div class="mg-empty">이 등급의 포켓몬이 없어요</div>`;
 
-      const n = selected.length;
-      const sameGrade = n === 3 && selected.every(m => m.def.grade === selected[0].def.grade);
+      const n = selected.length, need = this.engine._mergeNeed || 3; // 토게피 '기적'이면 랜덤 합성 재료 4개
+      const sameGrade = n === need && selected.every(m => m.def.grade === selected[0].def.grade);
       const canRandom = sameGrade && !!window.NEXT_GRADE[selected[0].def.grade];
       const evoId = n === 3 && selected.every(m => m.def.id === selected[0].def.id) ? window.MERGE_EVOLUTION[selected[0].def.id] : null;
       const sellSum = selected.reduce((a, m) => a + window.sellValue(m.def), 0);
@@ -224,7 +224,7 @@ Object.assign(App.prototype, {
         ${(this.engine._luckyCoins || 0) > 0 ? `<div class="mg-coin">행운의 동전 ${this.engine._luckyCoins}개 — 다음 랜덤 합성은 2개 중 선택</div>` : ''}
         <div class="mg-actions">
         <div class="mg-hint" style="grid-column:1/-1">${nextG ? `같은 등급 아무거나 3개 → <b style="color:${nextG.color}">${nextG.name}</b> 랜덤 · 같은 종 3개면 확정 진화도 가능` : '이 등급은 랜덤 합성이 없어요 (유니크는 위 레시피로)'}</div>
-          <button class="mg-btn rnd" data-act="random" ${canRandom ? '' : 'disabled'}>${ICON('dice', 16)}랜덤 합성 <span class="mg-n">${n}/3</span></button>
+          <button class="mg-btn rnd" data-act="random" ${canRandom ? '' : 'disabled'}>${ICON('dice', 16)}랜덤 합성 <span class="mg-n">${n}/${need}</span></button>
           <button class="mg-btn evo" data-act="evolve" ${evoId ? '' : 'disabled'}>${ICON('sparkle', 15)}확정 진화${evoId ? ' → ' + [].concat(evoId).map(x => window.GachaTowerDefs[x].name).join('/') + (Array.isArray(evoId) ? ' 중 1' : '') : ''}</button>
           <button class="mg-btn sell" data-act="sell" ${n ? '' : 'disabled'}>판매 +${sellSum}</button>
         </div>`;
@@ -235,7 +235,7 @@ Object.assign(App.prototype, {
       overlay.querySelectorAll('.mg-tab').forEach(b => b.onclick = () => { ui.grade = b.dataset.grade; ui.sel.clear(); render(); });
       overlay.querySelectorAll('.mg-card').forEach(b => b.onclick = () => {
         const k = b.dataset.key;
-        if (ui.sel.has(k)) ui.sel.delete(k); else if (ui.sel.size < 3) ui.sel.add(k);
+        if (ui.sel.has(k)) ui.sel.delete(k); else if (ui.sel.size < Math.max(3, this.engine._mergeNeed || 3)) ui.sel.add(k);
         render();
       });
       overlay.querySelector('[data-act="auto"]').onclick = () => {
@@ -244,7 +244,7 @@ Object.assign(App.prototype, {
         const pool = list.filter(m => (m.def._stack || 1) < 2); // 키워둔(★2+) 포켓몬은 자동 재료에서 제외
         const byId = {}; pool.forEach(m => (byId[m.def.id] = byId[m.def.id] || []).push(m));
         const triple = Object.values(byId).find(a => a.length >= 3);
-        (triple || pool).slice(0, 3).forEach(m => ui.sel.add(m.key));
+        (triple || pool).slice(0, triple ? 3 : (this.engine._mergeNeed || 3)).forEach(m => ui.sel.add(m.key));
         render();
       };
       // v3.2: 일괄 합성 - 보관함의 이 등급을 3개씩 전부 합성 (같은 종 3개는 확정 진화 우선, 필드 타워는 건드리지 않음)
@@ -266,9 +266,11 @@ Object.assign(App.prototype, {
             return taken[m.def.id] <= spare;
           });
           if (pool.length < 3) break;
+          const rn = this.engine._mergeNeed || 3;
           const byId = {}; pool.forEach(m => (byId[m.def.id] = byId[m.def.id] || []).push(m));
           const triple = Object.values(byId).find(a => a.length >= 3 && window.MERGE_EVOLUTION[a[0].def.id]);
-          const use = (triple || pool).slice(0, 3);
+          if (!triple && pool.length < rn) break;
+          const use = (triple || pool).slice(0, triple ? 3 : rn);
           this._consumeMaterials(use);
           let res;
           if (triple) res = { ...window.GachaTowerDefs[window.getEvolutionId(use[0].def.id)], _starLevel: 1 };
@@ -309,7 +311,14 @@ Object.assign(App.prototype, {
           const jumped1 = this._mergeState.jumped;
           this._mergeState.jumped = false;
           const res2 = window.rollRandomMerge(grade, this._mergeState);
-          this._playMergeChoice([res, res2], jumped1 || this._mergeState.jumped, finish);
+          this._playMergeChoice([res, res2], jumped1 || this._mergeState.jumped, d => {
+            if (this.engine._coinRefund) { // 토게피 '복리': 안 고른 후보는 판매 금액으로
+              const g = window.sellValue(d === res ? res2 : res);
+              this.engine.addGold(g);
+              this.showWaveAnnounce(`복리 +${g}g`, '#ffc24b');
+            }
+            finish(d);
+          });
         } else {
           this._playMergeReveal(res, { jumped: this._mergeState.jumped }, () => finish(res));
         }

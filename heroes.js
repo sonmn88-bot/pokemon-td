@@ -28,75 +28,100 @@ const SkinDefs = {
   },
 };
 
-// ===== 스킬트리 정의 (v28 세션 C · 설계서 §6) =====
-// 영웅마다 3갈래 × 4단계. 단계 비용 1/2/3/4 → 갈래당 10SP. 만렙(25)까지 SP 총 25 → 2갈래 반만 찍을 수 있음.
-// 같은 갈래의 이전 단계를 찍어야 다음 단계가 열림 (4단계 = 캡스톤, 갈래 완주 보상).
+// ===== 스킬트리 정의 (v6 개편 · docs/overhaul/SKILLS_CARDS.md §1) =====
+// 영웅마다 3갈래 × 4단계 + 연결 3칸. 비용 1 / 2(갈림길: 둘 중 하나) / 3 / 5(대가형: 큰 효과 + 분명한 손해) / 연결 4.
+// 연결은 두 갈래의 2단계를 모두 찍으면 열림 (1+2, 2+3, 3+1 고리). 판마다 1번 되돌리기 가능.
 // fx: 효과 키 → 값 (Hero._skillVal로 합산). 설명(desc)과 실제 효과가 반드시 일치해야 함.
-// 이브이: 갈래의 evo가 선택한 진화와 같으면 그 갈래 수치 효과 ×1.5.
-function _tree(branches, rows) {
+// 이브이: 고른 진화와 같은 갈래의 1~3단계 수치 효과 ×1.5 (대가형·연결엔 안 붙음).
+function _tree(branches, rows, links) {
   const nodes = [];
-  rows.forEach((row, b) => row.forEach((n, t) => nodes.push({
-    ...n, branch: b, col: b, row: t, tier: t + 1, cost: t + 1,
-    requires: t > 0 ? row[t - 1].id : null, evo: branches[b].evo || null,
-  })));
-  return { branches, nodes };
+  rows.forEach((row, b) => {
+    const [t1, fork, t3, t4] = row, evo = branches[b].evo || null;
+    nodes.push({ ...t1, branch: b, tier: 1, cost: 1, requires: null, evo });
+    fork.forEach((n, k) => nodes.push({ ...n, branch: b, tier: 2, cost: 2, requires: t1.id, fork: 'f' + b, side: k, evo }));
+    nodes.push({ ...t3, branch: b, tier: 3, cost: 3, requiresAny: fork.map(n => n.id), evo });
+    nodes.push({ ...t4, branch: b, tier: 4, cost: 5, requires: t3.id, cap: true, evo: null });
+  });
+  links.forEach(l => nodes.push({ ...l, branch: 'link', tier: 5, cost: 4, evo: null,
+    needs: l.between.map(b => rows[b][1].map(n => n.id)) }));
+  return { branches, nodes, links };
 }
 
 const SkillTrees = {
-  // ⚡ 피카츄 — 전기 몰빵 캐리
+  // 피카츄 — 영웅이 직접 / 전기 타워 / 스킬 타이밍
   pikachu: _tree(
-    [{ name:'번개딜', emoji:'⚡', color:'#ffd600' }, { name:'전기군단', emoji:'🔋', color:'#f59e0b' }, { name:'감전제어', emoji:'🌀', color:'#5b9dff' }],
+    [{ name:'번개딜', color:'#ffd600' }, { name:'전기군단', color:'#f59e0b' }, { name:'감전제어', color:'#5b9dff' }],
     [
-      [ { id:'pk_crit',  name:'급소', emoji:'💥', desc:'기본공격 25% 확률로 2.2배 크리티컬', fx:{critChance:0.25, critMul:0.2} },
-        { id:'pk_chain', name:'연쇄번개', emoji:'⛓️', desc:'기본공격이 주변 적 2명에게 튕김(70%)', fx:{chainAtk:2} },
-        { id:'pk_bolt',  name:'낙뢰', emoji:'🌩️', desc:'기본공격 20% 확률로 광역 번개(60%·짧은 스턴)', fx:{lightning:0.20} },
-        { id:'pk_cap1',  name:'뇌격', emoji:'⚡', desc:'[캡스톤] 100만볼트가 0.6초 뒤 한 번 더 터짐', fx:{thunderDouble:1} } ],
-      [ { id:'pk_spd',   name:'과충전', emoji:'🔌', desc:'전기 타워 공격속도 +12%', fx:{elecSpeed:0.12} },
-        { id:'pk_rng',   name:'전자기장', emoji:'📡', desc:'전기 타워 사거리 +12%', fx:{elecRange:0.12} },
-        { id:'pk_edmg',  name:'고전압', emoji:'🔆', desc:'전기 타워 공격력 +15%', fx:{elecDmg:0.15} },
-        { id:'pk_cap2',  name:'충전', emoji:'🔋', desc:'[캡스톤] 전기 타워 3개마다 모든 타워 공격력 +5%', fx:{chargeAll:0.05} } ],
-      [ { id:'pk_stun',  name:'마비', emoji:'😵', desc:'기본공격·100만볼트 스턴 +0.3초', fx:{stunPlus:0.3} },
-        { id:'pk_field', name:'감속장', emoji:'🧲', desc:'100만볼트 맞은 적 3초간 40% 감속', fx:{voltSlow:0.4} },
-        { id:'pk_cd',    name:'오버로드', emoji:'⏱️', desc:'모든 스킬 쿨다운 -25%', fx:{cdReduce:0.25} },
-        { id:'pk_cap3',  name:'정전', emoji:'🌑', desc:'[캡스톤] 100만볼트가 보스도 1.5초 확정 스턴', fx:{bossStun:1.5} } ],
-    ]),
+      [ { id:'pk_crit',  name:'급소', desc:'기본공격 25% 확률로 2.2배 크리티컬', fx:{critChance:0.25, critMul:0.2} },
+        [ { id:'pk_chain', name:'연쇄번개', desc:'기본공격이 주변 적 2명에게 튕김(70%)', fx:{chainAtk:2} },
+          { id:'pk_snipe', name:'저격', desc:'사거리 +35%, 맨 앞 적에게 +30%, 뒤 적 1명 관통(60%)', fx:{atkRange:0.35, frontBonus:0.3, pierce:0.6} } ],
+        { id:'pk_bolt',  name:'낙뢰', desc:'기본공격 20% 확률로 광역 번개(60%·짧은 스턴)', fx:{lightning:0.20} },
+        { id:'pk_god',   name:'뇌신', desc:'영웅 공격력 +60%. 대신 모든 타워 공격력 -10%', fx:{atkDmg:0.6, globalDmg:-0.10} } ],
+      [ { id:'pk_spd',   name:'과충전', desc:'전기 타워 공격속도 +12%', fx:{elecSpeed:0.12} },
+        [ { id:'pk_rng',   name:'전자기장', desc:'전기 타워 사거리 +15%', fx:{elecRange:0.15} },
+          { id:'pk_series',name:'직렬 연결', desc:'120px 안에 다른 전기 타워가 2개 이상인 전기 타워는 공격력 +20%', fx:{series:0.2} } ],
+        { id:'pk_rx',    name:'연쇄 반응', desc:'전기 타워가 적을 잡으면 3초간 그 타워 공속 +8% (최대 4번). 처치가 몰리는 앞쪽에 두기', fx:{chainRx:0.08} },
+        { id:'pk_focus', name:'전력 집중', desc:'전기 타워 공격력 +40%. 대신 다른 타입 타워 -15%', fx:{elecDmg:0.4, otherDmg:-0.15} } ],
+      [ { id:'pk_stun',  name:'마비', desc:'기본공격·100만볼트 스턴 +0.3초', fx:{stunPlus:0.3} },
+        [ { id:'pk_field', name:'감속장', desc:'100만볼트 맞은 적 3초간 40% 감속', fx:{voltSlow:0.4} },
+          { id:'pk_static',name:'정전기', desc:'적을 잡을 때마다 100만볼트 쿨 -0.3초 (한 번 쿨 동안 최대 -5초)', fx:{staticCd:0.3} } ],
+        { id:'pk_store', name:'충전 보관', desc:'100만볼트를 안 쓰면 최대 2번까지 모아 뒀다 몰릴 때 연달아 씀', fx:{voltStore:2} },
+        { id:'pk_out',   name:'정전', desc:'100만볼트 범위 +30%·보스도 1.5초 스턴. 대신 100만볼트 쿨 +20%', fx:{voltRange:0.3, bossStun:1.5, voltCd:0.2} } ],
+    ],
+    [ { id:'pk_L01', name:'공명', between:[0,1], desc:'영웅 근처 180px 전기 타워 공속 +25%', fx:{resonance:0.25} },
+      { id:'pk_L12', name:'전류망', between:[1,2], desc:'100만볼트 맞은 적은 5초간 받는 피해 +20%', fx:{voltVuln:0.2} },
+      { id:'pk_L20', name:'번개 표식', between:[2,0], desc:'스턴된 적에게 영웅 기본공격 +40%', fx:{stunMark:0.4} } ]),
 
-  // 🥚 토게피 — 행운 · 경제
+  // 토게피 — 경제 / 합성 운 / 행복의알
   togepi: _tree(
-    [{ name:'경제', emoji:'💰', color:'#ffc24b' }, { name:'행운합성', emoji:'🍀', color:'#34d399' }, { name:'응원', emoji:'📣', color:'#f48fb1' }],
+    [{ name:'경제', color:'#ffc24b' }, { name:'행운합성', color:'#34d399' }, { name:'응원', color:'#f48fb1' }],
     [
-      [ { id:'tg_gold',  name:'행운', emoji:'🍀', desc:'모든 골드 획득 +15%', fx:{goldBonus:0.15} },
-        { id:'tg_int',   name:'저축', emoji:'🏦', desc:'이자 상한 +10 (최대 45)', fx:{interestCap:10} },
-        { id:'tg_wave',  name:'보너스', emoji:'🎁', desc:'웨이브 클리어 보너스 +50%', fx:{waveBonus:0.5} },
-        { id:'tg_cap1',  name:'황금알', emoji:'🥚', desc:'[캡스톤] 15웨이브마다 무료 프리미엄 뽑기 1회', fx:{freePull:15} } ],
-      [ { id:'tg_pity',  name:'직감', emoji:'🔮', desc:'숨은 천장 강화 (안 나온 계열 가중치 1.5→2.5배)', fx:{pityBoost:1.0} },
-        { id:'tg_coin',  name:'동전 수집', emoji:'🪙', desc:'행운의 동전 가격 -50%', fx:{coinDiscount:0.5} },
-        { id:'tg_jump',  name:'대박', emoji:'🎰', desc:'노말·레어 랜덤 합성 시 2등급 상승 확률 +3%p', fx:{jump:0.03} },
-        { id:'tg_cap2',  name:'기적', emoji:'🌈', desc:'[캡스톤] 뮤 레시피에서 레전드 1개를 에픽 3개로 대체 가능', fx:{miracle:1} } ],
-      [ { id:'tg_dur',   name:'긴 응원', emoji:'⏳', desc:'행복의알 지속시간 +4초', fx:{eggDur:4} },
-        { id:'tg_pow',   name:'열띤 응원', emoji:'📣', desc:'행복의알 공격력 효과 +10%p', fx:{eggPower:0.10} },
-        { id:'tg_metro', name:'더블 메트로놈', emoji:'🎲', desc:'메트로놈이 서로 다른 효과 2개를 동시에 발동', fx:{metroDouble:1} },
-        { id:'tg_cap3',  name:'축복', emoji:'✨', desc:'[캡스톤] 행복의알 동안 모든 타워 공격속도 +20%', fx:{eggSpeed:0.20} } ],
-    ]),
+      [ { id:'tg_gold',  name:'행운', desc:'모든 골드 획득 +12%', fx:{goldBonus:0.12} },
+        [ { id:'tg_int',   name:'저축', desc:'이자 상한 +15 (상한 끝값 45→60)', fx:{interestCap:15, capCeil:15} },
+          { id:'tg_invest',name:'즉시 투자', desc:'뽑기·타입 강화 비용 -8%', fx:{buyDiscount:0.08} } ],
+        { id:'tg_fast',  name:'빠른 정리', desc:'웨이브를 제한 시간 절반 안에 다 잡으면 그 웨이브 클리어 보너스 +60%', fx:{fastClear:0.6} },
+        { id:'tg_garden',name:'황금 정원', desc:'웨이브 클리어 보너스 +100%. 대신 처치 골드 -30%', fx:{waveBonus:1.0, killGold:-0.3} } ],
+      [ { id:'tg_pity',  name:'직감', desc:'숨은 천장 강화 (안 나온 계열 가중치 1.5→2.5배)', fx:{pityBoost:1.0} },
+        [ { id:'tg_coin',  name:'동전 수집', desc:'행운의 동전 가격 -50%', fx:{coinDiscount:0.5} },
+          { id:'tg_jump',  name:'대박', desc:'랜덤 합성 2등급 상승 확률 +5%p', fx:{jump:0.05} } ],
+        { id:'tg_recycle',name:'재활용', desc:'필드에 1웨이브 이상 있던 타워 판매 금액 +40%', fx:{recycle:0.4} },
+        { id:'tg_miracle',name:'기적', desc:'뮤 레시피에서 레전드 1개를 에픽 3개로 대신 + 2등급 상승 +5%p. 대신 랜덤 합성 재료가 4개', fx:{miracle:1, jump:0.05, mergeNeed:1} } ],
+      [ { id:'tg_dur',   name:'긴 응원', desc:'행복의알 지속시간 +4초', fx:{eggDur:4} },
+        [ { id:'tg_pow',   name:'열띤 응원', desc:'행복의알 공격력 효과 +10%p (모든 타워)', fx:{eggPower:0.10} },
+          { id:'tg_relay', name:'응원 릴레이', desc:'행복의알이 영웅 근처 220px 타워에만 걸리는 대신 효과 ×1.6', fx:{eggRelay:1.6} } ],
+        { id:'tg_clap',  name:'박수', desc:'행복의알 동안 영웅 근처 220px 타워 사거리 +15%', fx:{eggClap:0.15} },
+        { id:'tg_bless', name:'축복', desc:'행복의알 동안 모든 타워 공속 +30%. 대신 행복의알 쿨 +25%', fx:{eggSpeed:0.30, eggCd:0.25} } ],
+    ],
+    [ { id:'tg_L01', name:'복리', between:[0,1], desc:'행운의 동전으로 고를 때 안 고른 후보는 판매 금액으로 받음', fx:{coinRefund:1} },
+      { id:'tg_L12', name:'응원단장', between:[1,2], desc:'메트로놈이 25% 확률로 무료 일반 뽑기 1번 더 (판당 5번)', fx:{metroPull:0.25} },
+      { id:'tg_L20', name:'축제', between:[2,0], desc:'행복의알 동안 처치 골드 +25%', fx:{eggGold:0.25} } ]),
 
-  // 🦊 이브이 — 진화 분기. 고른 진화와 같은 갈래는 효과 ×1.5
+  // 이브이 — 한 방 / 빠르게 / 붙잡기. 고른 진화와 같은 갈래 1~3단계는 ×1.5
   eevee: _tree(
-    [{ name:'불꽃', emoji:'🔥', color:'#ff5722', evo:'flareon' }, { name:'전기', emoji:'⚡', color:'#ffd600', evo:'jolteon' }, { name:'물', emoji:'💧', color:'#29b6f6', evo:'vaporeon' }],
+    [{ name:'불꽃', color:'#ff5722', evo:'flareon' }, { name:'전기', color:'#ffd600', evo:'jolteon' }, { name:'물', color:'#29b6f6', evo:'vaporeon' }],
     [
-      [ { id:'ev_f1',  name:'열정', emoji:'🔥', desc:'기본공격 데미지 +15%', fx:{atkDmg:0.15} },
-        { id:'ev_f2',  name:'불꽃 송곳니', emoji:'💥', desc:'기본공격 20% 확률로 2배 크리티컬', fx:{critChance:0.20} },
-        { id:'ev_f3',  name:'열풍', emoji:'🌪️', desc:'적응 스킬 데미지 +60%', fx:{adaptDmg:0.6} },
-        { id:'ev_fc',  name:'부스터 각성', emoji:'☄️', desc:'[캡스톤] 다재다능 중 기본공격이 광역(60px·60%)', fx:{burstSplash:1} } ],
-      [ { id:'ev_j1',  name:'기민함', emoji:'💨', desc:'기본공격 속도 +18%', fx:{fireRate:0.18} },
-        { id:'ev_j2',  name:'방전', emoji:'⛓️', desc:'기본공격이 주변 적 2명에게 튕김(70%)', fx:{chainAtk:2} },
-        { id:'ev_j3',  name:'지구력', emoji:'⏳', desc:'다재다능 지속시간 +3초', fx:{burstDur:3} },
-        { id:'ev_jc',  name:'쥬피썬더 각성', emoji:'⚡', desc:'[캡스톤] 다재다능 쿨다운 -40%', fx:{burstCd:0.4} } ],
-      [ { id:'ev_v1',  name:'물대포', emoji:'💧', desc:'기본공격이 적을 1.5초간 30% 감속', fx:{atkSlow:0.3} },
-        { id:'ev_v2',  name:'파도', emoji:'🌊', desc:'적응 스킬 범위 +40%', fx:{skillRange:0.4} },
-        { id:'ev_v3',  name:'치유의 물', emoji:'💠', desc:'모든 타워 공격력 +8%', fx:{globalDmg:0.08} },
-        { id:'ev_vc',  name:'샤미드 각성', emoji:'🫧', desc:'[캡스톤] 적응에 맞은 적은 5초간 받는 피해 +20%', fx:{vulnerable:0.2} } ],
-    ]),
+      [ { id:'ev_f1',  name:'열정', desc:'기본공격 데미지 +15%', fx:{atkDmg:0.15} },
+        [ { id:'ev_f2',  name:'불꽃 송곳니', desc:'기본공격 20% 확률로 2배 크리티컬', fx:{critChance:0.20} },
+          { id:'ev_f2b', name:'잉걸불', desc:'기본공격이 2초 화상 (기본공격 50% 추가 피해)', fx:{ember:0.25} } ],
+        { id:'ev_f3',  name:'불씨', desc:'적응을 쓴 자리 120px가 4초간 불바다 (지나가는 적 화상). 길목에 서서 쓰기', fx:{emberField:1} },
+        { id:'ev_fc',  name:'부스터 각성', desc:'다재다능 중 기본공격이 광역(60px·60%). 대신 평소 공속 -15%', fx:{burstSplash:1, calmSpeed:-0.15} } ],
+      [ { id:'ev_j1',  name:'기민함', desc:'기본공격 속도 +18%', fx:{fireRate:0.18} },
+        [ { id:'ev_j2',  name:'방전', desc:'기본공격이 주변 적 2명에게 튕김(70%)', fx:{chainAtk:2} },
+          { id:'ev_j2b', name:'질주', desc:'다재다능 중 사거리 +40%, 기본공격 관통(뒤 1명 60%)', fx:{dashRange:0.4, dashPierce:0.6} } ],
+        { id:'ev_j3',  name:'몰이 타이밍', desc:'사거리 안에 적이 12마리 이상일 때 다재다능을 쓰면 지속 +3초', fx:{herdTime:3} },
+        { id:'ev_jc',  name:'쥬피썬더 각성', desc:'다재다능 쿨 -40%. 대신 지속 -1초', fx:{burstCd:0.4, burstDur:-1} } ],
+      [ { id:'ev_v1',  name:'물대포', desc:'기본공격이 적을 1.5초간 30% 감속', fx:{atkSlow:0.3} },
+        [ { id:'ev_v2',  name:'파도', desc:'적응 스킬 범위 +40%', fx:{skillRange:0.4} },
+          { id:'ev_v2b', name:'소용돌이', desc:'적응에 맞은 적(최대 8, 보스 제외)을 그중 가장 뒤 적 쪽으로 모음 (최대 80px 뒤로)', fx:{whirl:1} } ],
+        { id:'ev_v3',  name:'해류', desc:'적응에 맞은 적은 6초간 물 타워에 맞을 때마다 0.2초 묶임 (적마다 최대 1초)', fx:{current:1} },
+        { id:'ev_vc',  name:'샤미드 각성', desc:'적응에 맞은 적 5초간 받는 피해 +20%. 대신 적응 피해 -30%', fx:{vulnerable:0.2, adaptDmg:-0.3} } ],
+    ],
+    [ { id:'ev_L01', name:'증기', between:[0,1], desc:'다재다능이 끝날 때 주변 120px 폭발 (기본공격 ×3)', fx:{steam:3} },
+      { id:'ev_L12', name:'폭풍', between:[1,2], desc:'감속된 적에게 기본공격이 1명 더 튕김 (최대 3명)', fx:{storm:1} },
+      { id:'ev_L20', name:'수증기', between:[2,0], desc:'적응에 맞은 화상 적은 2초 스턴', fx:{vapor:1} } ]),
 };
+// 수치를 ×1.5 하지 않는 효과 (켜기/끄기형)
+const SKILL_FLAG_FX = ['burstSplash','miracle','mergeNeed','emberField','whirl','current','steam','storm','vapor','voltStore','dashPierce'];
 
 // ===== 영웅 기본 정의 =====
 const HeroDefs = {
@@ -122,8 +147,8 @@ const HeroDefs = {
         desc:'범위 내 모든 적에게 전기 데미지 + 감전',
         cast(hero, engine, recast) {
           // v27-60: 레벨만 반영하던 고정 데미지 → 오토어택 데미지(타입강화/진화 다 반영됨) 비례로 변경
-          const r = (140 + hero.level * 10) * (1 + hero._skillVal('skillRange', 0));
-          const dmg = hero.attackDamage * 1.8;
+          const r = (140 + hero.level * 10) * (1 + hero._skillVal('skillRange', 0) + hero._skillVal('voltRange', 0)); // 정전
+          const dmg = hero.attackDamage * 1.8, vuln = hero._skillVal('voltVuln', 0); // 전류망
           const stun = 0.9 + hero._skillVal('stunPlus', 0);
           const slow = hero._skillVal('voltSlow', 0), bossStun = hero._skillVal('bossStun', 0);
           for (const e of engine.enemies) {
@@ -133,6 +158,7 @@ const HeroDefs = {
               e.applyStatus('stun', stun, 0);
               if (slow) e.applyStatus('slow', 3, 1 - slow);
               if (bossStun && e.isBoss) e.stunned = Math.max(e.stunned || 0, bossStun); // 정전: 면역 무시
+              if (vuln) { e._vulnTimer = 5; e._vulnMul = Math.max(e._vulnMul || 1, 1 + vuln); }
             }
           }
           if (!recast && hero._skillVal('thunderDouble', 0)) hero._recastTimer = 0.6; // 뇌격
@@ -183,6 +209,14 @@ const HeroDefs = {
       engine._coinDiscount = hero._skillVal('coinDiscount', 0);
       engine._miracle = hero._skillVal('miracle', 0) > 0;
       engine._freePullEvery = hero._skillVal('freePull', 0);
+      engine._interestCeilBonus = hero._skillVal('capCeil', 0);  // 저축: 이자 상한 끝값 45→60
+      engine._buyDiscount = hero._skillVal('buyDiscount', 0);    // 즉시 투자
+      engine._fastClearBonus = hero._skillVal('fastClear', 0);   // 빠른 정리
+      engine._recycle = hero._skillVal('recycle', 0);            // 재활용
+      engine._mergeNeed = 3 + Math.round(hero._skillVal('mergeNeed', 0)); // 기적 (손해)
+      engine._coinRefund = hero._skillVal('coinRefund', 0) > 0;  // 복리
+      const eg = hero._eggTimer > 0 ? hero._skillVal('eggGold', 0) : 0; // 축제
+      engine._heroKillGoldMul = Math.max(0.3, 1 + hero._skillVal('killGold', 0)) * (1 + eg); // 황금 정원 (손해)
     },
     skills:[
       {
@@ -209,6 +243,13 @@ const HeroDefs = {
             engine.spawnFloatingText(`골드 획득! +${g}g`, hero.x, hero.y-32, '#ffc24b');
           }
           }
+          const mp = hero._skillVal('metroPull', 0); // 응원단장: 무료 일반 뽑기 (판당 5번)
+          if (mp && hero._metroPulls < 5 && Math.random() < mp && window.rollTower && window.app?._addToStorage) {
+            hero._metroPulls++;
+            const d = window.rollTower('normal');
+            app._addToStorage([d]);
+            app.showWaveAnnounce && app.showWaveAnnounce(`응원단장! ${d.name} 획득 → 보관함`, '#f48fb1');
+          }
         }
       },
       {
@@ -220,12 +261,17 @@ const HeroDefs = {
           // 원인 재검토 결과 발견. 셋 중 쿨다운이 제일 짧아 가장 심각했을 가능성). 임시배율 필드로 교체.
           // v27-60: 고정 +25%는 레벨을 올려도 안 세지는 유일한 스킬이었음 - 레벨 비례로 변경(Lv1=+25%, Lv25=+40%)
           const mul = 1 + 0.25 + hero.level * 0.006 + hero._skillVal('eggPower', 0);
-          const dur = 10 + hero._skillVal('eggDur', 0), spd = hero._skillVal('eggSpeed', 0);
+          const dur = hero._eggDuration(), spd = hero._skillVal('eggSpeed', 0);
+          const relay = hero._skillVal('eggRelay', 0); // 응원 릴레이: 근처 220px만, 효과 ×1.6
           for (const t of engine.towers) {
-            t._tempDmgMul = mul;
-            if (spd) t._tempSpeedMul = 1 + spd; // 축복
+            if (relay && Math.hypot(t.x - hero.x, t.y - hero.y) > 220) continue;
+            const k = relay || 1;
+            t._tempDmgMul = 1 + (mul - 1) * k;
+            if (spd) t._tempSpeedMul = 1 + spd * k; // 축복
             t._pokecenterTimer = dur; // 타워 update()의 만료처리 로직 재사용
           }
+          hero._eggTimer = dur;
+          if (relay) engine.particles.push(new AoeBurst(hero.x, hero.y, 220, '#fff59d'));
           engine.spawnFloatingText('행복의알!', hero.x, hero.y-32, '#fff59d');
         }
       },
@@ -266,14 +312,29 @@ HeroDefs.eevee = {
         // 쥬피썬더는 기본값 유지 (공속 특화는 오토어택 fireRateMul로 이미 충분히 반영됨)
         const dmg = hero.attackDamage * dmgMul * (1 + hero._skillVal('adaptDmg', 0));
         const vuln = hero._skillVal('vulnerable', 0) + (hero.evolved === 'vaporeon' ? 0.15 : 0); // v3.7: 샤미드 기본 약화 +15%
+        const current = hero._skillVal('current', 0), vapor = hero._skillVal('vapor', 0);
+        const hit = [];
         for (const e of engine.enemies) {
           if (e.dead||e.reachedEnd) continue;
           if (Math.hypot(e.x-hero.x,e.y-hero.y) <= r) {
+            const burning = e.burning > 0;
             e.takeDamage(dmg, 'special');
             e.applyStatus('slow', slowDur, slowFactor);
-            if (vuln) { e._vulnTimer = 5; e._vulnMul = 1 + vuln; } // 샤미드 각성
+            if (vuln) { e._vulnTimer = 5; e._vulnMul = Math.max(e._vulnMul || 1, 1 + vuln); } // 샤미드 각성
+            if (current) { e._currentTimer = 6; e._currentLeft = 1; } // 해류
+            if (vapor && burning) e.applyStatus('stun', 2, 0); // 수증기
+            if (!e.dead) hit.push(e);
           }
         }
+        if (hero._skillVal('whirl', 0)) { // 소용돌이: 가장 뒤 적 쪽으로 모음 (보스 제외, 최대 8, 길 따라 최대 80px 뒤로)
+          const pull = hit.filter(e => !e.isBoss).sort((x, y) => y.distTraveled - x.distTraveled).slice(0, 8);
+          if (pull.length > 1) {
+            const last = pull.reduce((m, e) => (e.distTraveled < m.distTraveled ? e : m));
+            for (const e of pull) if ((e.laps || 0) === (last.laps || 0)) e.distTraveled = Math.max(last.distTraveled, e.distTraveled - 80);
+            engine.particles.push(new AoeBurst(last.x, last.y, 70, '#29b6f6'));
+          }
+        }
+        if (hero._skillVal('emberField', 0)) hero._fireFields.push({ x: hero.x, y: hero.y, t: 4, tick: 0 }); // 불씨
         engine.particles.push(new AoeBurst(hero.x, hero.y, r, hero._evoColor || '#a1887f'));
         engine.spawnFloatingText('적응!', hero.x, hero.y-32, '#d7ccc8');
       }
@@ -285,7 +346,13 @@ HeroDefs.eevee = {
       name:'다재다능', emoji:'🌈', baseCooldown:32,
       desc:'짧은 시간 데미지+공속+사거리 대폭 상승',
       cast(hero, engine) {
-        hero._burstTimer = 4 + hero.level * 0.12 + hero._skillVal('burstDur', 0); // 레벨이 오를수록 지속시간도 늘어남
+        hero._burstTimer = hero._burstDuration(); // 레벨이 오를수록 지속시간도 늘어남
+        const herd = hero._skillVal('herdTime', 0); // 몰이 타이밍: 사거리 안 적 12마리 이상
+        if (herd) {
+          const rr = hero.attackRange * 1.0;
+          const n = engine.enemies.filter(e => !e.dead && !e.reachedEnd && Math.hypot(e.x - hero.x, e.y - hero.y) <= rr).length;
+          if (n >= 12) { hero._burstTimer += herd; engine.spawnFloatingText(`몰이 +${Math.round(herd)}초`, hero.x, hero.y - 48, '#ffd600'); }
+        }
         engine.particles.push(new AoeBurst(hero.x, hero.y, 60, hero._evoColor || '#b18cff'));
         engine.spawnFloatingText('다재다능!', hero.x, hero.y-32, '#b18cff');
       }
@@ -335,6 +402,12 @@ class Hero {
     // 스킬트리
     this.skillPoints = 1;   // 시작시 1포인트
     this.unlockedSkills = new Set();
+    this._skillResetUsed = false; // 판마다 1번 되돌리기
+    this._voltCharges = 0;        // 충전 보관
+    this._staticUsed = 0;         // 정전기 (한 번 쿨 동안 줄인 초)
+    this._eggTimer = 0;           // 행복의알 남은 시간 (박수·축제·응원 릴레이)
+    this._fireFields = [];        // 불씨
+    this._metroPulls = 0;         // 응원단장 (판당 5번)
 
     // 애니메이션
     const drawFn = (window.HeroDrawFns && window.HeroDrawFns[heroId]) || null;
@@ -348,7 +421,7 @@ class Hero {
   get attackRange() {
     const a = this.def.attack;
     if (!a) return 0;
-    const burst = (this._burstTimer > 0) ? 1.3 : 1;
+    const burst = (this._burstTimer > 0) ? 1.3 + this._skillVal('dashRange', 0) : 1; // 질주
     return (a.baseRange + (this.level-1)*a.rangePerLevel) * (1 + this._skillVal('atkRange', 0)) * (this._evoRangeMul || 1) * burst;
   }
   get attackDamage() {
@@ -379,7 +452,8 @@ class Hero {
     const burst = (this._burstTimer > 0) ? 1.4 : 1;
     // v27-60 버그수정: 진화 배율이 공속엔 전혀 안 붙고 있었음 - "쥬피썬더는 공속특화"가
     // 사실상 이름만 붙어있고 실제 공속은 이브이랑 완전히 같았던 문제 (요청: 진화별 실제 기능 차등)
-    return a.baseFireRate * (1 + this._skillVal('fireRate', 0)) * (this._evoFireRateMul || 1) * burst;
+    const calm = this._burstTimer > 0 ? 0 : this._skillVal('calmSpeed', 0); // 부스터 각성: 다재다능 밖 공속 -15%
+    return a.baseFireRate * Math.max(0.3, 1 + this._skillVal('fireRate', 0) + calm) * (this._evoFireRateMul || 1) * burst;
   }
 
   // 스킬트리 값 합산
@@ -393,36 +467,97 @@ class Hero {
       const node = tree.nodes.find(n => n.id === nodeId);
       const v = node?.fx?.[type];
       if (typeof v !== 'number') continue;
-      const boosted = node.evo && node.evo === this.evolved && !['thunderDouble','burstSplash','metroDouble','miracle','freePull'].includes(type);
+      const boosted = node.evo && node.evo === this.evolved && v > 0 && !SKILL_FLAG_FX.includes(type); // 1~3단계만 (대가형·연결은 evo 없음)
       total += boosted ? v * 1.5 : v;
     }
     if (this._awaken) total += (AWAKEN_FX[this.evolved || this.id] || {})[type] || 0; // v3.7 최종 각성
     return total;
   }
 
+  // 쿨타임: 감소를 다 곱해도 기본의 40% 밑으로 안 내려감. 지속형 버프는 지속시간 + 5초보다 짧아지지 않음.
   _skillCd(idx) {
     const base = this.def.skills[idx].baseCooldown;
-    let reduce = this._skillVal('cdReduce', 0);
-    if (this.id === 'eevee' && idx === 1) reduce += this._skillVal('burstCd', 0); // 쥬피썬더 각성
-    return base * Math.max(0.3, 1 - reduce) * (window.app?.engine?._cardMods?.heroCd || 1);
+    let mul = (1 - this._skillVal('cdReduce', 0)) * (window.app?.engine?._cardMods?.heroCd || 1);
+    if (this.id === 'eevee' && idx === 1) mul *= 1 - this._skillVal('burstCd', 0); // 쥬피썬더 각성
+    if (this.id === 'pikachu' && idx === 0) mul *= 1 + this._skillVal('voltCd', 0); // 정전 (손해)
+    if (this.id === 'togepi' && idx === 1) mul *= 1 + this._skillVal('eggCd', 0);   // 축복 (손해)
+    let cd = base * Math.max(0.4, mul);
+    if (this.id === 'eevee' && idx === 1) cd = Math.max(cd, this._burstDuration() + 5);
+    if (this.id === 'togepi' && idx === 1) cd = Math.max(cd, this._eggDuration() + 5);
+    return cd;
   }
+  _burstDuration() { return Math.max(2, 4 + this.level * 0.12 + this._skillVal('burstDur', 0)); }
+  _eggDuration() { return 10 + this._skillVal('eggDur', 0); }
 
   // v28: 영웅이 타워에 주는 효과를 '전용 배율'로 매 프레임 새로 계산 → 덮어쓰기/누적 버그 원천 차단
   // (예전엔 패시브가 tower.buffDmgMul을 max()로 덮어써서 타입강화 효과가 지워지거나 영구 누적됐음)
   _applyAura(engine) {
-    const elecCount = engine.towers.filter(t => t.def?.type === 'electric').length;
+    const towers = engine.towers;
+    const elecs = towers.filter(t => t.def?.type === 'electric');
     const isPika = this.id === 'pikachu';
     const per = this.evolved ? 0.075 : 0.05, cap = this.evolved ? 0.45 : 0.30; // v3.7: 전기 6개면 최대
-    const allDmg = (this.id === 'eevee' ? 0.05 : 0) + this._skillVal('globalDmg', 0)
-                 + Math.floor(elecCount / 3) * this._skillVal('chargeAll', 0);
-    const eDmg = (isPika ? Math.min(cap, elecCount * per) : 0) + this._skillVal('elecDmg', 0);
+    const allDmg = (this.id === 'eevee' ? 0.05 : 0) + this._skillVal('globalDmg', 0);
+    const eDmg = (isPika ? Math.min(cap, elecs.length * per) : 0) + this._skillVal('elecDmg', 0);
+    const oDmg = this._skillVal('otherDmg', 0);
     const eSpd = this._skillVal('elecSpeed', 0), eRng = this._skillVal('elecRange', 0);
-    for (const t of engine.towers) {
+    const series = this._skillVal('series', 0), rx = this._skillVal('chainRx', 0), reso = this._skillVal('resonance', 0);
+    const clap = this._eggTimer > 0 ? this._skillVal('eggClap', 0) : 0;
+    for (const t of towers) {
       const elec = t.def?.type === 'electric';
-      t._heroDmgMul = 1 + allDmg + (elec ? eDmg : 0);
-      t._heroSpeedMul = 1 + (elec ? eSpd : 0);
-      t._heroRangeMul = 1 + (elec ? eRng : 0);
+      let dmg = allDmg + (elec ? eDmg : oDmg), spd = elec ? eSpd : 0, rng = elec ? eRng : 0;
+      if (elec && series) { // 직렬 연결
+        let near = 0;
+        for (const o of elecs) if (o !== t && Math.hypot(o.x - t.x, o.y - t.y) <= 120 && ++near >= 2) break;
+        if (near >= 2) dmg += series;
+      }
+      if (elec && rx && t._rxTimer > 0) spd += rx * (t._rxStacks || 0); // 연쇄 반응
+      if (elec && reso && Math.hypot(t.x - this.x, t.y - this.y) <= 180) spd += reso; // 공명
+      if (clap && Math.hypot(t.x - this.x, t.y - this.y) <= 220) rng += clap; // 박수
+      t._heroDmgMul = Math.max(0.3, 1 + dmg);
+      t._heroSpeedMul = 1 + spd;
+      t._heroRangeMul = 1 + rng;
     }
+  }
+
+  // 적이 죽을 때 (engine._recordKill에서 호출)
+  onKill(src, engine) {
+    const st = this._skillVal('staticCd', 0); // 정전기
+    if (st && this.cooldowns[0] > 0 && this._staticUsed < 5) {
+      const cut = Math.min(st, 5 - this._staticUsed);
+      this.cooldowns[0] -= cut; this._staticUsed += cut;
+    }
+    if (src && src._gachaId && src.def?.type === 'electric' && this._skillVal('chainRx', 0)) { // 연쇄 반응
+      src._rxStacks = src._rxTimer > 0 ? Math.min(4, (src._rxStacks || 0) + 1) : 1;
+      src._rxTimer = 3;
+    }
+  }
+
+  // 찍을 수 있나: 'have' | 'can' | 'poor'(SP 부족) | 'lock'(앞 칸 필요) | 'fork'(갈림길 반대쪽을 이미 고름)
+  skillNodeState(node) {
+    const has = id => this.unlockedSkills.has(id);
+    if (has(node.id)) return 'have';
+    const tree = SkillTrees[this.id];
+    if (node.fork && tree.nodes.some(n => n.fork === node.fork && n.id !== node.id && has(n.id))) return 'fork';
+    if (node.requires && !has(node.requires)) return 'lock';
+    if (node.requiresAny && !node.requiresAny.some(has)) return 'lock';
+    if (node.needs && !node.needs.every(ids => ids.some(has))) return 'lock';
+    return this.skillPoints >= node.cost ? 'can' : 'poor';
+  }
+
+  spentSkillPoints() {
+    const tree = SkillTrees[this.id];
+    return tree ? [...this.unlockedSkills].reduce((a, id) => a + (tree.nodes.find(n => n.id === id)?.cost || 0), 0) : 0;
+  }
+
+  // 판마다 1번: 찍은 SP 전부 돌려받기
+  resetSkills(engine) {
+    if (this._skillResetUsed || !this.unlockedSkills.size) return false;
+    this.skillPoints += this.spentSkillPoints();
+    this.unlockedSkills.clear();
+    this._skillResetUsed = true;
+    this._voltCharges = 0; this._fireFields = [];
+    engine && engine.spawnFloatingText('스킬 되돌리기!', this.x, this.y - 40, '#a78bfa');
+    return true;
   }
 
   unlockSkillNode(nodeId, engine) {
@@ -430,9 +565,7 @@ class Hero {
     if (!tree) return false;
     const node = tree.nodes.find(n => n.id === nodeId);
     if (!node) return false;
-    if (this.unlockedSkills.has(nodeId)) return false;
-    if (this.skillPoints < node.cost) return false;
-    if (node.requires && !this.unlockedSkills.has(node.requires)) return false;
+    if (this.skillNodeState(node) !== 'can') return false;
     this.skillPoints -= node.cost;
     this.unlockedSkills.add(nodeId);
 
@@ -515,7 +648,8 @@ class Hero {
 
   fireBasicAttack(engine) {
     const a = this.def.attack;
-    if (!a || !this.attackTarget) return;
+    const tgt = this.attackTarget;
+    if (!a || !tgt) return;
     let dmg = this.attackDamage;
     let isCrit = false;
     const critChance = this._skillVal('critChance', 0);
@@ -523,44 +657,59 @@ class Hero {
       dmg *= 2 + this._skillVal('critMul', 0);
       isCrit = true;
     }
+    const front = this._skillVal('frontBonus', 0); // 저격: 필드에서 가장 앞선 적
+    if (front) {
+      let lead = null;
+      for (const e of engine.enemies) if (!e.dead && !e.reachedEnd && (!lead || e.distTraveled > lead.distTraveled)) lead = e;
+      if (lead === tgt) dmg *= 1 + front;
+    }
+    const mark = this._skillVal('stunMark', 0); // 번개 표식
+    if (mark && tgt.stunned > 0) dmg *= 1 + mark;
     // 스킬트리: lightning (가끔 번개소환)
     const lightningChance = this._skillVal('lightning', 0);
     if (lightningChance > 0 && Math.random() < lightningChance) {
-      engine.particles.push(new AoeBurst(this.attackTarget.x, this.attackTarget.y, 80, '#fff176'));
+      engine.particles.push(new AoeBurst(tgt.x, tgt.y, 80, '#fff176'));
       for (const e of engine.enemies) {
         if (e.dead||e.reachedEnd) continue;
-        if (Math.hypot(e.x-this.attackTarget.x,e.y-this.attackTarget.y) < 80) {
+        if (Math.hypot(e.x-tgt.x,e.y-tgt.y) < 80) {
           e.takeDamage(dmg * 0.6, 'special');
           e.applyStatus('stun', 0.3, 0);
         }
       }
     }
-    // 스킬트리: chainAtk (체인번개)
-    const chainAtk = Math.round(this._skillVal('chainAtk', 0));
+    // 튕김: 연쇄번개·방전·폭풍(감속된 적 +1)·각성 — 어떤 조합이어도 최대 3명
+    const storm = this._skillVal('storm', 0) && tgt.slowed > 0 ? 1 : 0;
+    const chainAtk = Math.min(3, Math.round(this._skillVal('chainAtk', 0)) + storm);
     let status = a.status ? {...a.status} : null;
     if (status && status.type === 'stun') status.duration += this._skillVal('stunPlus', 0); // 마비
     const atkSlow = this._skillVal('atkSlow', 0);
     if (atkSlow > 0) status = { type:'slow', duration:1.5, factor: 1 - Math.min(0.5, atkSlow) }; // 물대포
+    const ember = this._skillVal('ember', 0); // 잉걸불: 2초 화상
+    const onHit = ember ? (en => en.applyStatus('burn', 2, dmg * ember)) : null;
     const splash = this._gmaxTimer > 0 ? 80 : (this._burstTimer > 0 && this._skillVal('burstSplash', 0)) ? 60 : (this._awaken && this.evolved === 'flareon') ? 45 : 0; // 거다이맥스·부스터 각성
-    const proj = new Projectile(this.x, this.y, this.attackTarget, {
-      engine, speed:440, damage:dmg, color:a.projColor, size:6,
+    const shoot = (target, d, st, ch, sp) => engine.projectiles.push(new Projectile(this.x, this.y, target, {
+      engine, speed:440, damage:d, color:a.projColor, size:6,
       dmgType:a.dmgType||'special', emoji:a.projEmoji,
-      status, chain: chainAtk || 0, chainRange: 140, splash,
-    });
-    engine.projectiles.push(proj);
-    if (isCrit) engine.spawnFloatingText(`크리!`, this.attackTarget.x, this.attackTarget.y-20, '#ff5c7a');
+      status:st, chain: ch || 0, chainRange: 140, splash: sp || 0, onHit,
+    }));
+    shoot(tgt, dmg, status, chainAtk, splash);
+    // 관통: 저격(항상)·질주(다재다능 중) — 바로 뒤 적 1명에게 60%
+    const pierce = this._skillVal('pierce', 0) || (this._burstTimer > 0 ? this._skillVal('dashPierce', 0) : 0);
+    if (pierce) {
+      let back = null, bd = 110;
+      for (const e of engine.enemies) {
+        if (e === tgt || e.dead || e.reachedEnd || e.distTraveled > tgt.distTraveled) continue;
+        const d = Math.hypot(e.x - tgt.x, e.y - tgt.y);
+        if (d < bd) { bd = d; back = e; }
+      }
+      if (back) shoot(back, dmg * pierce, null, 0, 0);
+    }
+    if (isCrit) engine.spawnFloatingText(`크리!`, tgt.x, tgt.y-20, '#ff5c7a');
     if (this.rig) this.rig.triggerAttack();
 
     // 스킬트리: doubleShot
     const dblChance = this._skillVal('doubleShot', 0);
-    if (dblChance > 0 && Math.random() < dblChance) {
-      const proj2 = new Projectile(this.x, this.y, this.attackTarget, {
-        engine, speed:440, damage:dmg, color:a.projColor, size:6,
-        dmgType:a.dmgType||'special', emoji:a.projEmoji,
-        status:a.status ? {...a.status} : null,
-      });
-      engine.projectiles.push(proj2);
-    }
+    if (dblChance > 0 && Math.random() < dblChance) shoot(tgt, dmg, a.status ? {...a.status} : null, 0, 0);
   }
 
   update(dt, engine) {
@@ -575,7 +724,36 @@ class Hero {
       if (this.cooldowns[i] > 0) this.cooldowns[i] -= dt;
       if (this.castFlash[i] > 0) this.castFlash[i] -= dt;
     }
-    if (this._burstTimer > 0) this._burstTimer -= dt; // v27-60: 이브이 '다재다능' 스킬 지속시간
+    if (this._burstTimer > 0) {
+      this._burstTimer -= dt; // v27-60: 이브이 '다재다능' 스킬 지속시간
+      const steam = this._skillVal('steam', 0);
+      if (this._burstTimer <= 0 && steam) { // 증기: 다재다능이 끝날 때 주변 폭발
+        const d = this.attackDamage * steam;
+        for (const e of engine.enemies) if (!e.dead && !e.reachedEnd && Math.hypot(e.x - this.x, e.y - this.y) <= 120) e.takeDamage(d, 'special');
+        engine.particles.push(new AoeBurst(this.x, this.y, 120, '#e0e0e0'));
+        engine.spawnFloatingText('증기 폭발!', this.x, this.y - 36, '#e0e0e0');
+      }
+    }
+    if (this._eggTimer > 0) this._eggTimer -= dt;
+    for (const t of engine.towers) if (t._rxTimer > 0) { t._rxTimer -= dt; if (t._rxTimer <= 0) t._rxStacks = 0; } // 연쇄 반응
+    if (this._fireFields.length) { // 불씨: 0.5초마다 범위 안 적 화상
+      const fd = this.attackDamage * 0.4;
+      for (const f of this._fireFields) {
+        f.t -= dt; f.tick -= dt;
+        if (f.tick <= 0) {
+          f.tick = 0.5;
+          for (const e of engine.enemies) if (!e.dead && !e.reachedEnd && Math.hypot(e.x - f.x, e.y - f.y) <= 120) e.applyStatus('burn', 2, fd);
+          if ((f.vis = (f.vis || 0) + 1) % 2) engine.particles.push(new AoeBurst(f.x, f.y, 120, '#ff7043'));
+        }
+      }
+      this._fireFields = this._fireFields.filter(f => f.t > 0);
+    }
+    if (this._skillVal('voltStore', 0)) { // 충전 보관: 쿨이 끝나면 한 번 모아 두고 다음 충전 시작 (최대 2)
+      if (this.cooldowns[0] <= 0 && this._voltCharges < 2) {
+        this._voltCharges++;
+        if (this._voltCharges < 2) { this.cooldowns[0] = this._skillCd(0); this._staticUsed = 0; }
+      }
+    } else if (this._voltCharges) this._voltCharges = 0;
     if (this._gmaxCd > 0) this._gmaxCd -= dt; // v3.7 거다이맥스
     if (this._gmaxTimer > 0) { this._gmaxTimer -= dt; if (this._gmaxTimer <= 0) { this._formImg = null; engine.spawnFloatingText('거다이맥스 해제', this.x, this.y - 40, '#ffe14a'); } }
 
@@ -592,7 +770,8 @@ class Hero {
     if (this.rig) this.rig.update(dt, false);
   }
 
-  canCast(idx) { return this.cooldowns[idx] <= 0; }
+  _stores(idx) { return idx === 0 && this.id === 'pikachu' && this._skillVal('voltStore', 0) > 0; }
+  canCast(idx) { return this._stores(idx) ? this._voltCharges > 0 : this.cooldowns[idx] <= 0; }
 
   cast(idx, engine) {
     if (!this.canCast(idx)) return false;
@@ -600,7 +779,13 @@ class Hero {
     const _prevSrc = engine._dmgSrc; engine._dmgSrc = this; // v3.2: 스킬 데미지도 영웅 몫으로 집계
     skill.cast(this, engine);
     engine._dmgSrc = _prevSrc;
-    this.cooldowns[idx] = this._skillCd(idx);
+    if (this._stores(idx)) { // 모아 둔 것 하나 사용. 충전이 멈춰 있었으면 다시 시작
+      this._voltCharges--;
+      if (this.cooldowns[idx] <= 0) { this.cooldowns[idx] = this._skillCd(idx); this._staticUsed = 0; }
+    } else {
+      this.cooldowns[idx] = this._skillCd(idx);
+      if (idx === 0) this._staticUsed = 0;
+    }
     this.castFlash[idx] = 0.3;
     return true;
   }

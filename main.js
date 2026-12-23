@@ -623,8 +623,10 @@ class App {
     const gold = this.engine ? this.engine.gold : 999;
     document.querySelectorAll('#tower-bar .gacha-btn, .pull-sheet .gacha-btn').forEach(btn => { // v6: 소환 시트(화면에 붙음) 버튼 포함
       const key = btn.dataset.pullKey;
-      const cost = key === 'ten' ? window.PULL_COSTS.ten : window.PULL_COSTS[key];
+      const cost = window.pullCost ? pullCost(key) : (key === 'ten' ? window.PULL_COSTS.ten : window.PULL_COSTS[key]);
       btn.disabled = gold < cost;
+      const ce = btn.querySelector('.tower-btn-cost'); // 토게피 '즉시 투자'로 값이 바뀔 수 있음
+      if (ce && ce.dataset.c !== String(cost)) { ce.dataset.c = cost; ce.innerHTML = `${ICON('coin', 11)}${cost}`; }
     });
   }
 
@@ -636,7 +638,7 @@ class App {
     // v28: 빈 슬롯을 선택한 상태면 바로 배치, 아니면(미선택/점유 슬롯) 보관함으로 - 막지 않음
     const noSlotSelected = slotIdx === null || !!this.engine.towerSlots[slotIdx]?.occupied;
 
-    let cost = pullKey === 'ten' ? window.PULL_COSTS.ten : window.PULL_COSTS[pullKey];
+    let cost = window.pullCost ? pullCost(pullKey) : (pullKey === 'ten' ? window.PULL_COSTS.ten : window.PULL_COSTS[pullKey]); // 즉시 투자
     if (pullKey === 'gamble' && this.engine._cardMods?.jackpot) cost = Math.round(cost * 0.7); // v3.5 카드 '잭팟'
     if (!this.engine.spendGold(cost)) {
       this.showWaveAnnounce('골드가 부족합니다', '#ff5c7a');
@@ -756,6 +758,7 @@ class App {
     this.SFX.play('place');
     slot.occupied = true;
     slot.tower = tower;
+    tower._placedWave = this.engine.currentWave; // 재활용 판정
     this.engine.towers.push(tower);
     this.engine.selectedSlotIdx = null;
     this.engine.selectedTower = null;

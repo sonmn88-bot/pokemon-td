@@ -125,7 +125,7 @@ Object.assign(App.prototype, {
       const evolveId = [].concat(window.MERGE_EVOLUTION?.[t._gachaId] || [])[0];
       const evolveDef = evolveId ? window.GachaTowerDefs?.[evolveId] : null;
       const synergyInfo = ''; // v28 세션E: 시너지 제거됨
-      const refund = window.sellValue ? sellValue(def) : 40; // v3.9 히든·★ 반영
+      const refund = window.towerSellValue ? towerSellValue(t, this.engine) : 40; // v3.9 히든·★ 반영 · 재활용
 
       // v27: 스탯 옆 (+%) 강화 표시 + 다음 강화 힌트
       const dmgPct = Math.round(((t.buffDmgMul||1) - 1) * 100);
@@ -398,7 +398,9 @@ Object.assign(App.prototype, {
         if (!btn) return;
         const cd = hero.cooldowns[idx];
         const cdEl = btn.querySelector('.skill-cd');
-        if (cd > 0) {
+        const ch = hero._stores && hero._stores(idx) ? hero._voltCharges : 0; // 충전 보관
+        if (String(ch || '') !== (btn.dataset.charges || '')) { if (ch) btn.dataset.charges = ch; else delete btn.dataset.charges; }
+        if (cd > 0 && !hero.canCast(idx)) {
           btn.classList.add('on-cooldown');
           cdEl.textContent = Math.ceil(cd);
           const full = hero._skillCd ? hero._skillCd(idx) : cd; // v3.6 원형 쿨타임 (남은 비율)
@@ -529,59 +531,85 @@ Object.assign(App.prototype, {
     if (!tree) return;
     const overlay = document.createElement('div');
     document.getElementById('hero-panel')?.remove();
-    overlay.className = 'skilltree-overlay st2';
+    overlay.className = 'skilltree-overlay st3';
     document.getElementById('game-screen').appendChild(overlay);
     const EVO_NAMES = { flareon:'부스터', jolteon:'쥬피썬더', vaporeon:'샤미드' };
-
-    // v6: 스킬트리 이모지 → 게임 아이콘 (줄마다 하나: 딜·타입 군단·제어). 아이콘 그림이 오면 ICON 세트만 바꾸면 됨
-    const heroTy = window.HERO_TYPE_MAP?.[hero.evolved || hero.id] || 'normal';
-    const BR_IC = ['sword', heroTy, 'swirl'];
+    // v6 개편: 3갈래 × (1 → 갈림길 둘 중 하나 → 3 → 대가형) + 아래 연결 3칸. 칸을 누르면 아래 설명칸에서 배우기
+    const BR_IC = { pikachu:['sword','electric','swirl'], togepi:['coin','dice','heart'], eevee:['fire','electric','water'] }[hero.id] || ['sword','sparkle','swirl'];
     const brIcon = (bi, sz) => ICON(BR_IC[bi] || 'sparkle', sz) || ICON('sparkle', sz);
+    const STATE_TXT = { have:'배움', can:'배울 수 있음', poor:'SP 부족', lock:'앞 칸 먼저', fork:'다른 쪽을 골랐어요' };
+    let sel = null, resetArm = false;
+    const node = (n, color) => {
+      const st = hero.skillNodeState(n);
+      return `<button class="st3-node ${st}${n.cap ? ' cap' : ''}${sel === n.id ? ' sel' : ''}" data-id="${n.id}" style="--bc:${color}">
+          <span class="st3-name">${n.name}</span><span class="st3-cost">${st === 'have' ? '✓' : n.cost}</span></button>`;
+    };
     const render = () => {
-      const spent = [...hero.unlockedSkills].reduce((a, id) => a + (tree.nodes.find(n => n.id === id)?.cost || 0), 0);
+      const keepScroll = overlay.querySelector('.st3-scroll')?.scrollTop || 0;
+      const spent = hero.spentSkillPoints();
       const cols = tree.branches.map((b, bi) => {
+        const ns = tree.nodes.filter(n => n.branch === bi);
+        const t = k => ns.filter(n => n.tier === k);
         const match = b.evo && hero.evolved === b.evo;
-        const head = `<div class="st2-head" style="--bc:${b.color}">
-            <div class="st2-bname">${brIcon(bi, 18)} ${b.name}</div>
-            ${b.evo ? `<div class="st2-evo ${match ? 'on' : ''}">${match ? '진화 일치 ×1.5' : EVO_NAMES[b.evo] + ' 진화 시 ×1.5'}</div>` : ''}
+        return `<div class="st3-col" style="--bc:${b.color}">
+            <div class="st3-head">${brIcon(bi, 16)}<b>${b.name}</b>${b.evo ? `<i class="${match ? 'on' : ''}">${match ? '×1.5' : EVO_NAMES[b.evo]}</i>` : ''}</div>
+            ${node(t(1)[0], b.color)}
+            <div class="st3-fork"><span>둘 중 하나</span>${t(2).map(n => node(n, b.color)).join('')}</div>
+            ${node(t(3)[0], b.color)}
+            ${node(t(4)[0], b.color)}
           </div>`;
-        const nodes = tree.nodes.filter(n => n.branch === bi).sort((a, b) => a.tier - b.tier).map(n => {
-          const have = hero.unlockedSkills.has(n.id);
-          const reqOk = !n.requires || hero.unlockedSkills.has(n.requires);
-          const can = !have && reqOk && hero.skillPoints >= n.cost;
-          const cls = have ? 'have' : can ? 'can' : reqOk ? 'poor' : 'lock';
-          return `<button class="st2-node ${cls} ${n.tier === 4 ? 'cap' : ''}" data-id="${n.id}" style="--bc:${b.color}">
-              <div class="st2-top"><span class="st2-emoji">${brIcon(n.branch, 22)}</span><span class="st2-cost">${have ? '✓' : n.cost + 'SP'}</span></div>
-              <div class="st2-name">${n.name}</div>
-              <div class="st2-desc">${n.desc.replace('[캡스톤] ', '')}</div>
-            </button>`;
-        }).join('<div class="st2-link"></div>');
-        return `<div class="st2-col">${head}${nodes}</div>`;
       }).join('');
+      const links = tree.nodes.filter(n => n.branch === 'link').map(n => {
+        const [a, c] = n.link || n.between;
+        const st = hero.skillNodeState(n);
+        return `<button class="st3-link ${st}${sel === n.id ? ' sel' : ''}" data-id="${n.id}" style="--ca:${tree.branches[a].color};--cb:${tree.branches[c].color}">
+            <span class="st3-dots"><i></i><i></i></span><span class="st3-name">${n.name}</span><span class="st3-cost">${st === 'have' ? '✓' : n.cost}</span></button>`;
+      }).join('');
+      const sn = sel && tree.nodes.find(n => n.id === sel);
+      let detail;
+      if (sn) {
+        const st = hero.skillNodeState(sn);
+        const where = sn.branch === 'link' ? `연결 · ${sn.between.map(i => tree.branches[i].name).join(' + ')} 2단계를 둘 다 찍으면 열림`
+          : `${tree.branches[sn.branch].name} ${sn.tier}단계${sn.fork ? ' · 갈림길' : ''}${sn.cap ? ' · 대가형' : ''}`;
+        const boost = sn.evo && sn.evo === hero.evolved ? ' · 진화 일치 ×1.5' : '';
+        detail = `<div class="st3-dhead"><b>${sn.name}</b><span>${where}${boost}</span></div>
+          <p>${sn.desc}</p>
+          <button class="st3-learn" data-act="learn" ${st === 'can' ? '' : 'disabled'}>${st === 'can' ? `배우기 · ${sn.cost}SP` : STATE_TXT[st]}</button>`;
+      } else detail = `<p class="st3-hint">칸을 누르면 효과가 보여요. 갈림길은 둘 중 하나만, 연결은 두 갈래 2단계를 찍으면 열려요.</p>`;
+      const canReset = !hero._skillResetUsed && spent > 0;
       overlay.innerHTML = `
-        <div class="st2-bar">
-          <div class="st2-title">${window.HeroSpriteImages?.[hero.evolved || hero.id] ? `<img class="pk" src="${window.HeroSpriteImages[hero.evolved || hero.id]}" width="26" height="26" alt="">` : ''} ${hero.name} 스킬트리</div>
+        <div class="st3-bar">
+          <div class="st3-title">${window.HeroSpriteImages?.[hero.evolved || hero.id] ? `<img class="pk" src="${window.HeroSpriteImages[hero.evolved || hero.id]}" width="24" height="24" alt="">` : ''}${hero.name}</div>
           <div class="sp-badge">SP ${hero.skillPoints}</div>
-          <button class="mg-x" data-act="close">✕</button>
+          <button class="st3-reset${resetArm ? ' arm' : ''}" data-act="reset" ${canReset ? '' : 'disabled'}>${hero._skillResetUsed ? '되돌림 씀' : resetArm ? '한 번 더' : '되돌리기'}</button>
+          <button class="mg-x" data-act="close" aria-label="닫기">${ICON('close', 18)}</button>
         </div>
-        <div class="st2-sub">Lv${hero.level} · 사용 ${spent}SP · 만렙까지 총 25SP → 갈래 2개 반 선택 · ${hero.def.passive || ''}</div>
-        <div class="st2-grid">${cols}</div>`;
+        <div class="st3-scroll">
+          <div class="st3-sub">Lv${hero.level} · 사용 ${spent}SP · 만렙까지 25SP · 되돌리기는 판마다 1번</div>
+          <div class="st3-grid">${cols}</div>
+          <div class="st3-links"><div class="st3-ltitle">연결</div>${links}</div>
+        </div>
+        <div class="st3-detail">${detail}</div>`;
+      overlay.querySelector('.st3-scroll').scrollTop = keepScroll;
       overlay.querySelector('[data-act="close"]').onclick = () => overlay.remove();
-      overlay.querySelectorAll('.st2-node').forEach(el => el.onclick = () => {
-        const n = tree.nodes.find(x => x.id === el.dataset.id);
-        if (hero.unlockedSkills.has(n.id)) return;
-        if (n.requires && !hero.unlockedSkills.has(n.requires)) {
-          const req = tree.nodes.find(x => x.id === n.requires);
-          this.showWaveAnnounce(`먼저 '${req.name}'을(를) 찍어야 해요`, '#ff5c7a'); return;
-        }
-        if (hero.skillPoints < n.cost) { this.showWaveAnnounce(`SP가 부족해요 (${n.cost}SP 필요)`, '#ff5c7a'); return; }
-        if (hero.unlockSkillNode(n.id, this.engine)) {
+      overlay.querySelectorAll('[data-id]').forEach(el => el.onclick = () => { sel = el.dataset.id; resetArm = false; render(); });
+      const learn = overlay.querySelector('[data-act="learn"]');
+      if (learn) learn.onclick = () => {
+        if (hero.unlockSkillNode(sel, this.engine)) {
           this.SFX.play('skill');
           render();
           this.buildHeroSkillBar();
         }
-      });
+      };
+      overlay.querySelector('[data-act="reset"]').onclick = () => {
+        if (!resetArm) { resetArm = true; render(); return; }
+        resetArm = false;
+        if (hero.resetSkills(this.engine)) { sel = null; this.SFX.play('skill'); this.buildHeroSkillBar(); }
+        render();
+      };
     };
+    // 처음엔 지금 배울 수 있는 칸을 골라 둠
+    sel = (tree.nodes.find(n => hero.skillNodeState(n) === 'can') || {}).id || null;
     render();
   },
 

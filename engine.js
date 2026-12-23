@@ -601,6 +601,7 @@ class GameEngine {
     const k = !src ? 'other' : src._gachaId || (src.def && src.id && !src._gachaId ? 'hero' : 'other');
     const s = this._dmgStats || (this._dmgStats = {});
     (s[k] || (s[k] = { dmg: 0, kills: 0 })).kills++;
+    for (const h of this.heroes || []) h.onKill && h.onKill(src, this); // 스킬트리: 정전기·연쇄 반응
   }
 
   _onEnemyDie(enemy) {
@@ -623,7 +624,7 @@ class GameEngine {
     let baseReward = Math.max(1, Math.round(enemy.reward * (1.5 + this.pw / 20))); // v3.0: 처치 골드 상향 (웨이브10 기준 ×1.33→×2.0)
     if (this._vsGoldMul) baseReward = Math.round(baseReward * this._vsGoldMul); // v3.17 대전 배율 (반올림 뒤에 곱해야 초반 1~2골드 몹에도 적용됨)
     const traitGoldMul = this._runTrait?.key === 'goldBoom' ? 1.2 : 1;
-    const effectiveGoldMul = this._globalGoldMul * (this._goldenTimeActive ? this._goldenTimeGoldMul : 1) * traitGoldMul;
+    const effectiveGoldMul = this._globalGoldMul * (this._heroKillGoldMul || 1) * (this._goldenTimeActive ? this._goldenTimeGoldMul : 1) * traitGoldMul;
     const bonus = Math.floor(baseReward * (effectiveGoldMul - 1));
     // v27-16: 현상금 몬스터 보너스 (요청2)
     let bountyBonus = 0;
@@ -679,6 +680,7 @@ class GameEngine {
     this._shopWaveUses = {}; // v28: 상점 웨이브당 사용 횟수 초기화
     if (window.CARDS) CARDS.RULES.onWaveStart(this); // v6 규칙 카드 (과충전·예지·터줏대감)
     this.waveTimeRemaining = timeLimit || this.waveTimeLimit;
+    this._waveLimitNow = this.waveTimeRemaining; // 빠른 정리 판정용
     this.onWaveChange && this.onWaveChange(this.currentWave, this.totalWaves);
     this.onWaveTimerChange && this.onWaveTimerChange(this.waveTimeRemaining, this.waveTimeRemaining);
     this.onStateChange && this.onStateChange('wave');
@@ -819,7 +821,7 @@ class GameEngine {
     this.state = 'idle';
     // v28 (설계서 §5): 웨이브 클리어 보너스 10 + 웨이브×1.5 (최대 150). 위험보너스는 이자와 역할이
     // 겹쳐서 제거 (단순화).
-    let bonus = Math.round(Math.min(220, Math.round(25 + this.pw * 3)) * paceMul(this.currentWave) * (this._waveBonusMul || 1) * (this._cardMods ? this._cardMods.waveGold : 1) * (this._vsGoldMul || 1)); // v3.0: 10+1.5w→25+3w · v3.5 카드 · v3.17 대전 배율
+    let bonus = Math.round(Math.min(220, Math.round(25 + this.pw * 3)) * paceMul(this.currentWave) * this._waveBonusTotal() * (this._vsGoldMul || 1)); // v3.0: 10+1.5w→25+3w · v3.5 카드 · v3.17 대전 배율
     if (this._nextWaveGoldMul) { bonus = Math.round(bonus * this._nextWaveGoldMul); this._nextWaveGoldMul = null; }
     this._peakFieldCount = 0;
     this.addGold(bonus);
@@ -833,11 +835,19 @@ class GameEngine {
 
   // v28: 이자 (설계서 §5) - 웨이브가 끝날 때 보유 골드 10당 1골드, 상한 30(+영웅 보너스, 최대 45).
   // "지금 뽑을까, 모아서 이자 받을까"를 매 웨이브 고민하게 만드는 장치. 클리어/시간초과 둘 다 지급.
+  // 웨이브 클리어 보너스 증가(황금 정원·빠른 정리·카드)는 전부 더해서 최대 +150%
+  _waveBonusTotal() {
+    const fast = this._fastClearBonus && (this._waveElapsed || 0) <= (this._waveLimitNow || this.waveTimeLimit) / 2 ? this._fastClearBonus : 0;
+    if (fast) this.spawnFloatingText && this.spawnFloatingText(`빠른 정리! 보너스 +${Math.round(fast * 100)}%`, this.camera.x, this.camera.y - (this.height/2 - 140)/this.camera.zoom, '#ffc24b');
+    const add = ((this._waveBonusMul || 1) - 1) + fast + ((this._cardMods ? this._cardMods.waveGold : 1) - 1);
+    return 1 + Math.min(1.5, add);
+  }
+
   _payInterest(cleared) {
     // 스킵 연타로 이자만 빼먹는 것 방지: 시간초과/스킵은 웨이브가 20초 이상 진행됐을 때만 지급
     if (!cleared && (this._waveElapsed || 0) < 20) return 0;
     const cc = this._cardMods ? this._cardMods.interestCap : 0; // v3.5 카드 '저축왕'
-    const cap = Math.min(45 + cc, 30 + (this._interestCapBonus || 0) + cc);
+    const cap = Math.min(45 + (this._interestCeilBonus || 0) + cc, 30 + (this._interestCapBonus || 0) + cc); // 토게피 '저축'은 끝값도 +15
     const interest = Math.round(Math.min(cap, Math.floor(this.gold / 10)) * paceMul(this.currentWave)); // v6 웨이브 수 압축 보전
     if (interest > 0) {
       this.gold = Math.round(this.gold + interest); // 이자는 골드 배율(토게피 등) 미적용
@@ -898,7 +908,7 @@ class GameEngine {
     if (!slot || slot.occupied) return false;
     const t = new TowerClass(slot.x, slot.y);
     if (!this.spendGold(t.cost)) return false;
-    slot.occupied = true; slot.tower = t;
+    slot.occupied = true; slot.tower = t; t._placedWave = this.currentWave;
     this.towers.push(t);
     if (window.applyTowerSynergies) window.applyTowerSynergies(this.towers);
     this.spawnHitParticle(slot.x, slot.y, '#6aa8ff');
@@ -914,7 +924,7 @@ class GameEngine {
     // v27-46 버그수정: totalSpent가 초기화만 되고 어디서도 증가하지 않아서 판매 환불이 항상 0골드였음
     // (요청8 - "1성/2성 팔았을 때 돈이 너무 적게 들어오는지 체크해봐" → 사실은 0원이었음).
     // 정확한 지출 이력 추적 대신, 신뢰성 있는 등급 기반 고정 판매가로 교체.
-    const refund = window.sellValue ? sellValue(t.def) : 40; // v3.9 히든·★ 반영
+    const refund = window.towerSellValue ? towerSellValue(t, this) : 40; // v3.9 히든·★ 반영 · 재활용
     this.addGold(refund);
     this.spawnFloatingText(`+${refund}g`, slot.x, slot.y, '#34d399');
     this.towers = this.towers.filter(x=>x!==t);

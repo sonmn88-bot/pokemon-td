@@ -35,7 +35,22 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
     rearrangeEvery: 3,    // 몇 웨이브마다 배치 재정렬
     utilSlots: 3,         // 중간에 둘 보조(감속·빙결·스턴) 타워 수
     ban: [],              // 비교용: 안 쓸 상점 항목 키 (monsterball, evacuate, tm, type, candy, plot)
+    build: 0,             // 스킬트리 빌드: 영웅별 BUILDS의 번호(0·1·2) 또는 이름
   }, STRAT || {});
+  // 스킬트리 대표 빌드 (docs/overhaul/SKILLS_CARDS.md) — 적힌 순서대로 SP가 모이면 찍음
+  const BUILDS = {
+    pikachu: { carry:  ['pk_crit','pk_snipe','pk_stun','pk_field','pk_L20','pk_bolt','pk_god','pk_spd','pk_series','pk_store'],
+               army:   ['pk_spd','pk_series','pk_crit','pk_chain','pk_L01','pk_rx','pk_focus','pk_stun','pk_static','pk_store'],
+               control:['pk_stun','pk_static','pk_spd','pk_series','pk_L12','pk_store','pk_out','pk_crit','pk_snipe'] },
+    togepi:  { saver:  ['tg_gold','tg_int','tg_dur','tg_pow','tg_fast','tg_L20','tg_garden','tg_pity','tg_jump'],
+               gamble: ['tg_pity','tg_jump','tg_gold','tg_int','tg_L01','tg_recycle','tg_miracle','tg_dur','tg_pow'],
+               cheer:  ['tg_dur','tg_relay','tg_pity','tg_coin','tg_L12','tg_clap','tg_bless','tg_gold','tg_int'] },
+    eevee:   { flare:  ['ev_f1','ev_f2','ev_j1','ev_j2','ev_L01','ev_f3','ev_fc','ev_j3'],
+               jolt:   ['ev_j1','ev_j2','ev_v1','ev_v2','ev_L12','ev_j3','ev_jc','ev_v3'],
+               aqua:   ['ev_v1','ev_v2b','ev_f1','ev_f2b','ev_L20','ev_v3','ev_vc','ev_f3'] },
+  };
+  const BUILD_EVO = { flare:'flareon', jolt:'jolteon', aqua:'vaporeon' };
+  const buildOf = id => { const b = BUILDS[id] || {}, keys = Object.keys(b); const k = typeof P.build === 'string' ? P.build : keys[P.build || 0]; return { name: k, list: b[k] || [] }; };
   const BOSS = P.boss;
   const app = window.app, ORDER = window.MERGE_ORDER;
   document.querySelectorAll('.end-overlay,.skin-picker,.card-overlay,.merge-overlay').forEach(o => o.remove());
@@ -90,7 +105,8 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
     const evoCards = [...document.querySelectorAll('.skin-picker .skin-card')];
     if (evoCards.length && h) {
       const dom = typeShare()[0], opts = h.def.evolution?.options || [];
-      let k = opts.findIndex(o => dom && EEVEE[o.id] === dom[0]); if (k < 0) k = 0;
+      const want = BUILD_EVO[buildOf(h.id).name];
+      let k = want ? opts.findIndex(o => o.id === want) : opts.findIndex(o => dom && EEVEE[o.id] === dom[0]); if (k < 0) k = 0;
       (evoCards[k] || evoCards[0]).click();
     }
     document.querySelectorAll('.merge-reveal,.merge-overlay,.mb-overlay,.skin-picker,.hero-evo,.hero-item-pop').forEach(o => o.remove());
@@ -99,7 +115,11 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
       if (n >= 5) (h.def.skills || []).forEach((_, i) => { if (h.canCast(i)) h.cast(i, e); });
       if (n >= 20 && window.castGmax) castGmax(h, e);
       const tree = window.SkillTrees && SkillTrees[h.id];
-      if (tree && h.skillPoints > 0) for (const nd of tree.nodes.slice().sort((a, b) => a.cost - b.cost)) if (h.skillPoints >= nd.cost) h.unlockSkillNode(nd.id, e);
+      if (tree && h.skillPoints > 0) for (const id of buildOf(h.id).list) { // 순서대로, 막히면 기다림
+        const nd = tree.nodes.find(x => x.id === id), stt = nd && h.skillNodeState(nd);
+        if (!nd || stt === 'have' || stt === 'fork') continue;
+        if (stt !== 'can' || !h.unlockSkillNode(id, e)) break;
+      }
       if (e._heroItemPending) app._playHeroTransform();
     }
     // --- 주문(무료, 쿨타임): 그물망은 필드 위험할 때, 훈련소는 적 많을 때 ---
@@ -180,7 +200,8 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
       const inv = app._allMaterials(false).filter(m => !keep(m.def)); let done = false;
       for (const g of ['normal', 'rare', 'epic']) {
         const pool = inv.filter(m => m.def.grade === g);
-        if (pool.length >= 3 && (emptyIdx() < 0 || g !== 'normal' || pool.length >= 6)) { app._consumeMaterials(pool.slice(0, 3)); app._addToStorage([rollRandomMerge(g, app._mergeState || {})]); done = true; break; }
+        const rn = e._mergeNeed || 3;
+        if (pool.length >= rn && (emptyIdx() < 0 || g !== 'normal' || pool.length >= 6)) { app._consumeMaterials(pool.slice(0, rn)); app._addToStorage([rollRandomMerge(g, app._mergeState || {})]); done = true; break; }
       }
       if (!done) break;
     }
@@ -201,7 +222,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   const ds = e._dmgStats || {}, tot = Object.values(ds).reduce((a, r) => a + r.dmg, 0) || 1;
   const top = Object.entries(ds).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, 3).map(([k, r]) => [k, Math.round(r.dmg / tot * 100)]);
   const H0 = e.heroes && e.heroes[0];
-  return { heroLv: H0 ? H0.level : 0, heroSP: H0 ? (H0.skillPoints + [...(H0.unlockedSkills||[])].reduce((a, id) => a + ((SkillTrees[H0.id]?.nodes.find(n => n.id === id)||{}).cost || 0), 0)) : 0, lvAt: ST.lvAt, wave: e.currentWave, over, top, towers: e.towers.length, sec: Math.round(t), ms: Math.round(performance.now() - t0), errs: e._errCount || 0, st: ST, maxStar: Math.max(1, ...e.towers.map(t => (t.def && t.def._stack) || 1)), megaOnField: e.towers.filter(t => t.def && t.def.mega).map(t => t.def.id + '★' + (t.def._stack || 1)), stones: e._megaStones || 0, trace, errLog: (e._errLog || []).slice(0, 3) };
+  return { skills: H0 ? [...H0.unlockedSkills].join(',') : '', build: H0 ? buildOf(H0.id).name : '', heroLv: H0 ? H0.level : 0, heroSP: H0 ? (H0.skillPoints + [...(H0.unlockedSkills||[])].reduce((a, id) => a + ((SkillTrees[H0.id]?.nodes.find(n => n.id === id)||{}).cost || 0), 0)) : 0, lvAt: ST.lvAt, wave: e.currentWave, over, top, towers: e.towers.length, sec: Math.round(t), ms: Math.round(performance.now() - t0), errs: e._errCount || 0, st: ST, maxStar: Math.max(1, ...e.towers.map(t => (t.def && t.def._stack) || 1)), megaOnField: e.towers.filter(t => t.def && t.def.mega).map(t => t.def.id + '★' + (t.def._stack || 1)), stones: e._megaStones || 0, trace, errLog: (e._errLog || []).slice(0, 3) };
 };
 
 (async () => {
@@ -223,7 +244,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
     out[hero] = [];
     for (let i = 0; i < RUNS; i++) {
       const r = await pg.evaluate(RUN_IN_PAGE, { hero, maxWave: MAXW, STRAT: Object.assign(process.env.SIM_BOSS ? { boss: process.env.SIM_BOSS } : {}, JSON.parse(process.env.SIM_STRAT || '{}')) });
-      out[hero].push(r); if (process.env.SIM_DEBUG) console.log(JSON.stringify({ trace: r.trace, errLog: r.errLog, heroLv: r.heroLv, heroSP: r.heroSP, lvAt: r.lvAt }));
+      out[hero].push(r); if (process.env.SIM_DEBUG) console.log(JSON.stringify({ trace: r.trace, errLog: r.errLog, build: r.build, skills: r.skills, heroLv: r.heroLv, heroSP: r.heroSP, lvAt: r.lvAt }));
       const st = r.st, sp = Object.entries(st.spend).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, g]) => k + ' ' + (g >= 1000 ? (g / 1000).toFixed(1) + 'K' : g)).join(' ');
       process.stdout.write(`${hero} #${i + 1}: 웨이브 ${r.wave}${r.over ? '' : '(상한)'} · 상위 ${r.top.map(([k, p]) => k + ' ' + p + '%').join(', ')}\n` +
         `   보스 소환 ${st.boss.summon}·처치 ${st.boss.kill}·골드 ${st.boss.gold} | 메가 ${st.megas}(${r.megaOnField.join(',') || '-'}) 스톤 ${r.stones} | 먹이 ${st.feeds} 최고★${r.maxStar} | 확정진화 ${st.evolves} 레시피 ${st.recipes.join(',') || '-'} | 카드 ${st.cardsTaken}/건너뜀 ${st.cardsSkipped} | 지출 ${sp} | ${Math.round(r.ms / 1000)}초\n`);

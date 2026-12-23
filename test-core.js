@@ -109,19 +109,22 @@ for (const item of w.ShopItems || []) {
 
 // ---- 8. v28 영웅 스킬트리 무결성 ----
 {
-  const KNOWN = ['critChance','critMul','chainAtk','lightning','thunderDouble','elecSpeed','elecRange','elecDmg','chargeAll',
-    'stunPlus','voltSlow','cdReduce','bossStun','goldBonus','interestCap','waveBonus','freePull','pityBoost','coinDiscount',
-    'jump','miracle','eggDur','eggPower','metroDouble','eggSpeed','atkDmg','adaptDmg','burstSplash','fireRate','burstDur',
-    'burstCd','atkSlow','skillRange','globalDmg','vulnerable'];
   const trees = vm.runInContext('SkillTrees', ctx);
   for (const hid of ['pikachu','togepi','eevee']) {
     const t = trees[hid];
-    check(`스킬트리 ${hid}: 3갈래 × 4단계 = 12노드`, t && t.branches.length === 3 && t.nodes.length === 12);
-    check(`스킬트리 ${hid}: 갈래당 10SP (2갈래 반만 가능)`, [0,1,2].every(b => t.nodes.filter(n => n.branch === b).reduce((a, n) => a + n.cost, 0) === 10));
-    const bad = t.nodes.filter(n => !n.desc || !n.fx || Object.keys(n.fx).some(k => !KNOWN.includes(k)));
-    check(`스킬트리 ${hid}: 모든 노드 설명·효과 키 유효`, bad.length === 0, bad.map(n => n.id).join(','));
-    check(`스킬트리 ${hid}: 노드 id 중복 없음`, new Set(t.nodes.map(n => n.id)).size === 12);
+    const br = b => t.nodes.filter(n => n.branch === b);
+    check(`스킬트리 ${hid}: 3갈래 × 5칸(갈림길 2) + 연결 3 = 18칸`, t && t.branches.length === 3 && t.nodes.length === 18 && [0,1,2].every(b => br(b).length === 5));
+    check(`스킬트리 ${hid}: 갈래 끝까지 11SP, 연결 4SP`, [0,1,2].every(b => br(b).filter(n => !n.side).reduce((a, n) => a + n.cost, 0) === 11) && t.nodes.filter(n => n.branch === 'link').every(n => n.cost === 4));
+    check(`스킬트리 ${hid}: 연결은 고리 (1+2, 2+3, 3+1)`, JSON.stringify(t.links.map(l => l.between)) === '[[0,1],[1,2],[2,0]]');
+    const bad = t.nodes.filter(n => !n.desc || !n.fx || !Object.keys(n.fx).length || Object.values(n.fx).some(v => typeof v !== 'number'));
+    check(`스킬트리 ${hid}: 모든 칸 설명·효과 있음`, bad.length === 0, bad.map(n => n.id).join(','));
+    check(`스킬트리 ${hid}: 칸 id 중복 없음`, new Set(t.nodes.map(n => n.id)).size === 18);
+    check(`스킬트리 ${hid}: 대가형 4단계는 손해 효과 포함`, t.nodes.filter(n => n.cap).every(n => Object.values(n.fx).some(v => v < 0) || n.fx.mergeNeed || n.fx.voltCd || n.fx.eggCd));
   }
+  // 효과 키가 실제 코드에서 쓰이는지 (설명만 있고 효과 없는 칸 방지)
+  const src = ['heroes.js','engine.js','enemies.js','storage.js','gacha.js'].map(f => require('fs').readFileSync(require('path').join(__dirname, f), 'utf8')).join('\n');
+  const unused = [...new Set(Object.values(trees).flatMap(t => t.nodes.flatMap(n => Object.keys(n.fx))))].filter(k => !src.includes(`'${k}'`));
+  check('스킬트리: 모든 효과 키가 코드에서 쓰임', unused.length === 0, unused.join(','));
 }
 
 // ---- 9. v28 세션D: 151 도감 ----

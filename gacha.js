@@ -970,6 +970,10 @@ for(const t in TypeUpgrades) TypeUpgradeLevels[t]=0;
 // v27-4: 5단계 이후에도 계속 강화 가능하도록 무한 반복 티어 생성 (엔드리스라 후반에 쓸 곳이 없어지는 문제 방지)
 // 마지막 티어의 버프 종류를 유지하되, 가격은 계속 오르고 효과는 완만하게 체감(그래도 0은 안 됨)
 function getTypeUpgradeAt(type, level) {
+  const u = _typeUpgradeAtBase(type, level), d = window.app?.engine?._buyDiscount || 0; // 토게피 '즉시 투자'
+  return d ? { ...u, cost: Math.round(u.cost * (1 - d)) } : u;
+}
+function _typeUpgradeAtBase(type, level) {
   const upgrades = TypeUpgrades[type];
   if (level < upgrades.length) return upgrades[level];
   const last = upgrades[upgrades.length - 1];
@@ -1113,6 +1117,12 @@ window.MissionTracker=MissionTracker;
 window.MERGE_EVOLUTION=MERGE_EVOLUTION;
 window.SELL_VALUE={ normal:40, rare:110, epic:600, legend:2000, unique:10000 }; // v3.9: 에픽·레전드·유니크 판매가 상향 (도박 기대 판매가 ≈520 < 2000이라 되팔기 이득 없음)
 // 판매가: 등급 기준 × 히든 3배 × 먹이로 올린 ★당 +50%
+// 필드 타워 판매가 (토게피 '재활용': 1웨이브 이상 있던 타워 +40%)
+window.towerSellValue = (t, engine) => {
+  const base = window.sellValue(t.def), r = engine && engine._recycle;
+  return r && t._placedWave != null && engine.currentWave > t._placedWave ? Math.round(base * (1 + r)) : base;
+};
+window.pullCost = key => { const c = key === 'ten' ? PULL_COSTS.ten : PULL_COSTS[key], d = window.app?.engine?._buyDiscount || 0; return d ? Math.round(c * (1 - d)) : c; };
 window.sellValue = def => Math.round(((window.SELL_VALUE[def && def.grade] || 40) * (def && def.hidden ? 3 : 1)) * (1 + 0.5 * (((def && def._stack) || 1) - 1)));
 window.NEXT_GRADE=NEXT_GRADE; window.MERGE_ORDER=MERGE_ORDER; window.rollRandomMerge=rollRandomMerge; window.RECIPES=RECIPES;
 window.TypeUpgrades=TypeUpgrades;

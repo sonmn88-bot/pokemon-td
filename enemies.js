@@ -423,6 +423,7 @@ class Enemy {
     if (this._burnCooldown > 0) this._burnCooldown -= dt;
     if (this._spawnGraceTimer > 0) this._spawnGraceTimer -= dt; // v27-34: 보스 스폰유예 감소
     if (this._vulnTimer > 0) this._vulnTimer -= dt; // v28: 샤미드 각성 (받는 피해 증가)
+    if (this._currentTimer > 0) this._currentTimer -= dt; // 이브이 '해류'
     if (this._poisonCooldown > 0) this._poisonCooldown -= dt;
 
     // 재생
@@ -477,6 +478,9 @@ class Enemy {
     // v28 (설계서 §2): 방어력 - 타격당 고정 차감, 최소 15%는 들어감. 스플래시·화상·독·연쇄 부가타는
     // 방어 50%만 적용 (저데미지 부가타가 0이 되는 것 방지). 막혔으면 데미지 숫자를 회색으로 → 합성 필요 신호.
     if (this._vulnTimer > 0) dmg *= (this._vulnMul || 1);
+    if (this._currentTimer > 0 && this._currentLeft > 0 && this.engine?._dmgSrc?.def?.type === 'water' && this.engine._dmgSrc._gachaId) { // 해류: 물 타워에 맞으면 0.2초 묶임 (적마다 최대 1초)
+      this.stunned = Math.max(this.stunned || 0, 0.2); this._currentLeft -= 0.2;
+    }
     if (this.engine && this.engine._cardMods && window.CARDS) dmg *= window.CARDS.cardHitMul(this.engine, this, this.engine._dmgSrc); // v3.5 카드
     let armored = false;
     if (this.armor > 0 && type !== 'true') { // 'true' = 방어무시 태그

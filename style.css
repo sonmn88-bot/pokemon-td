@@ -2201,3 +2201,75 @@ body:has(.merge-overlay, .skilltree-overlay, .mission-overlay, #upgrade-sheet.op
   .merge-overlay > .mg-grid { order: 3; } .merge-overlay > .mg-opts { order: 5; } .merge-overlay > .mg-coin { order: 6; } .merge-overlay > .mg-actions { order: 10; }
   .merge-overlay .mg-card { padding: 4px 2px; } .merge-overlay .mg-card img { width: 36px !important; height: 36px !important; }
 }
+
+/* ===== v6 스킬트리 개편 (st3): 3갈래 × (1 → 갈림길 → 3 → 대가형) + 연결 3칸 + 설명칸 ===== */
+.skilltree-overlay.st3 { display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch; gap:7px; padding:max(10px, env(safe-area-inset-top)) 10px 0; overflow:visible !important; }
+.st3 > * { width:100%; max-width:640px; margin:0 auto; }
+.st3-bar { display:flex; align-items:center; gap:8px; flex:none; }
+.st3-title { flex:1; display:flex; align-items:center; gap:6px; font-weight:900; font-size:15px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.st3-reset { min-height:44px; padding:0 12px; border-radius:12px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); color:var(--text-hi); font-weight:800; font-size:12px; }
+.st3-reset.arm { border-color:#ff8a65; color:#ffccbc; background:rgba(255,112,67,.18); }
+.st3-reset:disabled { opacity:.4; }
+.st3 .mg-x { min-width:44px; min-height:44px; }
+.st3-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:8px; padding-bottom:8px; }
+.st3-sub { font-size:10.5px; color:var(--text-mid); }
+.st3-grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; }
+.st3-col { --bc:#fff; display:flex; flex-direction:column; gap:9px; position:relative; }
+.st3-col::before { content:''; position:absolute; left:50%; top:26px; bottom:22px; width:2px; margin-left:-1px; background:color-mix(in srgb, var(--bc) 35%, transparent); z-index:0; }
+.st3-head { display:flex; align-items:center; justify-content:center; gap:4px; padding:2px 2px 5px; border-bottom:2px solid var(--bc); color:var(--bc); font-size:12.5px; min-height:24px; position:relative; z-index:1; background:#0b0e16; }
+.st3-head i { font-style:normal; font-size:9.5px; color:var(--text-mid); font-weight:700; }
+.st3-head i.on { color:#ffc24b; }
+.st3-node, .st3-link { position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:4px; min-height:44px; padding:4px 7px;
+  border-radius:11px; border:1.5px solid rgba(255,255,255,.12); background:#161b28; color:var(--text-hi); text-align:left; font:inherit; }
+.st3-name { font-size:11.5px; font-weight:800; line-height:1.2; word-break:keep-all; }
+.st3-cost { flex:none; min-width:18px; height:18px; padding:0 4px; border-radius:9px; display:grid; place-items:center; font-size:10px; font-weight:900; color:#1a1300; background:#ffc24b; }
+.st3-node.cap { border-style:double; border-width:3px; }
+.st3-node.cap::after { content:'대가'; position:absolute; top:-8px; left:6px; font-size:8.5px; font-weight:900; padding:0 4px; border-radius:6px; background:#2a1d1d; color:#ff9e80; }
+.st3-node.have, .st3-link.have { border-color:var(--bc, #a78bfa); background:color-mix(in srgb, var(--bc, #a78bfa) 22%, #161b28); }
+.st3-node.have .st3-cost, .st3-link.have .st3-cost { background:var(--bc, #a78bfa); color:#111; }
+.st3-node.can, .st3-link.can { border-color:var(--bc, #c4b5fd); box-shadow:0 0 10px color-mix(in srgb, var(--bc, #c4b5fd) 40%, transparent); }
+.st3-node.poor, .st3-link.poor { color:#c9cfdf; }
+.st3-node.poor .st3-cost, .st3-link.poor .st3-cost { background:#4b5163; color:#cfd5e6; }
+.st3-node.lock, .st3-link.lock { color:#6d7489; background:#11151f; border-color:rgba(255,255,255,.07); }
+.st3-node.lock .st3-cost, .st3-link.lock .st3-cost, .st3-node.fork .st3-cost { background:#2a3042; color:#7d8499; }
+.st3-node.fork { color:#555c70; background:#0f121a; border-color:rgba(255,255,255,.05); }
+.st3-node.fork .st3-name { text-decoration:line-through; }
+.st3-node.sel, .st3-link.sel { outline:2px solid #fff; outline-offset:1px; }
+/* 갈림길: 두 칸 나란히, 점선 상자 */
+.st3-fork { position:relative; z-index:1; display:flex; gap:4px; padding:4px; border-radius:13px; border:1px dashed color-mix(in srgb, var(--bc) 60%, transparent); background:#0f131d; }
+.st3-fork > span { position:absolute; top:-7px; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:8.5px; font-weight:800; padding:0 4px; border-radius:6px; background:#0b0e16; color:var(--bc); z-index:2; }
+.st3-fork .st3-node { flex:1 1 0; min-width:0; justify-content:center; text-align:center; padding:6px 3px 3px; }
+.st3-fork .st3-name { font-size:10.5px; }
+.st3-fork .st3-cost { position:absolute; top:-6px; right:-4px; min-width:15px; height:15px; font-size:9px; padding:0 3px; }
+.st3-links { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; position:relative; padding-top:10px; border-top:1px solid rgba(255,255,255,.08); }
+.st3-ltitle { position:absolute; top:-7px; left:50%; transform:translateX(-50%); font-size:9.5px; font-weight:800; padding:0 6px; color:#c4b5fd; background:#0b0e16; }
+.st3-link { --bc:#c4b5fd; border-color:rgba(196,181,253,.25); }
+.st3-dots { display:flex; flex:none; }
+.st3-dots i { width:9px; height:9px; border-radius:50%; background:var(--ca); border:1.5px solid #0b0e16; }
+.st3-dots i + i { background:var(--cb); margin-left:-3px; }
+.st3-link .st3-name { flex:1; }
+.st3-detail { flex:none; z-index:3; padding:9px 10px max(10px, env(safe-area-inset-bottom)); border-radius:14px 14px 0 0;
+  background:#121725; border:1px solid rgba(255,255,255,.12); border-bottom:0; box-shadow:0 -8px 24px rgba(0,0,0,.45); }
+.st3-dhead { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+.st3-dhead b { font-size:14px; }
+.st3-dhead span { font-size:10px; color:var(--text-mid); }
+.st3-detail p { margin:4px 0 8px; font-size:12px; line-height:1.45; color:#d5dbec; word-break:keep-all; }
+.st3-detail p.st3-hint { margin:2px 0 4px; color:var(--text-mid); }
+.st3-learn { width:100%; min-height:44px; border-radius:12px; border:0; font-weight:900; font-size:14px; background:#ffc24b; color:#1a1300; }
+.st3-learn:disabled { background:#2a3042; color:var(--text-mid); }
+@media (min-aspect-ratio: 1/1) { .skilltree-overlay.st3 { padding:8px 10px 0 !important; gap:7px !important; } }
+/* 낮은 가로 화면(폰): 서랍을 화면 아래까지 늘려 트리·연결을 한눈에, 설명칸은 서랍 왼쪽에 작은 카드로 */
+@media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+  .skilltree-overlay.st3 { bottom:0 !important; padding:6px 8px 0 !important; gap:5px !important; }
+  .st3-scroll { gap:5px; padding-bottom:max(4px, env(safe-area-inset-bottom)); }
+  .st3-col { gap:5px; } .st3-sub { display:none; } .st3-title { font-size:13px; }
+  .st3-head { min-height:20px; padding:0 2px 3px; font-size:11.5px; }
+  .st3-col::before { top:22px; }
+  .st3-fork { padding:3px; } .st3-links { padding-top:8px; }
+  .st3-detail { position:absolute; right:calc(100% + 8px); bottom:calc(var(--bar-h) + 8px); width:min(250px, 30vw); border-radius:14px; border-bottom:1px solid rgba(255,255,255,.12);
+    box-shadow:0 8px 28px rgba(0,0,0,.55); padding:8px 10px 10px; }
+  .st3-detail p { margin:3px 0 7px; font-size:11.5px; line-height:1.35; }
+  .st3-dhead span { font-size:9.5px; }
+}
+.skill-btn[data-charges]::before { content:'×' attr(data-charges); position:absolute; top:-6px; left:-6px; z-index:3; min-width:20px; height:20px; padding:0 4px; border-radius:10px;
+  display:grid; place-items:center; font-size:11px; font-weight:900; background:#ffd600; color:#1a1300; box-shadow:0 2px 6px rgba(0,0,0,.5); }
