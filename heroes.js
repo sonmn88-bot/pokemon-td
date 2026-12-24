@@ -670,16 +670,18 @@ class Hero {
       if (!c.has(k)) { const cv = document.createElement('canvas'); cv.width = b.w; cv.height = b.h; cv.getContext('2d').drawImage(im, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h); c.set(k, cv); } return c.get(k); })() : im);
     const white = (im, path, b) => tintedSprite(im, path, b, '#ffffff');
     ctx.save();
-    // 빛기둥 (발밑에서 위로)
+    // 빛기둥 (발밑에서 위로): 옆·위가 부드럽게 사라지는 세로 타원 빛 + 바닥에 퍼지는 타원 빛 (각진 네모 X)
     const colA = p < 0.62 ? p / 0.62 : p < 0.75 ? 1 : Math.max(0, 1 - (p - 0.75) / 0.25);
     if (colA > 0) {
-      const cw = size * (0.55 + 0.25 * colA), chH = size * 2.6 * Math.min(1, p / 0.3);
-      const g = ctx.createLinearGradient(0, foot, 0, foot - chH);
-      g.addColorStop(0, col + 'cc'); g.addColorStop(0.5, col + '55'); g.addColorStop(1, col + '00');
-      ctx.globalAlpha = 0.75 * colA; ctx.fillStyle = g; ctx.fillRect(cx - cw / 2, foot - chH, cw, chH);
-      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff8d8';
-      for (let k = 0; k < 10; k++) { const ph = (el * 0.0012 + k * 0.1) % 1, sx = cx + Math.sin(k * 2.3 + el * 0.004) * cw * 0.45;
-        ctx.globalAlpha = colA * (1 - ph); ctx.beginPath(); ctx.arc(sx, foot - ph * chH, 1.6 + (k % 3), 0, Math.PI * 2); ctx.fill(); }
+      const cw = size * (0.5 + 0.2 * colA), chH = size * 2.4 * Math.min(1, p / 0.3), glow = (x, y, rx, ry, stops, a) => {
+        ctx.save(); ctx.translate(x, y); ctx.scale(rx, ry); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        stops.forEach(([o, c]) => g.addColorStop(o, c)); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore(); };
+      ctx.globalCompositeOperation = 'lighter';
+      glow(cx, foot, size * 0.75, size * 0.24, [[0, 'rgba(255,245,200,0.75)'], [0.5, col + '44'], [1, col + '00']], colA); // 바닥 타원
+      glow(cx, foot - chH * 0.42, cw * 0.5, chH * 0.55, [[0, 'rgba(255,250,225,0.55)'], [0.45, col + '33'], [1, col + '00']], colA); // 세로 빛
+      ctx.fillStyle = '#fff8d8';
+      for (let k = 0; k < 10; k++) { const ph = (el * 0.0012 + k * 0.1) % 1, sx = cx + Math.sin(k * 2.3 + el * 0.004) * cw * 0.35;
+        ctx.globalAlpha = colA * (1 - ph); ctx.beginPath(); ctx.arc(sx, foot - ph * chH * 0.85, 1.6 + (k % 3), 0, Math.PI * 2); ctx.fill(); }
       ctx.globalCompositeOperation = 'source-over';
     }
     if (p < 0.62) { // ① 하얗게 물들며 옛·새 실루엣 번갈아 (점점 빨라짐)
@@ -688,11 +690,11 @@ class Hero {
       else if (ok(oldImg)) { blit(src(oldImg, oldB), oldB, 1, 1); blit(white(oldImg, oldPath, oldB), oldB, 1, wa); }
     } else if (p < 0.72) { // ② 번쩍
       if (!fx.burst) { fx.burst = true; const e = window.app && app.engine;
-        if (e) { e.particles && window.AoeBurst && e.particles.push(new AoeBurst(cx, this.y, 80, col)); e.triggerScreenShake && e.triggerScreenShake(5, 0.25); } }
-      const f = 1 - (p - 0.62) / 0.1, R = size * (1.0 + 0.9 * (1 - f));
-      const g = ctx.createRadialGradient(cx, foot - dh / 2, 2, cx, foot - dh / 2, R);
-      g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.45, col + 'aa'); g.addColorStop(1, col + '00');
-      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, foot - dh / 2, R, 0, Math.PI * 2); ctx.fill();
+        if (e) { e.particles && window.AoeBurst && e.particles.push(new AoeBurst(cx, this.y, 64, '#fff1a8')); e.triggerScreenShake && e.triggerScreenShake(5, 0.25); } }
+      const f = 1 - (p - 0.62) / 0.1, R = size * (0.75 + 0.55 * (1 - f)), my = foot - dh / 2; // 가운데 흰빛 · 바깥 옅은 노랑, 빨리 사라짐
+      const g = ctx.createRadialGradient(cx, my, 0, cx, my, R);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,253,235,0.85)'); g.addColorStop(0.7, 'rgba(255,240,170,0.25)'); g.addColorStop(1, 'rgba(255,240,170,0)');
+      ctx.globalAlpha = 0.35 + 0.65 * f; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, my, R, 0, Math.PI * 2); ctx.fill();
       if (ok(newImg)) blit(white(newImg, newPath, newB), newB, 1.22, 1);
     } else { // ③ 새 모습 톡 (1.22 → 1.0, 살짝 넘쳤다 돌아옴) + 흰빛 걷힘
       const q = (p - 0.72) / 0.28, s = 1 + 0.22 * Math.cos(q * Math.PI * 1.5) * (1 - q);
