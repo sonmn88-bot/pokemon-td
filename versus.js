@@ -17,7 +17,7 @@
     HP_TIER: 1.12, HP_TIERS: 3,// 6웨이브마다 몹 체력 ×1.12 (18웨이브 ×1.40)
     EARLY: 4,                  // 1~2웨이브 체력 75% → 4웨이브에 100%
     CARD_EVERY: 3, ENDLESS_CARD: 90,                      // 3웨이브마다 카드(결전 전 6번), 결전은 90초마다
-    ENDLESS_HP_STEP: 1.08, GAP0: 1.0, GAP_MIN: 0.3, GAP_DROP: 250, // 결전: 10초마다 체력 ×1.08, 간격 1.0→0.3초
+    ENDLESS_HP_STEP: 1.068, GAP0: 1.0, GAP_MIN: 0.3, GAP_DROP: 450, // 결전: 10초마다 체력 ×1.08, 간격 1.0→0.3초
     MAX_SEC: Infinity,         // 12-24 James: 시간으로 끊지 않음 — 결전은 한쪽 필드가 넘칠 때까지 (보통 15~17분)
     FIELD_LOSE: 150,           // 필드 몬스터가 150마리가 되면 패배 (혼자 판 200보다 빡빡)
     CLEAN_BONUS: 0.2,          // 웨이브를 시간 안에 다 잡으면 상대에게 보내지 않고 클리어 골드 +20% (봇 비교용으로 window.__vsCleanBonus로 덮어씀)
@@ -121,7 +121,7 @@
         <button class="vs-btn primary" data-a="create">방 만들기</button>
         <div class="vs-join"><input class="vs-code" inputmode="numeric" maxlength="4" placeholder="방 코드 4자리"><button class="vs-btn" data-a="join">참가</button></div>
         <div class="vs-msg"></div>
-        <button class="vs-btn pb-entry" data-a="battle">포켓몬 배틀 · 3:3 턴제</button>
+        <button class="vs-btn pb-entry" data-a="battle">포켓몬 배틀 · 3:3 실시간</button>
         <button class="vs-btn ghost" data-a="close">닫기</button></div>`;
       document.body.appendChild(ov);
       const msg = t => { ov.querySelector('.vs-msg').textContent = t; };

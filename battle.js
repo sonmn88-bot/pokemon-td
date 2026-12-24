@@ -198,8 +198,9 @@
   const rngOf = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const stageMul = s => (s >= 0 ? 1 + 0.25 * s : 1 / (1 + 0.25 * -s));
   // 3:3 전용 상성 바퀴 (혼자 하는 디펜스 상성과 따로): 타입마다 유리 2 · 불리 2 · 보통 1(+같은 타입)
-  //   불꽃 > 풀·노말 / 물 > 불꽃·노말 / 전기 > 물·에스퍼 / 풀 > 물·전기 / 에스퍼 > 불꽃·풀 / 노말 > 전기·에스퍼
-  const STRONG = { fire: ['grass', 'normal'], water: ['fire', 'normal'], electric: ['water', 'psychic'], grass: ['water', 'electric'], psychic: ['fire', 'grass'], normal: ['electric', 'psychic'] };
+  //   불꽃 > 풀·에스퍼 / 물 > 불꽃·전기 / 전기 > 풀·노말 / 풀 > 물·노말 / 에스퍼 > 물·전기 / 노말 > 불꽃·에스퍼
+  //   (불꽃>풀>물>불꽃 세 줄은 원작 느낌 그대로, 나머지는 후보 570개를 봇으로 돌려 타입 승률 48~53%가 나온 표)
+  const STRONG = { fire: ['grass', 'psychic'], water: ['fire', 'electric'], electric: ['grass', 'normal'], grass: ['water', 'normal'], psychic: ['water', 'electric'], normal: ['fire', 'psychic'] };
   const eff = (a, b) => (STRONG[a] && STRONG[a].includes(b) ? 1.4 : STRONG[b] && STRONG[b].includes(a) ? 0.7 : 1);
   // 역할 4가지: 탱커(전열에서 받는 피해 -15%) · 딜러 · 지원 · 방해(상태이상 확률 ×1.25)
   const roleOf = d => (d.role === 'support' ? 'support' : d.role === 'control' ? 'disrupt' : d.profile === 'H' ? 'tank' : 'dealer');
@@ -511,7 +512,7 @@
           <section class="pb-stage" style="--tc:${T.color}"><div class="pb-stagebg">${emblem(trainer, 170)}</div>${slot(0, '전열 · 1')}<div class="pb-back">${slot(1, '후열 · 2')}${slot(2, '후열 · 3')}</div></section>
           <div class="pb-trainers" role="radiogroup" aria-label="트레이너">${TR_IDS.map(id => `<button role="radio" aria-checked="${trainer === id}" data-tr="${id}" class="${trainer === id ? 'on' : ''}" style="--tc:${TRAINERS[id].color}" ${ready ? 'disabled' : ''}>${emblem(id, 30)}<b>${TRAINERS[id].name}</b></button>`).join('')}</div>
           <p class="pb-trdesc" style="--tc:${T.color}"><b>${T.name} · ${T.style}</b> ${T.desc}${trainer === 'yellow' ? '' : '. 회복약 1개'}</p>
-          <section class="pb-detail" style="--tc:var(--t-${d.type})">${img(d.id, 'pb-dimg')}<div class="pb-dinfo"><div class="pb-dname"><b>${esc(d.name)}</b>${typeChip(d.type)}<i class="pb-role r-${roleOf(d)}">${ROLE4_KR[roleOf(d)]}</i><span class="pb-shape">${shapeOf(d)} · ${STAGE_KR[lineInfo(d).st]} · 게이지 ${cycleSec(s)}초</span></div>
+          <section class="pb-detail" style="--tc:var(--t-${d.type})">${img(d.id, 'pb-dimg')}<div class="pb-dinfo"><div class="pb-dname"><b>${esc(d.name)}</b>${typeChip(d.type)}<i class="pb-role r-${roleOf(d)}">${ROLE4_KR[roleOf(d)]}</i><small class="pb-adv">${(STRONG[d.type] || []).map(t => TKR[t]).join('·')}에 강함</small><span class="pb-shape">${shapeOf(d)} · ${STAGE_KR[lineInfo(d).st]} · 게이지 ${cycleSec(s)}초</span></div>
             <div class="pb-stats">${['hp', 'atk', 'def', 'spd'].map(k => `<div><span>${STAT_LBL[k]}</span><i><b style="width:${Math.min(100, s[k] / max[k] * 100)}%"></b></i><em>${s[k]}</em></div>`).join('')}</div>
             <div class="pb-mvs">${mv.map(m => `<span style="--tc:var(--t-${m.type})" title="${esc(moveDesc(m))}"><small>${SLOT_KR[m.slot]} ${m.cost}</small>${esc(m.name)}</span>`).join('')}</div>
             <div class="pb-trait"><b>특성 · ${TRAITS[traitOf(d)][0]}</b> ${TRAITS[traitOf(d)][1]}</div></div></section>

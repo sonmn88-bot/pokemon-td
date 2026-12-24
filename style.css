@@ -3046,3 +3046,4 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
   .vs-lobby .vs-rule { font-size:10.5px; text-align:left; line-height:1.4; }
 }
 .vs-lobby .vs-box.cd { display:flex !important; width:min(300px, 80vw) !important; align-items:center; }
+.pb-adv { font-size:11px; color:#1f7a4a; font-weight:700; }
