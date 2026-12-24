@@ -669,7 +669,7 @@ function _createGachaTower(def, x, y, engine) {
     synergyBonus:0, buffRangeMul:muls.range, buffDmgMul:muls.dmg, _shopSpeedMul:muls.speed, target:null, masteryMul,
     flatDmg:(TYPE_FLAT_PER_TIER[def.grade]||2)*muls.flatTiers, // v28: 이미 산 타입강화 소급 적용
     _tempDmgMul:1, _pokecenterTimer:0, _auraDmgMul:1, // v27-29: 임시버프+오라 전용 필드 (영구곱연산 버그 수정)
-    get range(){ return (def.range+(this.synergyBonus*2))*Math.min(this.buffRangeMul, BUFF_CAPS.range)*(this._heroRangeMul||1)*(this._cardRng||1); },
+    get range(){ return (def.range+(this.synergyBonus*2))*Math.min(this.buffRangeMul, BUFF_CAPS.range)*(this._heroRangeMul||1)*(this._cardRng||1)*(this._vsFog||1); }, // _vsFog: 대전 '안개' 견제 (사거리 -20%)
     get damage(){
       const base = (def.damage+this.synergyBonus+(this.flatDmg||0))*Math.min(this.buffDmgMul, BUFF_CAPS.damage)*this.masteryMul*(this._tempDmgMul||1)*(this._auraDmgMul||1)*(this._heroDmgMul||1)*(this._divMul||1)*(1+((this.def&&this.def.hidden)?0.8:0.35)*(((this.def&&this.def._stack)||1)-1))*(this._cardDmg||1); // v3.2: 타입 다양성 · 각성 ★ · v3.5 카드
       const mul = window.typeEffectiveness ? window.typeEffectiveness(def.type, this.target && this.target.typeTag) : 1;

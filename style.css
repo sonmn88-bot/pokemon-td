@@ -2968,3 +2968,81 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
 }
 #vs-panel .vd-side small.vd-f { color:#d9e6ff; font-variant-numeric:tabular-nums; } #vs-panel .vd-side small.vd-f em { font-style:normal; opacity:.6; font-size:9px; }
 #vs-panel .vd-side small.vd-f.hot { color:#ff8a8a; }
+/* 대전 대기실: 견제 3장 고르기 */
+.vs-deck { display:flex; flex-wrap:wrap; align-items:center; gap:5px; justify-content:center; max-width:420px; margin:0 auto; }
+.vs-deck span { font-size:12px; color:#9aa3b2; width:100%; text-align:center; }
+.vs-deck button { min-height:36px; padding:0 10px; border-radius:10px; border:1.5px solid rgba(255,255,255,.14); background:#0d111d; color:#e8ecf5; font:700 12.5px var(--font-ui); }
+.vs-deck button.k-def { border-color:rgba(127,208,255,.4); } .vs-deck button.k-eco { border-color:rgba(255,211,77,.4); }
+.vs-deck button.on { border-color:#ffb35c; background:rgba(255,179,92,.2); color:#ffcf8f; }
+.vs-deck button:disabled:not(.on) { opacity:.4; }
+.vs-p .vs-dk { display:block; font-size:10.5px; color:#9aa3b2; font-style:normal; }
+/* 대전 대결 막대: 폰 가로에서 길·몬스터를 덮지 않게 위쪽 HUD 줄 빈자리(타이머와 오른쪽 버튼 사이)로 */
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  #vs-panel { top:calc(env(safe-area-inset-top,0px) + 5px); left:auto; right:calc(env(safe-area-inset-right,0px) + 170px); align-items:flex-end; gap:2px; }
+  #vs-panel .vs-duel { width:196px; padding:3px 6px; gap:4px; }
+  #vs-panel .vd-side img { width:20px; height:20px; } #vs-panel .vd-side { font-size:12px; gap:3px; }
+  #vs-panel .vd-sub { display:none; }
+  #vs-panel .vs-head { order:2; font-size:10px; padding:2px 7px; }
+  #vs-panel .vs-head:not(.sd):not(.cb) { display:none; }
+  #vs-panel .vs-inc { order:3; align-self:flex-end; font-size:10px; }
+}
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  /* 기술 창: 오른쪽 아래(상대 카드 줄 밑 빈자리)에 세로 3칸 → 경기장 안 내 포켓몬·상대 포켓몬 모두 안 가림 */
+  #pb-root .pb-tray { left:auto; right:calc(8px + env(safe-area-inset-right,0px)); width:146px; bottom:calc(8px + env(safe-area-inset-bottom,0)); padding:5px; }
+  #pb-root .pb-trayh { font-size:10.5px; padding:0 2px 4px; line-height:1.3; white-space:normal; }
+  #pb-root .pb-tray .pb-moves, #pb-root .pb-tray .pb-moves.one { grid-template-columns:1fr; gap:4px; }
+  #pb-root .pb-mv { padding:4px 6px; grid-template-columns:30px 1fr; column-gap:6px; }
+  #pb-root .pb-mvi { width:30px; height:30px; } #pb-root .pb-mvi svg { width:17px; height:17px; }
+  #pb-root .pb-mv b { font-size:11.5px; }
+  #pb-root .pb-fcards { gap:5px; } #pb-root .pb-fc { padding:3px 8px 4px; }
+}
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  #pb-root .pb-trayh { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:10px; padding-bottom:3px; }
+  #pb-root .pb-trayh b:not(.pb-tauntnote) { display:none; }
+  #pb-root .pb-mv { padding:3px 6px; } #pb-root .pb-tray { padding:4px 5px 5px; }
+}
+.pb-role { font-style:normal; font-weight:700; font-size:11px; padding:2px 8px; border-radius:20px; background:rgba(29,63,99,.1); color:#1d3f63; }
+.pb-role.r-tank { background:#dbe8ff; } .pb-role.r-support { background:#d8f5e3; } .pb-role.r-disrupt { background:#efe1ff; } .pb-role.r-dealer { background:#ffe3d6; }
+/* ===== 대전 창(메뉴·대기실·결과)도 첫 화면 분위기로: 풍경 배경 + 크림색 판 + 남색 테두리 + 금색 버튼 ===== */
+.vs-overlay { background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(20,50,30,.28)), url(assets/title/bg-land.webp) 50% 70%/cover no-repeat; backdrop-filter:none; }
+.vs-box { background:rgba(255,250,238,.95); border:3px solid #1d3f63; box-shadow:0 5px 0 #1d3f63, 0 14px 30px rgba(20,50,40,.3); color:#1d3f63; border-radius:22px; }
+.vs-title { color:#1d3f63; font-family:'LilitaOne', var(--font-ui); }
+.vs-sub, .vs-p b, .vs-p i, .vs-pick span, .vs-speed, .vs-deck span, .vs-p .vs-dk { color:#4a6a8a; }
+.vs-box input { background:#fffaf0; border:2.5px solid #1d3f63; color:#1d3f63; box-shadow:0 2px 0 #1d3f63; }
+.vs-box input::placeholder { color:#7a8ea6; }
+.vs-btn { background:#fffaf0; color:#1d3f63; border:2.5px solid #1d3f63; box-shadow:0 3px 0 #1d3f63; }
+.vs-btn.primary { background:linear-gradient(180deg,#fff3b0 0%,#ffd34d 45%,#ffab2e 100%); color:#1d3f63; border:3px solid #1d3f63; font-family:'LilitaOne', var(--font-ui); }
+.vs-btn.ghost { background:rgba(255,250,238,.6); box-shadow:none; color:#1d3f63; }
+.vs-btn.pb-entry { background:linear-gradient(180deg,#d8ecff,#a9cff7); color:#1d3f63; }
+.vs-code-big { color:#ff9a1f; -webkit-text-stroke:2px #1d3f63; paint-order:stroke fill; text-shadow:0 3px 0 #1d3f63; font-family:'LilitaOne', var(--font-ui); }
+.vs-p { background:#fffaf0; border:2px solid rgba(29,63,99,.35); } .vs-p span { color:#1d3f63; }
+.vs-p.ready { border-color:#22a06b; box-shadow:0 0 0 2px rgba(34,160,107,.25); } .vs-p.ready i { color:#1f8a5a; }
+.vs-pick button, .vs-speed button, .vs-deck button { background:#fffaf0; border:2px solid rgba(29,63,99,.35); color:#1d3f63; }
+.vs-pick button.on, .vs-speed button.on, .vs-deck button.on { border-color:#1d3f63; background:linear-gradient(180deg,#fff3b0,#ffd34d); color:#1d3f63; box-shadow:0 2px 0 #1d3f63; }
+.vs-deck button.k-def { border-style:dashed; } .vs-deck button.k-eco { border-style:dotted; }
+.vs-msg { color:#c8323f; } .vs-count { color:#ff9a1f; -webkit-text-stroke:3px #1d3f63; paint-order:stroke fill; }
+/* 대기실 폰 가로: 왼쪽 = 코드·두 사람, 오른쪽 = 내 고르기·준비 */
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  .vs-lobby .vs-box { width:min(800px, 96vw); grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr); grid-auto-flow:row dense; row-gap:6px; column-gap:14px; padding:10px 14px; align-items:start; }
+  .vs-lobby .vs-box > * { grid-column:1; }
+  .vs-lobby .vs-box > .vs-pick, .vs-lobby .vs-box > .vs-deck, .vs-lobby .vs-box > .vs-speed, .vs-lobby .vs-box > .vs-btn, .vs-lobby .vs-box > .vs-msg { grid-column:2; }
+  .vs-lobby .vs-box > .vs-title { font-size:18px; } .vs-lobby .vs-code-big { font-size:28px; letter-spacing:8px; }
+  .vs-lobby .vs-p { padding:5px 8px; gap:6px; flex-wrap:wrap; } .vs-lobby .vs-p span { flex:1 1 60px; font-size:13px; }
+  .vs-lobby .vs-p .vs-pk img, .vs-lobby .vs-p .vs-pk svg { width:22px; height:22px; }
+  .vs-lobby .vs-p .vs-dk { flex-basis:100%; text-align:left; }
+  .vs-lobby .vs-pick button { width:40px; height:40px; } .vs-lobby .vs-pick { justify-content:flex-start; }
+  .vs-lobby .vs-deck { justify-content:flex-start; max-width:none; } .vs-lobby .vs-deck span { width:auto; margin-right:4px; }
+  .vs-lobby .vs-deck button { min-height:32px; padding:0 8px; font-size:12px; }
+  .vs-lobby .vs-speed { justify-content:flex-start; } .vs-lobby .vs-speed button { height:32px; }
+  .vs-lobby .vs-btn { height:44px; } .vs-lobby .vs-box > small.vs-sub:last-of-type { font-size:11px; text-align:left; }
+}
+.vs-lcol, .vs-rcol { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.vs-acts { display:flex; gap:8px; } .vs-acts .vs-btn { flex:1; } .vs-acts .vs-btn.primary { flex:1.6; }
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  .vs-lobby .vs-box { display:grid !important; grid-template-columns:minmax(0,0.92fr) minmax(0,1.08fr); grid-auto-flow:row; align-items:start; column-gap:14px; row-gap:0; width:min(800px, 96vw); padding:10px 14px; }
+  .vs-lobby .vs-box > * { grid-column:auto !important; }
+  .vs-lobby .vs-lcol, .vs-lobby .vs-rcol { gap:6px; }
+  .vs-lobby .vs-rcol { justify-content:center; height:100%; }
+  .vs-lobby .vs-rule { font-size:10.5px; text-align:left; line-height:1.4; }
+}
+.vs-lobby .vs-box.cd { display:flex !important; width:min(300px, 80vw) !important; align-items:center; }

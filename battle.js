@@ -8,7 +8,7 @@
 // 3D 경기장은 arena3d.js (필요할 때만 불러옴)
 (function () {
   'use strict';
-  const TPS = 20, GK = 0.22, LIMIT = 300 * TPS, BUSY = 12, HB_MS = 5000, ITEM_CD = 8 * TPS;
+  const TPS = 20, GK = 0.22, LIMIT = 180 * TPS, BUSY = 12, HB_MS = 5000, ITEM_CD = 8 * TPS;
   const PROF = { H: { hp: 1.12, atk: 1.04, def: 1.1, spd: 0.86 }, N: { hp: 1, atk: 1, def: 1, spd: 1 }, F: { hp: 0.96, atk: 1.26, def: 0.96, spd: 1.3 } };
   const ROLE = { dealer: { atk: 1.12 }, aoe: {}, control: { def: 1.05, atk: 0.94 }, support: { hp: 1.12, def: 1.08, atk: 0.86 }, execute: { atk: 1.06, spd: 1.05 }, boss: { atk: 1.1, hp: 1.08 } };
   const TKR = { fire: '불꽃', water: '물', electric: '전기', grass: '풀', psychic: '에스퍼', normal: '노말' };
@@ -16,7 +16,7 @@
   const ST_KR = { burn: '화상', poison: '독', shock: '감전', freeze: '빙결', curse: '저주' };
   const STAT_KR = { atk: '공격', def: '방어', spd: '스피드' };
   // 트레이너 패시브 (CPU끼리 대량 대결로 승률 맞춤 — PokeBattle._engine으로 다시 확인)
-  const TP = { redCrit: 0.3, blueFirst: 2.0, greenRegen: 0.0008, yellowItems: 2, yellowDot: 0.6, rocketFx: 1.5, rocketSlow: 0.92 };
+  const TP = { redCrit: 0.3, blueFirst: 2.8, greenRegen: 0.004, yellowItems: 2, yellowDot: 0.6, rocketFx: 1.7, rocketSlow: 0.92 };
   const TRAINERS = {
     red:    { name: '레드',   color: '#e5484d', style: '공격형', desc: `모든 기술의 급소율 +${Math.round(TP.redCrit * 100)}%p` },
     blue:   { name: '블루',   color: '#3b82f6', style: '전략형', desc: `포켓몬마다 첫 공격 위력 +${Math.round((TP.blueFirst - 1) * 100)}%` },
@@ -29,7 +29,7 @@
   const BASIC = { fire: ['불씨 톡톡', '불꽃 펀치', '화염 박치기'], water: ['물방울 톡', '물대포', '파도 박치기'], electric: ['정전기 톡', '전기 충격', '번개 박치기'], grass: ['잎새 톡', '덩굴 채찍', '나무 박치기'], psychic: ['염동 톡', '사이코 충격', '염력 박치기'], normal: ['꼬리 톡', '몸통 박치기', '전력 돌진'] };
   const BVAR = [{ cost: 40, pow: 34, tag: '빠른' }, { cost: 50, pow: 40, tag: '보통' }, { cost: 60, pow: 47, tag: '묵직' }];
   const TYPEFX = { // 타입의 개성 (기본기·특수기 일부에 덧붙음)
-    fire: { st: 'burn', ch: 0.22 },        // 불꽃: 화상
+    fire: { st: 'burn', ch: 0.14 },        // 불꽃: 화상 (3:3 조정 0.22→0.14, 불꽃 승률 58%)
     water: { push: 16 },                    // 물: 상대 게이지 밀기
     electric: { st: 'shock', ch: 0.3 },     // 전기: 감전(상대 게이지 반속)
     grass: { drain: 0.3 },                  // 풀: 준 피해의 30% 회복
@@ -55,7 +55,7 @@
     stack: { name: '기 모으기 타격', power: 96, fx: { stack: 58 } },
     range: { name: '끊어치기', power: 70, fx: { push: 25, cut: true, snipe: true } },
   };
-  const BASIC_POW = 40, MAIN_POW = 95, DMG_K = 0.22, SPD_EXP = 0.3; // DMG_K: 판 길이 / SPD_EXP: 빠를수록 한 방 약하게
+  const BASIC_POW = 40, MAIN_POW = 95, DMG_K = 0.165, SPD_EXP = 0.3; // DMG_K: 판 길이 / SPD_EXP: 빠를수록 한 방 약하게
 
   // ---------- 데이터 ----------
   const roster = () => Object.values(window.GachaTowerDefs || {}).filter(d => d.no >= 1 && d.no <= 151).sort((a, b) => a.no - b.no);
@@ -197,19 +197,27 @@
   // ---------- 규칙 엔진 (결정적: 같은 시드·같은 입력 틱 → 같은 결과) ----------
   const rngOf = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const stageMul = s => (s >= 0 ? 1 + 0.25 * s : 1 / (1 + 0.25 * -s));
-  const eff = (a, b) => (window.typeEffectiveness ? typeEffectiveness(a, b) : 1);
+  // 3:3 전용 상성 바퀴 (혼자 하는 디펜스 상성과 따로): 타입마다 유리 2 · 불리 2 · 보통 1(+같은 타입)
+  //   불꽃 > 풀·노말 / 물 > 불꽃·노말 / 전기 > 물·에스퍼 / 풀 > 물·전기 / 에스퍼 > 불꽃·풀 / 노말 > 전기·에스퍼
+  const STRONG = { fire: ['grass', 'normal'], water: ['fire', 'normal'], electric: ['water', 'psychic'], grass: ['water', 'electric'], psychic: ['fire', 'grass'], normal: ['electric', 'psychic'] };
+  const eff = (a, b) => (STRONG[a] && STRONG[a].includes(b) ? 1.4 : STRONG[b] && STRONG[b].includes(a) ? 0.7 : 1);
+  // 역할 4가지: 탱커(전열에서 받는 피해 -15%) · 딜러 · 지원 · 방해(상태이상 확률 ×1.25)
+  const roleOf = d => (d.role === 'support' ? 'support' : d.role === 'control' ? 'disrupt' : d.profile === 'H' ? 'tank' : 'dealer');
+  const ROLE4_KR = { tank: '탱커', dealer: '딜러', support: '지원', disrupt: '방해' };
+  const TYPE_TUNE = { fire: 0.92, water: 0.96, grass: 1.03, electric: 1.03 }; // 타입 승률 47~53%로 맞추는 작은 보정 (공격 ×값, 체력 ×(2-값)) — 봇 3,000판 기준
+  const COMBO = { win: 2 * TPS, mul: 1.2 }; // 연계: 2초 안에 다른 아군이 같은 상대를 치면 +20%
   const foeOf = s => (s === 'p1' ? 'p2' : 'p1');
   function mkUnit(id, i, R) {
-    const d = GachaTowerDefs[id], s = statsOf(d);
+    const d = GachaTowerDefs[id], s0 = statsOf(d), tt = TYPE_TUNE[d.type] || 1, s = { ...s0, atk: Math.round(s0.atk * tt), hp: Math.round(s0.hp * (2 - tt)) };
     return { id, name: d.name, type: d.type, s, maxHp: s.hp, hp: s.hp, g: 10 + Math.floor(R() * 20), row: i === 0 ? 0 : 1, i, st: null, stT: 0, slowT: 0, tauntT: 0, busy: 0,
-      stg: { atk: 0, def: 0, spd: 0 }, moves: movesOf(d), first: true, stack: 0, trait: traitOf(d), sh: 0, over: 0, haste: 0, endured: false };
+      stg: { atk: 0, def: 0, spd: 0 }, moves: movesOf(d), role4: roleOf(d), lastHit: null, first: true, stack: 0, trait: traitOf(d), sh: 0, over: 0, haste: 0, endured: false };
   }
   function newState(p1, p2, seed) {
     const R = rngOf(seed ^ 0xabc);
     const side = p => { const syn = synergyOf(p.team || []);
       const units = (p.team || []).map((id, i) => { const u = mkUnit(id, i, R); u.s = { ...u.s, atk: Math.round(u.s.atk * (syn.atk[u.type] || 1)) }; u.maxHp = u.hp = Math.round(u.s.hp * syn.hp); return u; });
       return { name: p.name || '트레이너', trainer: TRAINERS[p.trainer] ? p.trainer : 'red', items: p.trainer === 'yellow' ? TP.yellowItems : 1, itemCd: 0, units, syn: syn.chips }; };
-    const st = { t: 0, seed, side: { p1: side(p1), p2: side(p2) }, winner: null, why: '' };
+    const st = { t: 0, seed, side: { p1: side(p1), p2: side(p2) }, winner: null, why: '', combo: 0 };
     for (const s of ['p1', 'p2']) for (const u of st.side[s].units) { // 시작 효과 특성
       if (u.trait === 'guardian') u.sh = Math.round(u.maxHp * 0.22);
       if (u.trait === 'firststrike') u.g = Math.max(u.g, 65);
@@ -246,7 +254,7 @@
         if (u.st && --u.stT <= 0) { ev.push({ k: 'cure', s, i: u.i, st: u.st }); u.st = null; }
         if (st.t % TPS === 0) {
           if (u.st === 'burn' || u.st === 'poison') { const d = Math.max(1, Math.round(u.maxHp * (u.st === 'burn' ? 0.02 : 0.03) * (sd.trainer === 'yellow' ? TP.yellowDot : 1) * (u.trait === 'resist' ? 0.5 : 1))); u.hp = Math.max(0, u.hp - d); ev.push({ k: 'dot', s, i: u.i, amt: d, st: u.st }); if (u.hp <= 0) { ev.push({ k: 'faint', s, i: u.i }); onDeath(st, ev, rngOf((st.seed + st.t * 31) >>> 0), u, s, null); } }
-          if (u.hp > 0 && sd.trainer === 'green' && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + Math.max(1, healAmt(u, Math.round(u.maxHp * TP.greenRegen))));
+          if (u.hp > 0 && sd.trainer === 'green' && u.hp < u.maxHp) { u.rg = (u.rg || 0) + u.maxHp * TP.greenRegen * (u.st === 'curse' ? 0.5 : 1); const n = Math.floor(u.rg); if (n > 0) { u.rg -= n; u.hp = Math.min(u.maxHp, u.hp + n); } } // 소수점을 모아서 회복 (예전엔 최소 1이라 설명 0.08%보다 8배 셌음)
           if (u.hp > 0 && u.trait === 'regen' && u.hp < u.maxHp * 0.6) u.hp = Math.min(u.maxHp, u.hp + Math.max(1, healAmt(u, Math.round(u.maxHp * 0.006))));
         }
       }
@@ -285,7 +293,7 @@
     const ST_DUR = { freeze: 3, shock: 5, burn: 8, poison: 8, curse: 7 };
     function putStatus(t, side, k, spread = true) { // 상태이상을 거는 공통 함수: 저항·거울·전염 특성 반영
       if (t.st || t.hp <= 0) return false;
-      if ((k === 'burn' || k === 'freeze') && t.type === 'fire') return false; if (k === 'shock' && t.type === 'electric') return false;
+      if (k === 'burn' && t.type === 'fire') return false; // 3:3 조정: 불꽃은 화상만 면역 (빙결 면역 빼서 불꽃 타입 승률 57%→) if (k === 'shock' && t.type === 'electric') return false;
       if (t.trait === 'resist' && R() < 0.6) { ev.push({ k: 'trait', s: side, i: t.i, text: '저항!' }); return false; }
       if (t.trait === 'mirror' && R() < 0.35 && !me.st && me.hp > 0 && side !== s) { ev.push({ k: 'trait', s: side, i: t.i, text: '거울!' }); return putStatus(me, s, k, false); }
       t.st = k; t.stT = (ST_DUR[k] || 6) * TPS; ev.push({ k: 'status', s: side, i: t.i, st: k });
@@ -293,7 +301,7 @@
       return true;
     }
     function hitFx(t, side) {
-      if (fx.st && R() < fx.ch * (sd.trainer === 'rocket' ? TP.rocketFx : 1)) putStatus(t, side, fx.st);
+      if (fx.st && R() < fx.ch * (sd.trainer === 'rocket' ? TP.rocketFx : 1) * (me.role4 === 'disrupt' ? 1.25 : 1)) putStatus(t, side, fx.st);
       if (me.trait === 'cursemaster' && side !== s && !t.st && t.hp > 0 && R() < 0.25) putStatus(t, side, 'curse');
       if (fx.slow) { t.slowT = fx.slow * TPS; ev.push({ k: 'slow', s: side, i: t.i }); }
       if (fx.push) { const cut = fx.cut && t.g >= 85; t.g = Math.max(0, t.g - (cut ? 45 : fx.push)); ev.push({ k: 'push', s: side, i: t.i, cut }); for (const al of alive(sd)) if (al.trait === 'tempo') { al.g = Math.min(100, al.g + 10); ev.push({ k: 'boost', s, i: al.i }); } }
@@ -334,6 +342,10 @@
           if (me.trait === 'berserk') tm *= 1 + Math.min(0.25, (1 - me.hp / me.maxHp) * 0.25);
           if (me.over) tm *= 1 + me.over;
           if (t.trait === 'vanguard' && t.row === 0) tm *= 0.85;
+          if (t.role4 === 'tank' && t.row === 0) tm *= 0.85;
+          const combo = m.slot !== 'basic' && t.lastHit && t.lastHit.s === s && t.lastHit.i !== me.i && st.t - t.lastHit.t <= COMBO.win; // 주력기·특수기로 이어 칠 때만
+          if (combo) { tm *= COMBO.mul; if (h === 0) { st.combo++; ev.push({ k: 'combo', s: f, i: t.i }); } }
+          t.lastHit = { s, i: me.i, t: st.t };
           if (t.row === 1 && F.units[0].hp > 0 && F.units[0].trait === 'bodyguard') tm *= 0.9;
           if (t.st === 'curse') tm *= 1.2;
           let dmg = p * (atk / def) * DMG_K * stab * e * cover * spdComp * tm * (crit ? 1.5 : 1) * (tr === 'blue' && me.first ? TP.blueFirst : 1) * (0.9 + R() * 0.1);
@@ -499,7 +511,7 @@
           <section class="pb-stage" style="--tc:${T.color}"><div class="pb-stagebg">${emblem(trainer, 170)}</div>${slot(0, '전열 · 1')}<div class="pb-back">${slot(1, '후열 · 2')}${slot(2, '후열 · 3')}</div></section>
           <div class="pb-trainers" role="radiogroup" aria-label="트레이너">${TR_IDS.map(id => `<button role="radio" aria-checked="${trainer === id}" data-tr="${id}" class="${trainer === id ? 'on' : ''}" style="--tc:${TRAINERS[id].color}" ${ready ? 'disabled' : ''}>${emblem(id, 30)}<b>${TRAINERS[id].name}</b></button>`).join('')}</div>
           <p class="pb-trdesc" style="--tc:${T.color}"><b>${T.name} · ${T.style}</b> ${T.desc}${trainer === 'yellow' ? '' : '. 회복약 1개'}</p>
-          <section class="pb-detail" style="--tc:var(--t-${d.type})">${img(d.id, 'pb-dimg')}<div class="pb-dinfo"><div class="pb-dname"><b>${esc(d.name)}</b>${typeChip(d.type)}<span class="pb-shape">${shapeOf(d)} · ${STAGE_KR[lineInfo(d).st]} · 게이지 ${cycleSec(s)}초</span></div>
+          <section class="pb-detail" style="--tc:var(--t-${d.type})">${img(d.id, 'pb-dimg')}<div class="pb-dinfo"><div class="pb-dname"><b>${esc(d.name)}</b>${typeChip(d.type)}<i class="pb-role r-${roleOf(d)}">${ROLE4_KR[roleOf(d)]}</i><span class="pb-shape">${shapeOf(d)} · ${STAGE_KR[lineInfo(d).st]} · 게이지 ${cycleSec(s)}초</span></div>
             <div class="pb-stats">${['hp', 'atk', 'def', 'spd'].map(k => `<div><span>${STAT_LBL[k]}</span><i><b style="width:${Math.min(100, s[k] / max[k] * 100)}%"></b></i><em>${s[k]}</em></div>`).join('')}</div>
             <div class="pb-mvs">${mv.map(m => `<span style="--tc:var(--t-${m.type})" title="${esc(moveDesc(m))}"><small>${SLOT_KR[m.slot]} ${m.cost}</small>${esc(m.name)}</span>`).join('')}</div>
             <div class="pb-trait"><b>특성 · ${TRAITS[traitOf(d)][0]}</b> ${TRAITS[traitOf(d)][1]}</div></div></section>
@@ -775,5 +787,5 @@
     while (!st.winner) { const R = rngOf((seed + st.t * 7919) >>> 0); for (const a of cpuThink(st, 'p1', lv1, R, mem)) apply(st, a, ev); for (const a of cpuThink(st, 'p2', lv2, R, mem)) apply(st, a, ev); tick(st, ev); ev.length = 0; }
     return st;
   }
-  PB._engine = { TP, TRAINERS, STAGE, lineInfo, traitOf, TRAITS, synergyOf, TPS, statsOf, movesOf, newState, apply, tick, cpuThink, cpuTeam, rngOf, roster, simulate, cycleSec };
+  PB._engine = { roleOf, eff, STRONG, TYPE_TUNE, TP, TRAINERS, STAGE, lineInfo, traitOf, TRAITS, synergyOf, TPS, statsOf, movesOf, newState, apply, tick, cpuThink, cpuTeam, rngOf, roster, simulate, cycleSec };
 })();

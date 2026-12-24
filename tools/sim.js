@@ -73,7 +73,9 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   const VSS = { sent: {}, spent: 0 };
   const vsBot = () => { // 대전 견제: 골드가 넉넉하면 쿨이 끝난 견제를 삼 (미니보스 > 엘리트 > 몬스터 > 광폭화)
     if (!VS.active || VS.ended) return;
-    for (const key of (P.vsSend || ['vs_boss', 'vs_elite', 'vs_small', 'vs_haste'])) {
+    // v3 견제 덱: 대기실에서 고른 3장만 상점에 있음. 방어(방벽·반사)는 켜 둔 게 없을 때만, 투자는 초중반(결전 전)만
+    for (const key of (P.vsSend || (VS.deck || []).map(k => 'vs_' + k))) {
+      if ((key === 'vs_shield' && VS._shieldOn) || (key === 'vs_reflect' && VS._reflectOn) || (key === 'vs_invest' && VS._endOn)) continue;
       const it = window.ShopItems.find(x => x.key === key); if (!it || it.limitFn().used) continue;
       const c = it.costFn(); if (e.gold < c * (P.vsReserve || 3)) continue;
       if (e.spendGold(c)) { it.buy(); VSS.sent[key] = (VSS.sent[key] || 0) + 1; VSS.spent += c; }
@@ -233,11 +235,12 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   const DT = 1 / 30; let t = 0, lastBot = 0; const trace = [];
   const t0 = performance.now();
   let lastVs = 0, lastTick = 0, lastSync = 0;
-  while (!over && (VSM ? !VS.ended && t < VS.MATCH.MAX_SEC + 300 : e.currentWave < maxWave) && t < 60 * 60 * 8) { // 게임시간 8시간 상한
+  while (!over && (VSM ? !VS.ended && t < 40 * 60 : e.currentWave < maxWave) && t < 60 * 60 * 8) { // 게임시간 8시간 상한
     simT = t;
     if (VSM) {
       if (t - lastVs >= 0.38) { lastVs = t; const r0 = e.running; e.running = true; try { VS._spawnPending(); VS._clock(); } catch (err) { console.error('vs', err.message); } e.running = r0; }
       if (t - lastTick >= 2) { lastTick = t; try { VS._tick(); vsBot(); } catch (err) { console.error('vstick', err.message); } }
+      if (VSS.k12 == null && (VS._el || 0) >= 720) VSS.k12 = VS.kills;
       if (t - lastSync >= 1) { lastSync = t; await window.__vsSync(VSM.side, t); }
     }
     if (e.state === 'idle') { if (window.__SIMLOG) console.log('idle', e.currentWave, 'pw', Math.round(e.pw||e.currentWave), 't', Math.round(t), 'field', e.enemies.length, 'gold', Math.round(e.gold), 'earned', Math.round(window.__earned||0), 'towers', e.towers.length, 'boss', (e.enemies.filter(x=>x.isBoss||x._summoned).length), 'king', (k=>k?Math.round(k.hp)+'/'+k.maxHp+(k._hidden?'H':'')+(k._spawnGraceTimer>0?'G':''):'-')(e.enemies.find(x=>x._isKing&&!x.dead)), 'bossHp', e.enemies.filter(x=>x.isBoss).map(x=>Math.round(x.hp/1000)+'k').join(','), 'kingDown', !!window.__kingDown); (ST.lvAt = ST.lvAt || []).push(e.heroes && e.heroes[0] ? e.heroes[0].level : 0); trace.push([e.currentWave, Math.round(e.gold), e.towers.length, (app._inventory || []).length, e.enemies.length, document.querySelectorAll('.skin-picker,.card-overlay,.evo-overlay,[class*=overlay]').length, Math.round(window.__earned || 0), Math.round(e.towers.reduce((a, t) => a + tdps(t), 0)), Math.round(t)]); /* 6~8: 누적 번 골드·타워 DPS 합(어림)·경과초 (tools/balance-table.js가 씀) */ if (!VSM) app.sendWave(); }
@@ -247,7 +250,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   }
   e.onGameOver = prevGO;
   if (VSM) { window.__vsDone && window.__vsDone(VSM.side); }
-  const vsOut = VSM ? { side: VSM.side, room: (VS.room && { winner: VS.room.winner, why: VS.room.why, st: VS.room.st }), el: Math.round(VS._el || 0), endT: Math.round(VS._endT || 0), kills: VS.kills, field: e.enemies.length, sent: VSS.sent, spent: VSS.spent, comeback: VS._comeback, cards: Object.keys(e._cards || {}).join(',') } : null;
+  const vsOut = VSM ? { side: VSM.side, room: (VS.room && { winner: VS.room.winner, why: VS.room.why, st: VS.room.st }), el: Math.round(VS._el || 0), endT: Math.round(VS._endT || 0), kills: VS.kills, field: e.enemies.length, sent: VSS.sent, spent: VSS.spent, comeback: VS._comeback, k12: VSS.k12, cbOn: (VS.stats && VS.stats.cbOn) || 0, endOn: !!VS._endOn, endT2: Math.round(VS._endT || 0), clean: (VS.stats && VS.stats.clean) || 0, deck: (VS.deck || []).join(','), cards: Object.keys(e._cards || {}).join(',') } : null;
   const ds = e._dmgStats || {}, tot = Object.values(ds).reduce((a, r) => a + r.dmg, 0) || 1;
   const top = Object.entries(ds).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, 3).map(([k, r]) => [k, Math.round(r.dmg / tot * 100)]);
   const H0 = e.heroes && e.heroes[0];
@@ -272,21 +275,24 @@ async function runVs(url, errs) {
     const flush = () => { waiters = waiters.filter(w => { if (prog[w.o] >= w.t) { w.r(); return false; } return true; }); };
     const sync = (side, t) => { prog[side] = t; flush(); const o = side === 'p1' ? 'p2' : 'p1'; return prog[o] >= t ? Promise.resolve() : new Promise(r => waiters.push({ o, t, r })); };
     const done = side => { prog[side] = Infinity; flush(); };
-    const code = String(1000 + i), seed = (Math.random() * 1e9) >>> 0, VER = 2;
-    const pl = h => ({ name: h, ready: true, hb: 1.7e12, hero: h, starter: 'charmander', ver: VER });
-    await net.create(code, { code, ver: VER, state: 'playing', startAt: 0, winner: null, seed, speed: 1, p1: pl(pairs[0]), p2: pl(pairs[1] || pairs[0]), st: {}, send: { p1: {}, p2: {} } });
+    const code = String(1000 + i), seed = (Math.random() * 1e9) >>> 0, VER = 3;
+    const ALL = ['small', 'elite', 'boss', 'haste', 'fog', 'shield', 'reflect', 'invest'], randDeck = () => { const a = ALL.slice(); for (let j = a.length - 1; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [a[j], a[r]] = [a[r], a[j]]; } return a.slice(0, 3).join(','); };
+    const HP = (process.env.SIM_VS_HEROES || '').includes('random') ? null : pairs;
+    const H3 = ['pikachu', 'togepi', 'eevee'], hA = HP ? pairs[0] : H3[Math.floor(Math.random() * 3)], hB = HP ? (pairs[1] || pairs[0]) : H3[Math.floor(Math.random() * 3)];
+    const pl = h => ({ name: h, ready: true, hb: 1.7e12, hero: h, starter: 'charmander', deck: process.env.SIM_DECK || randDeck(), ver: VER });
+    await net.create(code, { code, ver: VER, state: 'playing', startAt: 0, winner: null, seed, speed: 1, p1: pl(hA), p2: pl(hB), st: {}, send: { p1: {}, p2: {} } });
     const run = async side => {
       const pg = await require('./jsdom-page.js').newPage(url, x => { if (!/CSS stylesheet/.test(x)) errs.push(side + ' ' + String(x)); });
-      pg.window.__vsNet = net; pg.window.__vsSync = sync; pg.window.__vsDone = done;
+      pg.window.__vsNet = net; pg.window.__vsSync = sync; pg.window.__vsDone = done; if (process.env.SIM_CLEAN != null) pg.window.__vsCleanBonus = +process.env.SIM_CLEAN;
       await pg.evaluate(() => { localStorage.setItem('pokemontd_audio', '{"sfx":false,"bgm":false}'); });
-      const hero = side === 'p1' ? pairs[0] : (pairs[1] || pairs[0]);
+      const hero = side === 'p1' ? hA : hB;
       const strat = Object.assign({}, JSON.parse(process.env.SIM_STRAT || '{}'), JSON.parse(process.env['SIM_STRAT_' + side.toUpperCase()] || '{}'), { vs: { side, code } });
       try { return await pg.evaluate(RUN_IN_PAGE, { hero, maxWave: 999, STRAT: strat }); } finally { done(side); }
     };
     const [a, b] = await Promise.all([run('p1'), run('p2')]);
     const room = docs[code] || {};
     const r = { winner: room.winner, why: room.why, minutes: +(Math.max(a.vs.el, b.vs.el) / 60).toFixed(1), endless: Math.max(a.vs.endT, b.vs.endT),
-      p1: { hero: pairs[0], kills: a.vs.kills, field: a.vs.field, sent: a.vs.sent, spent: a.vs.spent, wave: a.wave, lv: a.heroLv, cards: a.vs.cards }, p2: { hero: pairs[1] || pairs[0], kills: b.vs.kills, field: b.vs.field, sent: b.vs.sent, spent: b.vs.spent, wave: b.wave, lv: b.heroLv, cards: b.vs.cards },
+      p1: { hero: hA, kills: a.vs.kills, k12: a.vs.k12, cbOn: a.vs.cbOn, clean: a.vs.clean, deck: a.vs.deck, field: a.vs.field, sent: a.vs.sent, spent: a.vs.spent, wave: a.wave, lv: a.heroLv }, p2: { hero: hB, kills: b.vs.kills, k12: b.vs.k12, cbOn: b.vs.cbOn, clean: b.vs.clean, deck: b.vs.deck, field: b.vs.field, sent: b.vs.sent, spent: b.vs.spent, wave: b.wave, lv: b.heroLv }, clean: process.env.SIM_CLEAN != null ? +process.env.SIM_CLEAN : 0.2,
       errLog: [].concat(a.errLog || [], b.errLog || []) };
     results.push(r); console.log(JSON.stringify(r));
   }
