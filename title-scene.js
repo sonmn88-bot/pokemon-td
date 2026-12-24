@@ -63,7 +63,7 @@
         Object.assign(p.el.style, { left: (x - s / 2) + 'px', top: (y - s) + 'px', width: s + 'px', height: s + 'px' });
         p.base = { x, y, s };
       });
-      walker.hz = (oy + (c.horizonY ?? 0.64) * dh) / H; walker.y = oy + (c.walkY ?? 0.86) * dh; walker.s = unit * (c.walkS ?? 0.13); walker.W = W;
+      walker.zy = c.walkY ?? 0.86; walker.hz = (oy + (c.horizonY ?? 0.64) * dh) / H; walker.y = oy + (c.walkY ?? 0.86) * dh; walker.s = unit * (c.walkS ?? 0.13); walker.W = W;
       shade.width = Math.round(W / 2); shade.height = Math.round(H / 2);
     }
     function makePk(c) {
@@ -72,15 +72,19 @@
         // 풍경에 붙게: 발밑 그림자(빛이 왼쪽 위라 오른쪽 아래로), 발끝은 풀에 살짝 묻힘, 색감은 풍경 쪽으로, 멀수록 흐리게
         const el = document.createElement('div'); el.className = 'ts-pk idle-' + (d.idle || IDLES[i % IDLES.length]);
         const far = Math.max(0, Math.min(1, (0.88 - d.y) / 0.18)); el.style.setProperty('--far', far.toFixed(2));
-        el.innerHTML = '<i class="ts-shadow"></i><img alt="" src="assets/towers/' + d.id + '.png"' + (d.flip ? ' class="flip"' : '') + '>';
-        el.style.animationDelay = (-i * 0.53).toFixed(2) + 's'; el.querySelector('img').style.animationDelay = (-i * 0.71).toFixed(2) + 's';
+        el.innerHTML = '<i class="ts-shadow"></i><img alt="" onerror="this.parentNode.style.display=\'none\'" src="assets/towers/' + d.id + '.png"' + (d.flip ? ' class="flip"' : '') + '>';
+        el.style.zIndex = Math.round(d.y * 100); el.style.animationDelay = (-i * 0.53).toFixed(2) + 's'; el.querySelector('img').style.animationDelay = (-i * 0.71).toFixed(2) + 's';
         stage.appendChild(el); pk.push({ el, d });
       });
-      walker.el = document.createElement('img'); walker.el.className = 'ts-walk'; walker.el.alt = '';
-      walker.el.src = 'assets/towers/' + (c.walker || 'pikachu') + '.png'; stage.appendChild(walker.el);
+      // 지나가는 포켓몬: 그림을 먼저 다 받아 확인한 뒤에만 붙임 (못 받으면 아이폰이 '?' 깨진 그림 표시를 띄우므로 아예 안 붙임)
+      walker.el = null; const src = 'assets/towers/' + (c.walker || 'pikachu') + '.png', pre = new Image(), tag = ++walker.gen;
+      const ok = () => { if (tag !== walker.gen || !pre.naturalWidth) return; const im = document.createElement('img'); im.className = 'ts-walk'; im.alt = ''; im.width = im.height = 64; im.src = pre.src; stage.appendChild(im); walker.el = im; };
+      pre.onload = () => (pre.decode ? pre.decode().catch(() => {}) : Promise.resolve()).then(ok);
+      pre.onerror = () => { if (!pre.dataset.retry) { pre.dataset.retry = 1; pre.src = src + '?r=' + Date.now(); } };
+      pre.src = src;
     }
     const IDLES = ['breathe', 'sway', 'hop', 'look', 'breathe2'];
-    const walker = { el: null, t: -1, next: 2.2, y: 0, s: 40, W: 800 };
+    const walker = { el: null, gen: 0, t: -1, next: 2.2, y: 0, s: 40, W: 800 };
 
     // 꽃잎·반딧불·구름 그림자 (작은 점과 흐린 얼룩만, 그림은 그리지 않음)
     const ctx = shade.getContext('2d');
@@ -148,13 +152,15 @@
           walker.t += dt / 5.5; const u = walker.t, s = walker.s;
           const x = walker.dir > 0 ? -s + u * (walker.W + 2 * s) : walker.W + s - u * (walker.W + 2 * s);
           const hop = Math.abs(Math.sin(u * 44)) * s * 0.12;
-          walker.el.style.cssText = `opacity:1;width:${s}px;height:${s}px;transform:translate3d(${x - s / 2}px,${walker.y - s - hop}px,0) scaleX(${walker.dir > 0 ? 1 : -1})`;
+          walker.el.style.cssText = `z-index:${Math.round((walker.zy || 0.88) * 100)};opacity:1;width:${s}px;height:${s}px;transform:translate3d(${x - s / 2}px,${walker.y - s - hop}px,0) scaleX(${walker.dir > 0 ? 1 : -1})`;
           if (u >= 1) { walker.t = -1; walker.next = 7 + Math.random() * 6; }
         }
       }
     }
     let req = 0;
-    const kick = () => { if (!req && scr.classList.contains('active')) { last = performance.now(); req = requestAnimationFrame(loop); } };
+    // 첫 화면 음악: 소리는 첫 터치 뒤에만 나옴(브라우저 규칙). 여기선 '틀고 싶다'만 걸어 두면 audio.js가 첫 터치 때 재생
+    const music = () => { const B = window.GameAudio && GameAudio.bgm; if (B && scr.classList.contains('active') && !B._want) B.start('title'); };
+    const kick = () => { music(); if (!req && scr.classList.contains('active')) { last = performance.now(); req = requestAnimationFrame(loop); } };
     layout(); kick();
     addEventListener('resize', () => { layout(); });
     new MutationObserver(kick).observe(scr, { attributes: true, attributeFilter: ['class'] });

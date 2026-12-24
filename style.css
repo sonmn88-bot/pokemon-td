@@ -2598,3 +2598,38 @@ html.ui7 #boss-summon-bar .bs-fold { color:var(--cream) !important; }
 #title-screen.scene .title-start-btn { border:3px solid #1d3f63 !important; box-shadow:inset 0 2px 0 rgba(255,255,255,.5), inset 0 -3px 0 rgba(10,70,25,.35), 0 5px 0 #1d3f63, 0 10px 18px rgba(10,40,30,.4) !important;
   font-family:'LilitaOne', var(--font-ui); text-shadow:0 2px 0 #1d6b2b, -1px -1px 0 #1d6b2b, 1px -1px 0 #1d6b2b !important; letter-spacing:.04em; }
 @media (max-height: 500px) and (orientation: landscape) { #title-screen.scene .title-content { padding-top:max(3vh,8px); } #title-screen.scene .title-tagline { margin-top:2px; } }
+
+/* v8 폰 가로(높이 500 이하) 1차 손보기: 아래 바를 낮고 가로형 버튼으로(전투 화면 더 넓게), 노치·둥근 모서리 피해 좌우 여백,
+   왼쪽 위 훈련소·그물망 버튼을 44px로(작아서 잘 안 눌렸음), 강화·상점 창은 두 줄 촘촘히(한 화면에 2칸 → 8칸 이상) */
+:root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  :root { --bar-gap: max(4px, env(safe-area-inset-bottom, 0px)) !important; --bar-h: calc(50px + var(--bar-gap)) !important; }
+  html.ui7 #game-screen #hud-top { padding-left: calc(6px + var(--sl)) !important; padding-right: calc(6px + var(--sr)) !important; }
+  html.ui7 #game-screen #tower-bar { height: var(--bar-h) !important; padding: 3px calc(8px + var(--sr)) var(--bar-gap) calc(8px + var(--sl)) !important; align-items: center !important; gap: 6px !important; }
+  html.ui7 #game-screen .tower-btn { flex-direction: row !important; width: auto !important; min-width: 0 !important; height: 44px !important; min-height: 44px !important;
+    padding: 0 10px 0 5px !important; gap: 5px !important; }
+  html.ui7 #game-screen .gacha-btn.pull-main { width: auto !important; }
+  html.ui7 #game-screen .pull-more { height: 44px !important; align-self: center !important; }
+  html.ui7 #game-screen .tower-btn-emoji { width: 32px !important; height: 32px !important; }
+  html.ui7 #game-screen .tower-btn-emoji img { width: 26px !important; height: 26px !important; }
+  html.ui7 #game-screen .tower-btn-name { font-size: 12px !important; white-space: nowrap; }
+  html.ui7 #game-screen .tower-btn-cost { font-size: 11px !important; white-space: nowrap; margin-top: 0 !important; }
+  html.ui7 #game-screen #spell-bar { left: calc(6px + var(--sl)) !important; gap: 6px !important; }
+  html.ui7 #game-screen .spell-btn { min-height: 44px !important; padding: 0 12px 0 8px !important; }
+  html.ui7 #game-screen #btn-wave, html.ui7 #game-screen #hero-skill-bar { margin-right: var(--sr); }
+  html.ui7 #game-screen #boss-summon-bar { margin-left: var(--sl); }
+  #upgrade-sheet { width: min(470px, 56vw) !important; right: var(--sr) !important; padding: 4px 8px 8px !important; }
+  #upgrade-sheet .us-head { font-size: 13px !important; padding: 2px 0 4px !important; min-height: 0 !important; }
+  #upgrade-sheet .us-close { width: 36px !important; height: 36px !important; }
+  #upgrade-sheet .us-label { margin: 4px 0 4px !important; font-size: 11px !important; }
+  #upgrade-sheet .us-grid { grid-template-columns: 1fr 1fr !important; gap: 5px !important; }
+  #upgrade-sheet .us-card { padding: 5px 8px !important; gap: 0 6px !important; min-height: 44px; border-radius: 10px !important; }
+  #upgrade-sheet .us-card b { font-size: 12px !important; }
+  #upgrade-sheet .us-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px !important; grid-column: 1 !important; grid-row: 2; }
+  #upgrade-sheet .us-card > b { grid-column: 1 !important; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #upgrade-sheet .us-cost { grid-column: 2; grid-row: 1; align-self: center !important; }
+  #upgrade-sheet .us-meta { grid-column: 2; grid-row: 2; align-self: center !important; white-space: nowrap; }
+  #upgrade-sheet .us-head { background: transparent !important; position: static !important; }
+  #upgrade-sheet .us-head > span { display: flex; align-items: center; gap: 4px; }
+  body:has(#upgrade-sheet.open) #announce-stack { left: calc((100% - min(470px, 56vw)) / 2) !important; width: min(300px, calc(44vw - 16px)) !important; }
+}

@@ -852,7 +852,9 @@ class Hero {
       }
       ctx.restore();
 
-      const drawSize = this._gmaxTimer > 0 ? 66 : this._formImg ? 54 : 46;
+      const _base = this._gmaxTimer > 0 ? 66 : this._formImg ? 54 : (window.TOWER_BODYFIT === false ? 46 : 40);
+      // v8: 타워와 같은 규칙(폰에서 최소 크기 보정)으로 크기를 정하고 영웅은 1.1배 → 예전엔 멀리 보면 타워만 커지고 영웅 피카츄는 작게 남았음
+      const drawSize = window.TOWER_BODYFIT === false ? _base : _base * (window.JUICE && window.app && app.engine && app.engine.camera ? JUICE.unitScale(_base, app.engine.camera.zoom) : 1) * 1.1;
       if (this._transformed) { // v3.2: 변신·각성 반짝임
         const tt = Date.now() * 0.003;
         ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(tt * 2) * 0.15; ctx.strokeStyle = '#ffd86b'; ctx.lineWidth = 3;

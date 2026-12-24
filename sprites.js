@@ -209,14 +209,16 @@ function loadSpriteImage(path) {
 const SpriteBoundsCache = {};
 function computeSpriteBounds(img, path) {
   try {
-    const cw = img.naturalWidth, ch = img.naturalHeight;
-    if (!cw || !ch) return;
+    const nw0 = img.naturalWidth, nh0 = img.naturalHeight;
+    if (!nw0 || !nh0) return;
+    // v8 발열·끊김: 512px 그림을 통째로 픽셀 읽기(getImageData)하던 것 → 최대 160px로 줄여 읽고 결과만 원래 크기로 환산 (읽는 픽셀 1/10)
+    const q = Math.min(1, 160 / Math.max(nw0, nh0)), cw = Math.max(1, Math.round(nw0 * q)), ch = Math.max(1, Math.round(nh0 * q));
     const c = document.createElement('canvas');
     c.width = cw; c.height = ch;
-    const cctx = c.getContext('2d');
-    cctx.drawImage(img, 0, 0);
+    const cctx = c.getContext('2d', { willReadFrequently: true });
+    cctx.drawImage(img, 0, 0, cw, ch);
     const data = cctx.getImageData(0, 0, cw, ch).data;
-    let minX = cw, minY = ch, maxX = 0, maxY = 0, found = false;
+    let minX = cw, minY = ch, maxX = 0, maxY = 0, found = false, n = 0;
     const ALPHA_THRESHOLD = 10;
     // v27-43: 흰색뿐 아니라 임의의 단색 배경(크림색, 연회색 등)도 잡히도록 개선 (요청6 - 리자드/꼬렛/가디가
     // 여전히 작게 나옴). 네 모서리 픽셀을 배경색 후보로 샘플링해서, 그 색과 비슷한 픽셀도 배경으로 취급.
@@ -226,15 +228,15 @@ function computeSpriteBounds(img, path) {
       return [data[i], data[i+1], data[i+2], data[i+3]];
     });
     const colorDist = (r,g,b,br,bg,bb) => Math.abs(r-br)+Math.abs(g-bg)+Math.abs(b-bb);
-    for (let y = 0; y < ch; y += 2) {
-      for (let x = 0; x < cw; x += 2) {
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
         const i = (y * cw + x) * 4;
         const a = data[i+3];
         if (a <= ALPHA_THRESHOLD) continue; // 투명 배경
         const isBgColor = bgColors.some(([br,bg,bb,ba]) =>
           ba > 200 && colorDist(data[i],data[i+1],data[i+2],br,bg,bb) < 55); // v27-48: 36→55로 완화 (경계 안티앨리어싱 대응)
         if (!isBgColor) {
-          found = true;
+          found = true; n++;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -245,9 +247,11 @@ function computeSpriteBounds(img, path) {
     if (found) {
       // 살짝 여유(4%) 남겨서 너무 빡빡하게 잘리지 않게
       const padX = (maxX - minX) * 0.04, padY = (maxY - minY) * 0.04;
+      const iq = 1 / q;
       SpriteBoundsCache[path] = {
-        x: Math.max(0, minX - padX), y: Math.max(0, minY - padY),
-        w: Math.min(cw, maxX - minX + padX * 2), h: Math.min(ch, maxY - minY + padY * 2),
+        x: Math.max(0, minX - padX) * iq, y: Math.max(0, minY - padY) * iq,
+        w: Math.min(cw, maxX - minX + padX * 2) * iq, h: Math.min(ch, maxY - minY + padY * 2) * iq,
+        area: n * iq * iq, // v8: 실제 몸이 차지하는 픽셀 수(줄여 센 만큼 원래 크기로 환산) → 그림 여백·자세와 상관없이 몸 크기 맞추기용
       };
     }
   } catch (e) {

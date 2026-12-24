@@ -1,3 +1,4 @@
+const HEAT_OFF = /[?&]heat=0/.test(location.search), PHONE_HEAT = !HEAT_OFF && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); // v8 폰 발열 줄이기 (?heat=0 예전)
 // ===== ENGINE.JS - 완전 재설계 v3 =====
 
 // 난이도별 적 스탯/보상/제한시간 배율
@@ -176,7 +177,7 @@ class GameEngine {
     TILT.pitch = 0; TILT.turn = 0; TILT.k = 1;                       // CSS 기울기 끔 (입력 역변환도 항등)
     this.canvas.style.transform = 'none';
     window.STAND_K = 1 / W3.groundK;                                   // 바닥 압축만큼 세로로 늘려 세움
-    this._dpr3 = Math.min(2, window.devicePixelRatio || 1);            // 위층도 기기 해상도로 (예전엔 1배라 폰에서 흐렸음)
+    this._dpr3 = Math.min(PHONE_HEAT ? 1.5 : 2, window.devicePixelRatio || 1); // 위층도 기기 해상도로 (예전엔 1배라 폰에서 흐렸음), v8 발열: 폰은 1.5배(매 프레임 칠할 픽셀 44%↓)
     this.canvas.width = Math.round(this.width * this._dpr3); this.canvas.height = Math.round(this.height * this._dpr3);
     W3.resize(this.width, this.height);
     this._rebuild3D();
@@ -459,7 +460,8 @@ class GameEngine {
     return 1;
   }
 
-  start() { this.running = true; this.lastTime = performance.now(); requestAnimationFrame(t=>this.loop(t)); }
+  // v8 발열: 멈췄다 바로 다시 켜면(창 열고 닫기·화면 전환) 예전 반복이 살아 있는 채로 새 반복이 하나 더 생겨 매 프레임 두 번 그리던 것 → 반복은 늘 하나만
+  start() { this.running = true; this.lastTime = performance.now(); const tok = this._loopTok = (this._loopTok || 0) + 1; requestAnimationFrame(t=>this.loop(t, tok)); }
   stop() { this.running = false; }
 
   // v3.6 성능 측정: 계산(update)·그리기(draw) ms를 1초 평균/최대로 표시. 일시정지 메뉴에서 켬/끔
@@ -479,12 +481,13 @@ class GameEngine {
     this._pfAcc = { n: 0, u: 0, d: 0, uMax: 0, dMax: 0, t0: ts };
   }
 
-  loop(ts) {
-    if (!this.running) return;
+  loop(ts, tok) {
+    if (!this.running || (tok !== undefined && tok !== this._loopTok && !HEAT_OFF)) return;
     // v3.4 절전 모드: 화면 갱신과 계산을 30fps로 (한 프레임 걸러 처리, 시간은 그대로 누적되니 게임 속도는 동일)
     if (this.powerSave) {
-      this._psSkip = !this._psSkip;
-      if (this._psSkip) { requestAnimationFrame(t=>this.loop(t)); return; }
+      // v8: 한 프레임 걸러가 아니라 시간으로 30fps (화면이 120Hz인 폰에선 '걸러'가 60fps가 돼 발열 그대로였음)
+      if (PHONE_HEAT) { if (ts - (this._psLast || 0) < 31) { requestAnimationFrame(t=>this.loop(t, tok)); return; } this._psLast = ts; }
+      else { this._psSkip = !this._psSkip; if (this._psSkip) { requestAnimationFrame(t=>this.loop(t, tok)); return; } }
     }
     const raw = Math.min((ts - this.lastTime) / 1000, this.powerSave ? 0.07 : 0.05);
     this.lastTime = ts;
@@ -512,7 +515,7 @@ class GameEngine {
       try { this.draw(); } catch (err) { this._logError('draw', err); this._ctxDirty = true; }
     }
     if (_pf) this._perfTick(_t1 - _t0, performance.now() - _t1, ts);
-    requestAnimationFrame(t=>this.loop(t));
+    requestAnimationFrame(t=>this.loop(t, tok));
   }
 
   // v3.3: 오류가 나도 게임 루프가 멈추지 않게 기록만 하고 계속 진행 (예전엔 한 번 오류로 화면이 얼어붙었음)

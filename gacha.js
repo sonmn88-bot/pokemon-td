@@ -1,3 +1,4 @@
+var TOWER_BODY_K = 0.66, TOWER_BODYFIT = !/[?&]bodyfit=0/.test(location.search); window.TOWER_BODYFIT = TOWER_BODYFIT; // v8: 몸 면적의 제곱근 = 칸 크기 × 이 값
 // ===== GACHA.JS - 포켓몬 랜덤 뽑기 시스템 v3 =====
 // 1세대 핵심 31종, 타입별 특성, 진화 체계
 
@@ -820,14 +821,16 @@ function _createGachaTower(def, x, y, engine) {
         || window.EnemySpriteImages?.[def.id] || window.EnemySpriteImages?.[def.pokemonId];
       const img=imgPath?window.loadSpriteImage?.(imgPath):null;
       const gradeBonus={normal:0,rare:2,epic:5,legend:7,unique:10};
-      const sz0=40+(gradeBonus[def.grade]||0); // v4: 34→40 (폰에서 구분되게)
+      const sz0=(TOWER_BODYFIT?34:40)+(gradeBonus[def.grade]||0); // v4: 34→40 (폰에서 구분되게), v8: 길 폭에 비해 커서 34로
       const sz=sz0*(window.JUICE&&this.engine?JUICE.unitScale(sz0,this.engine.camera.zoom):1); // v6 멀리 봐도 폰에서 30px 이상
       if(img&&img.complete&&img.naturalWidth>0){
         // v27-10: 이미지 여백 자동크롭 적용 - 스프라이트마다 다른 여백 비율을 통일해서 원 안에 고르게 꽉 차 보이게
         const b = window.SpriteBoundsCache?.[imgPath];
         const nw = b ? b.w : img.naturalWidth, nh = b ? b.h : img.naturalHeight;
         const asp=nw/nh;
-        const dw=asp>=1?sz:sz*asp, dh=asp>=1?sz/asp:sz;
+        let dw=asp>=1?sz:sz*asp, dh=asp>=1?sz/asp:sz;
+        // v8 몸 크기 맞추기: 상자(가로·세로 중 긴 쪽)가 아니라 실제 몸 면적으로 크기를 맞춤 → 귀·꼬리 넓은 피카츄가 작아지고 머리 큰 파이리가 커 보이던 것 해결
+        if (b && b.area && TOWER_BODYFIT) { const k = Math.min(1.3 * sz / Math.max(dw, dh), Math.max(0.8, (TOWER_BODY_K * sz) / (Math.sqrt(b.area) * dw / nw))); dw *= k; dh *= k; }
         // v27-58: 정적인 이미지가 밋밋해 보여서, 살짝 위아래로 숨쉬듯 흔들리는 아이들 애니메이션 추가
         // (타워별로 위상차를 둬서 전부 같은 박자로 안 움직이게 함)
         const bobY = Math.sin(this._rotAngle*2.2 + this._bobPhase) * 2.2;

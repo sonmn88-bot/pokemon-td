@@ -57,7 +57,7 @@ W3.init = function (host, gameCanvas) {
     cvs.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;';
     host.insertBefore(cvs, gameCanvas);
     R = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'low-power' });
-    fullPR = Math.min(2, window.devicePixelRatio || 1);
+    fullPR = Math.min(!/[?&]heat=0/.test(location.search) && matchMedia('(pointer: coarse)').matches ? 1.5 : 2, window.devicePixelRatio || 1); // v8 발열: 폰은 1.5배
     R.setPixelRatio(fullPR);
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
     R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;

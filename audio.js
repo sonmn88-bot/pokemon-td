@@ -13,7 +13,7 @@
   const THROTTLE = { hit: 70, pop: 90, tap: 40, buy: 60, place: 60, sell: 60, life_lost: 150, pull_normal: 50 };
   const VARY = { hit: .12, pop: .15, tap: .05, buy: .06, place: .08 }; // 반복음 피치 흔들기 (덜 지침)
   const MAX_VOICES = 10;
-  const BGM_FILES = { field: 'bgm_field.mp3', field2: 'bgm_field2.mp3', boss: 'bgm_boss.mp3', battle1: 'bgm_battle1.mp3', battle2: 'bgm_battle2.mp3', battle3: 'bgm_battle3.mp3' };
+  const BGM_FILES = { field: 'bgm_field.mp3', field2: 'bgm_field2.mp3', boss: 'bgm_boss.mp3', battle1: 'bgm_battle1.mp3', battle2: 'bgm_battle2.mp3', battle3: 'bgm_battle3.mp3', title: 'bgm_field.mp3' }; // title: 첫 화면(예전 숲 곡 재사용)
   // v7 새 곡(ACE-Step, assets/audio/v7): 숲 맵 전투곡·보스곡. ?bgm7=0 이면 예전 곡
   if (!/[?&]bgm7=0/.test(location.search)) { BGM_FILES.field = 'v7/battle_forest.mp3'; BGM_FILES.boss = 'v7/boss.mp3'; }
   const BGM_GAIN = { battle1: 0.5, battle2: 0.5, battle3: 0.5 }; // 곡마다 크기 보정 (기본 BGM_VOL 대비)
@@ -89,6 +89,7 @@
     _want: null, _cur: null, _src: null, _gain: null, _token: 0,
     // mapId → 곡. 'infinite'·'boss'는 보스곡, 동굴·도시는 2번 곡
     _pick(mapId) {
+      if (mapId === 'title') return 'title';
       if (mapId === 'battle') return 'battle' + (1 + Math.floor(Math.random() * 3)); // 포켓몬 배틀: 3곡 중 무작위
       if (mapId === 'boss' || mapId === 'infinite') return 'boss';
       const w = window.app?.engine?.pw || 0; // v6 환산 웨이브
