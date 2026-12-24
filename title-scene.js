@@ -10,11 +10,29 @@
   fetch('assets/title/scene.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(cfg => {
     if (!cfg || !cfg.land) return;
     const isPort = () => innerHeight > innerWidth * 1.1;
-    const pickCfg = () => (isPort() && cfg.port) ? cfg.port : cfg.land;
+    const pickCfg = () => cfg.land; // v7: 세로 화면은 쓰지 않음(폰을 세로로 들면 shell.html이 가로로 돌려 보여 줌)
     const pre = new Image(); pre.src = 'assets/title/' + pickCfg().img;
     pre.onload = () => build(cfg, pickCfg, isPort);
   }).catch(() => {});
 
+  // 제목 로고: 글자마다 나눠 아치로 얹고, 뒤 겹(두꺼운 테두리·입체 그림자)과 앞 겹(밝은 금빛 채움)을 겹침
+  function word(text, cls, step, lift) {
+    const w = document.createElement('div'); w.className = 'ts-word ' + cls; const n = text.length;
+    [...text].forEach((ch, i) => {
+      const k = i - (n - 1) / 2, sp = document.createElement('span'); sp.className = 'ts-ch';
+      sp.style.transform = `translateY(${(k * k * lift).toFixed(2)}em) rotate(${(k * step).toFixed(1)}deg)`;
+      sp.style.setProperty('--d', (0.12 + i * 0.05).toFixed(2) + 's');
+      sp.innerHTML = `<b>${ch}</b><em aria-hidden="true">${ch}</em>`; w.appendChild(sp);
+    });
+    return w;
+  }
+  function buildLogo() {
+    const logo = scr.querySelector('.title-logo'), label = scr.querySelector('.title-poke-label'); if (!logo) return;
+    const box = document.createElement('div'); box.className = 'ts-logo'; box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'Pokémon Tower Defense');
+    const badge = document.createElement('div'); badge.className = 'ts-badge'; badge.textContent = 'POKÉMON';
+    box.append(badge, word('TOWER', 'ts-tower', 4.2, 0.018), word('DEFENSE', 'ts-defense', 2.2, 0.006));
+    logo.replaceWith(box); if (label) label.remove();
+  }
   function build(cfg, pickCfg, isPort) {
     scr.classList.add('scene');
     const bg = document.createElement('div'); bg.className = 'ts-bg';
@@ -27,6 +45,7 @@
     const first = scr.firstChild;
     [bg, rays, shade, stage, veil].forEach(el => scr.insertBefore(el, first));
     const oldRow = scr.querySelector('.title-pokemon-row'); if (oldRow) oldRow.style.display = 'none';
+    buildLogo();
 
     // 포켓몬: 게임에 이미 있는 그림만 사용, 풍경 좌표(0~1)에 발을 붙임
     let cur = null, pk = [];
@@ -50,13 +69,17 @@
     function makePk(c) {
       stage.innerHTML = ''; pk = [];
       (c.pokemon || []).forEach((d, i) => {
-        const el = document.createElement('img'); el.src = 'assets/towers/' + d.id + '.png'; el.alt = '';
-        el.className = 'ts-pk' + (d.flip ? ' flip' : ''); el.style.animationDelay = (i * 0.37).toFixed(2) + 's';
+        // 풍경에 붙게: 발밑 그림자(빛이 왼쪽 위라 오른쪽 아래로), 발끝은 풀에 살짝 묻힘, 색감은 풍경 쪽으로, 멀수록 흐리게
+        const el = document.createElement('div'); el.className = 'ts-pk idle-' + (d.idle || IDLES[i % IDLES.length]);
+        const far = Math.max(0, Math.min(1, (0.88 - d.y) / 0.18)); el.style.setProperty('--far', far.toFixed(2));
+        el.innerHTML = '<i class="ts-shadow"></i><img alt="" src="assets/towers/' + d.id + '.png"' + (d.flip ? ' class="flip"' : '') + '>';
+        el.style.animationDelay = (-i * 0.53).toFixed(2) + 's'; el.querySelector('img').style.animationDelay = (-i * 0.71).toFixed(2) + 's';
         stage.appendChild(el); pk.push({ el, d });
       });
       walker.el = document.createElement('img'); walker.el.className = 'ts-walk'; walker.el.alt = '';
       walker.el.src = 'assets/towers/' + (c.walker || 'pikachu') + '.png'; stage.appendChild(walker.el);
     }
+    const IDLES = ['breathe', 'sway', 'hop', 'look', 'breathe2'];
     const walker = { el: null, t: -1, next: 4, y: 0, s: 40, W: 800 };
 
     // 꽃잎·반딧불·구름 그림자 (작은 점과 흐린 얼룩만, 그림은 그리지 않음)
@@ -72,8 +95,12 @@
     function loop(now) {
       if (!scr.classList.contains('active')) { req = 0; return; }
       req = requestAnimationFrame(loop);
+      if (window.__tsPause) { last = now; return; } // 화면 기록용: 바깥에서 __titleScene.step(dt)로 한 칸씩
       if ((frame++ & 1) && !window.__tsFull) return; // 30fps
-      const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
+      step(Math.min(0.1, (now - last) / 1000)); last = now;
+    }
+    function step(dt) {
+      T += dt;
       px += (tx - px) * 0.04; py += (ty - py) * 0.04;
       // 카메라: 아주 느린 좌우 흐름 + 손가락·기울기 시차
       const cam = RM ? 0 : Math.sin(T * 0.07) * 0.012;
@@ -122,6 +149,6 @@
     layout(); kick();
     addEventListener('resize', () => { layout(); });
     new MutationObserver(kick).observe(scr, { attributes: true, attributeFilter: ['class'] });
-    window.__titleScene = { layout, cfg };
+    window.__titleScene = { layout, cfg, step };
   }
 })();

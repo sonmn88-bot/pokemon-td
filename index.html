@@ -2,6 +2,9 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
+  <script>/* v7 가로 고정: 폰을 세로로 들고 켜면 shell.html이 게임 전체를 90도 돌려 가로로 보여 줌 (?noshell=1 이면 끔) */
+  (function () { try { var q = location.search; if (window.top !== window || /[?&](inner|noshell)=1/.test(q)) { if (window.top !== window) document.documentElement.classList.add('in-shell'); return; }
+    if (matchMedia('(pointer: coarse)').matches && innerHeight > innerWidth) location.replace('shell.html' + q + location.hash); } catch (_) {} })();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">

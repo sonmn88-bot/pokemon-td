@@ -11,15 +11,20 @@ const [URL, OUT, VW, VH] = [process.argv[2], process.argv[3] || 'out', +process.
 (async () => {
   const errors = [];
   const b = await launch();
-  const pg = await b.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1, hasTouch: true });
-  pg.on('pageerror', e => errors.push('PAGEERROR ' + e));
-  pg.on('console', m => { const t = m.text().toLowerCase(); if (m.type() === 'error' && !/sw|favicon|firebase|404|net::err_/.test(t)) errors.push('CONSOLE ' + m.text()); });
+  const page = await b.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1, hasTouch: true, isMobile: VH > VW });
+  let pg = page;
+  page.on('pageerror', e => errors.push('PAGEERROR ' + e));
+  page.on('console', m => { const t = m.text().toLowerCase(); if (m.type() === 'error' && !/sw|favicon|firebase|404|net::err_/.test(t)) errors.push('CONSOLE ' + m.text()); });
   const r = {};
-  await pg.goto(URL, {waitUntil:'load'});
-  await pg.waitForTimeout(600);
-  // 폰 세로 화면: "가로로 돌려 주세요" 안내가 뜨면 '세로로 계속하기'를 눌러 넘김 (안내가 시작 버튼을 가림)
-  r['rotate_hint'] = await pg.evaluate("(()=>{const h=document.getElementById('rotate-hint'); if(!h||h.hidden) return 'none'; h.querySelector('.rh-btn').click(); return h.hidden ? 'dismissed' : 'stuck';})()");
+  await page.goto(URL, {waitUntil:'load'});
+  await page.waitForTimeout(1500);
+  // v7 가로 고정: 폰을 세로로 들면 shell.html 이 게임(iframe)을 돌려 보여 줌 → 그 안에서 점검 (누르기 좌표는 puppeteer가 회전까지 계산)
+  const fr = page.frames().find(f => /inner=1/.test(f.url()));
+  r['shell'] = fr ? 'rotated' : 'none';
+  if (fr) { await fr.waitForSelector('#btn-start'); pg = { evaluate: (...a) => fr.evaluate(...a), click: async sel => { const q = await fr.evaluate(s => { const e = document.querySelector(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel); if (!q) throw new Error('no element ' + sel); const fe = await page.$('#g'); const bb = await fe.boundingBox(); const rot = VH > VW; await page.touchscreen.tap(rot ? bb.x + bb.width - q.y : bb.x + q.x, rot ? bb.y + q.x : bb.y + q.y); }, /* puppeteer의 frame.click은 돌린 iframe 좌표를 못 맞춰서 직접 변환(화면 x = 오른쪽 끝 - 안쪽 y, 화면 y = 안쪽 x) */ waitForTimeout: ms => page.waitForTimeout(ms), screenshot: o => page.screenshot(o), $: s => fr.$(s) }; }
+  r['rotate_hint'] = await pg.evaluate("(()=>{const h=document.getElementById('rotate-hint'); return (!h||h.hidden) ? 'none' : 'shown';})()");
   await pg.click('#btn-start');
+  await pg.waitForTimeout(600);
   await pg.click('#btn-endless-start');
   await pg.waitForTimeout(500);
   // 스타터 선택
@@ -60,7 +65,9 @@ const [URL, OUT, VW, VH] = [process.argv[2], process.argv[3] || 'out', +process.
   await pg.waitForTimeout(200);
   r['mew_recipe_ready'] = await pg.evaluate("!document.querySelector('[data-recipe=\"mew\"]').disabled");
   r['mew_cover'] = await pg.evaluate("(()=>{const b=document.querySelector('[data-recipe=\"mew\"]'); b.scrollIntoView({block:'center'}); const q=b.getBoundingClientRect(); const t=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2); return b.contains(t)?'ok':(t.className||t.tagName)+' '+Math.round(q.top);})()");
-  await pg.click('[data-recipe="mew"]');
+  try { await pg.click('[data-recipe="mew"]'); } catch (err) { // 가끔 짧은 알림이 잠깐 덮음 → 무엇이 덮었는지 남기고 직접 누름
+    r['mew_click_covered_by'] = await pg.evaluate("(()=>{const b=document.querySelector('[data-recipe=\"mew\"]'), q=b.getBoundingClientRect(), t=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2); return (t.id||'')+'.'+(t.className||'')+' < '+(t.parentElement&&t.parentElement.className);})()");
+    await pg.evaluate("document.querySelector('[data-recipe=\"mew\"]').click()"); }
   await pg.waitForTimeout(300);
   await pg.evaluate("document.querySelector('.merge-reveal')?.click()"); await pg.waitForTimeout(600);
   await pg.screenshot({path: OUT + '_mew.png'});

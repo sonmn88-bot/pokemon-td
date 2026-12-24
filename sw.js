@@ -17,6 +17,7 @@ const ASSETS = [
   '/pokemon-td/pokedex.js',
   '/pokemon-td/main.js',
   '/pokemon-td/title-scene.js',
+  '/pokemon-td/shell.html',
   '/pokemon-td/leaderboard.js',
   '/pokemon-td/firebase-config.js',
   '/pokemon-td/ui-builders.js',
@@ -69,6 +70,6 @@ self.addEventListener('fetch', e => {
         caches.open(CACHE).then(c => c.put(e.request, resClone)).catch(() => {});
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: e.request.mode === 'navigate' }))
   );
 });
