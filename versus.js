@@ -25,7 +25,7 @@
     BOSS_FROM: 6,              // 미니보스는 6웨이브부터
     TELEGRAPH: 1,              // 받는 견제는 1초 예고 뒤 소환
     INVEST: 1.6, INVEST_SEC: 120, // 투자: 낸 골드를 3웨이브(120초) 뒤 1.6배로
-    COMEBACK: 0.15, COMEBACK_COST: 0.8, COMEBACK_RECV: 0.85, // 역전 바람: 처치가 15% 넘게 뒤지면 견제 가격 -20%·받는 견제 -15%
+    COMEBACK: 0.2, COMEBACK_OFF: 0.1, COMEBACK_FROM: 6, COMEBACK_COST: 0.8, COMEBACK_RECV: 1, // 역전 바람: 6웨이브부터, 처치가 20% 넘게 뒤지면 켜지고 10% 안으로 따라붙으면 꺼짐 · 견제 가격 -20% (봇 24판: 받는 견제 -15%까지 주면 뒤진 쪽 승 47%로 너무 셌음)
     ENDLESS_BOUNTY: 1.5, STONE_EVERY: 4,
     GOLD_MUL: 2.1, START_GOLD: 1500,
     PASSIVE: 0.15,             // 가만히 있어도 웨이브 수입의 15% (웨이브 시간에 나눠서)
@@ -232,12 +232,11 @@
       // 같은 시드로 시작 → 두 사람의 판 특성·강조 몬스터·웨이브 구성이 똑같음 (뽑기 운만 다름)
       const mine = room[this.me] || {};
       app.starterHero = heroId(mine.hero); app._vsStarter = starterId(mine.starter);   // 대기실에서 고른 영웅·시작 몬스터
-      // 대전 전용 밸런스(혼자 하기는 그대로): 토게피 공격 6→9 (골드 +20%는 heroes.js에서 _vsGoldMul 보고 적용)
-      const tg = window.HeroDefs && HeroDefs.togepi && HeroDefs.togepi.attack;
-      if (tg && this._tgDmg === undefined) { this._tgDmg = tg.baseDamage; tg.baseDamage = 9; }
+      // 대전 전용 토게피 손보기 없음: 봇 51판 토게피 73% 승(공격 9·골드 +20%), 공격 7로 내려도 4/5 승 → 원인은 골드 +20%, heroes.js에서 뺌
       app._vsRng = _mapRng(room.seed || 1);                                             // 판 특성·강조 몬스터를 시드로 (이전 판 기록과 무관)
       try { app.startGame(); } finally { app._vsRng = null; }
       const e = app.engine;
+      if (app.starterHero === 'pikachu' && !(e._togepiGoldMul > 1)) e._togepiGoldMul = 1.1; // 대전 전용: 피카츄도 골드 +10% (봇 27판 피카츄 2/15 승, 쓴 골드가 늘 적어 견제 싸움에서 밀림 · 판마다 엔진 새로 만들어 혼자 하기엔 안 남음)
       e._runSeed = room.seed || 1; window.__wavePlan = {};
       // v3.17 대전 경제: 웨이브가 시계대로 와서 혼자 할 때보다 준비 시간이 짧음 → 시작 골드 600, 처치·클리어 골드 ×1.6,
       //   초반 몹 체력 낮춤(1~8웨이브 75% → 16웨이브에 100%). 판매 환급 등엔 배율 없음(무한 골드 방지)
@@ -301,7 +300,7 @@
       const wv = Math.max(1, e.currentWave || 1);
       this._passAcc = (this._passAcc || 0) + dt * (inc(wv) * PASSIVE / WAVE_SEC);
       if (this._passAcc >= 1) { const g = Math.floor(this._passAcc); this._passAcc -= g; e.gold = Math.round(e.gold + g); e.onGoldChange && e.onGoldChange(e.gold); }
-      { const o = ((this.room || {}).st || {})[this.opp]; const was = this._comeback; this._comeback = !!(o && o.k >= 10 && this.kills < o.k * (1 - VS_MATCH.COMEBACK)); if (this._comeback && !was) { this.stats.cbOn = (this.stats.cbOn || 0) + 1; app.showWaveAnnounce('역전 바람! 견제 -20% · 받는 견제 -15%', '#7fd0ff'); } } // 역전 바람
+      { const o = ((this.room || {}).st || {})[this.opp]; const was = this._comeback; this._comeback = !!(o && (e.currentWave || 0) >= VS_MATCH.COMEBACK_FROM && o.k >= 10 && this.kills < o.k * (1 - (was ? VS_MATCH.COMEBACK_OFF : VS_MATCH.COMEBACK))); if (this._comeback && !was) { this.stats.cbOn = (this.stats.cbOn || 0) + 1; app.showWaveAnnounce('역전 바람! 견제 가격 -20%', '#7fd0ff'); } } // 역전 바람
       // 투자 돌려받기 · 안개 끝
       if (this._invest.length) this._invest = this._invest.filter(v => { if (el < v.at) return true; e.addGold(v.g); app.showWaveAnnounce(`투자 회수! 골드 +${v.g}`, '#ffd34d'); return false; });
       if (this._fogUntil && el >= this._fogUntil) { this._fogUntil = 0; e.towers.forEach(t => { t._vsFog = 0; }); }

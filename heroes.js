@@ -203,7 +203,7 @@ const HeroDefs = {
     },
     passiveApply(engine, hero) {
       // v28 (설계서 §6): 직접 화력은 최하, 대신 경제·합성 운 담당
-      engine._togepiGoldMul = 1.10 + (engine._vsGoldMul ? 0.10 : 0) + hero._skillVal('goldBonus', 0); // 대전에선 +20%
+      engine._togepiGoldMul = 1.10 + hero._skillVal('goldBonus', 0); // 대전 +10% 추가분은 뺌(봇 51판 토게피 73% 승)
       engine._interestCapBonus = 5 + hero._skillVal('interestCap', 0);
       engine._waveBonusMul = 1 + hero._skillVal('waveBonus', 0);
       engine._mergeJumpChance = (hero.evolved === 'togetic' ? 0.10 : 0) + hero._skillVal('jump', 0);
