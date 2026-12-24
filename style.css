@@ -2615,21 +2615,41 @@ html.ui7 #boss-summon-bar .bs-fold { color:var(--cream) !important; }
   html.ui7 #game-screen .tower-btn-name { font-size: 12px !important; white-space: nowrap; }
   html.ui7 #game-screen .tower-btn-cost { font-size: 11px !important; white-space: nowrap; margin-top: 0 !important; }
   html.ui7 #game-screen #spell-bar { left: calc(6px + var(--sl)) !important; gap: 6px !important; }
-  html.ui7 #game-screen .spell-btn { min-height: 44px !important; padding: 0 12px 0 8px !important; }
+  /* 보이는 모양은 예전 크기 그대로, 누르는 영역만 위아래로 넓혀 44px */
+  html.ui7 #game-screen #spell-bar { gap: 6px !important; }
+  html.ui7 #game-screen .spell-btn::before { content: ''; position: absolute; left: -3px; right: -3px; top: -3px; bottom: -14px; } /* 위는 위 막대에 닿아 아래로 넓힘 */
   html.ui7 #game-screen #btn-wave, html.ui7 #game-screen #hero-skill-bar { margin-right: var(--sr); }
   html.ui7 #game-screen #boss-summon-bar { margin-left: var(--sl); }
-  #upgrade-sheet { width: min(470px, 56vw) !important; right: var(--sr) !important; padding: 4px 8px 8px !important; }
+  #upgrade-sheet { width: min(380px, 44vw) !important; right: var(--sr) !important; padding: 3px 6px 6px !important; }
   #upgrade-sheet .us-head { font-size: 13px !important; padding: 2px 0 4px !important; min-height: 0 !important; }
   #upgrade-sheet .us-close { width: 36px !important; height: 36px !important; }
   #upgrade-sheet .us-label { margin: 4px 0 4px !important; font-size: 11px !important; }
-  #upgrade-sheet .us-grid { grid-template-columns: 1fr 1fr !important; gap: 5px !important; }
-  #upgrade-sheet .us-card { padding: 5px 8px !important; gap: 0 6px !important; min-height: 44px; border-radius: 10px !important; }
-  #upgrade-sheet .us-card b { font-size: 12px !important; }
-  #upgrade-sheet .us-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px !important; grid-column: 1 !important; grid-row: 2; }
+  #upgrade-sheet .us-grid { grid-template-columns: 1fr 1fr !important; gap: 4px !important; }
+  #upgrade-sheet .us-card { padding: 4px 6px !important; gap: 0 4px !important; min-height: 44px; border-radius: 9px !important; }
+  #upgrade-sheet .us-card b { font-size: 11px !important; }
+  #upgrade-sheet .us-card b svg, #upgrade-sheet .us-card b img { width: 14px !important; height: 14px !important; }
+  #upgrade-sheet .us-cost { font-size: 11px !important; } #upgrade-sheet .us-meta, #upgrade-sheet .us-lv { font-size: 9px !important; }
+  #upgrade-sheet .us-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 9px !important; grid-column: 1 !important; grid-row: 2; }
   #upgrade-sheet .us-card > b { grid-column: 1 !important; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #upgrade-sheet .us-cost { grid-column: 2; grid-row: 1; align-self: center !important; }
   #upgrade-sheet .us-meta { grid-column: 2; grid-row: 2; align-self: center !important; white-space: nowrap; }
   #upgrade-sheet .us-head { background: transparent !important; position: static !important; }
   #upgrade-sheet .us-head > span { display: flex; align-items: center; gap: 4px; }
-  body:has(#upgrade-sheet.open) #announce-stack { left: calc((100% - min(470px, 56vw)) / 2) !important; width: min(300px, calc(44vw - 16px)) !important; }
+  /* 안내 줄: 작게, 위 막대 바로 아래, 짧게. 창이 열려 있으면 숨김(창 글을 가리지 않게) */
+  #announce-stack { top: calc(var(--hud-h) + 2px) !important; width: min(300px, 40vw) !important; gap: 3px !important; }
+  #announce-stack .wave-announce.band { font-size: 11px !important; line-height: 1.35 !important; padding: 4px 10px !important; border-radius: 9px !important; animation-duration: 1.7s !important; }
+  body:has(#upgrade-sheet.open, #tower-panel, #hero-panel, .merge-overlay, .skilltree-overlay, .mission-overlay) #announce-stack { display: none !important; }
+  /* 아래 바: 바탕 없이 버튼만 떠 있게 → 전장이 바닥까지 보임 (바 빈 곳을 눌러도 아래 전장이 눌림) */
+  html.ui7 #game-screen #tower-bar { background: none !important; box-shadow: none !important; border-top: none !important; pointer-events: none; }
+  html.ui7 #game-screen #tower-bar::before, html.ui7 #game-screen #tower-bar::after { display: none !important; }
+  html.ui7 #game-screen #tower-bar .tower-bar-scroll { pointer-events: none; }
+  html.ui7 #game-screen #tower-bar button, html.ui7 #game-screen #tower-bar .pull-wrap { pointer-events: auto; }
 }
+/* v8 첫 화면: 앞쪽 포켓몬이 풍경보다 떠 보이던 것 → scene.json "shade"(0~1)만큼 풀숲 그늘 색감(어둡게·채도↓·초록빛)과 발밑 풀에 묻히는 가림 */
+#title-screen.scene .ts-pk.shaded img {
+  filter:saturate(calc(.93 - var(--shade,0)*.16)) brightness(calc(.99 - var(--shade,0)*.13)) sepia(calc(.06 + var(--shade,0)*.1)) hue-rotate(calc(var(--shade,0)*8deg))
+    drop-shadow(-1px -1px 0 rgba(255,248,215,calc(.55 - var(--shade,0)*.3))) drop-shadow(2px 3px 2px rgba(25,60,20,.32));
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(88% - var(--shade,0)*10%), rgba(0,0,0,.5) calc(96% - var(--shade,0)*4%), rgba(0,0,0,.1));
+  mask-image:linear-gradient(180deg,#000 calc(88% - var(--shade,0)*10%), rgba(0,0,0,.5) calc(96% - var(--shade,0)*4%), rgba(0,0,0,.1)); }
+#title-screen.scene .ts-pk.shaded::before { content:''; position:absolute; left:8%; right:8%; bottom:-2%; height:22%; pointer-events:none; z-index:1;
+  background:radial-gradient(60% 70% at 50% 100%, rgba(40,78,30,calc(var(--shade,0)*.42)), transparent 72%); }

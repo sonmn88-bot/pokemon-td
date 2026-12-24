@@ -13,21 +13,24 @@
     "x": 0.105,
     "y": 0.925,
     "s": 0.215,
-    "idle": "breathe"
+    "idle": "breathe",
+    "shade": 0.45
    },
    {
     "id": "charmander",
     "x": 0.3,
     "y": 0.86,
     "s": 0.23,
-    "idle": "sway"
+    "idle": "sway",
+    "shade": 0.3
    },
    {
     "id": "pikachu",
     "x": 0.21,
     "y": 0.95,
     "s": 0.17,
-    "idle": "hop"
+    "idle": "hop",
+    "shade": 0.85
    },
    {
     "id": "squirtle",
@@ -35,7 +38,8 @@
     "y": 0.855,
     "s": 0.22,
     "flip": true,
-    "idle": "look"
+    "idle": "look",
+    "shade": 0.3
    },
    {
     "id": "eevee",
@@ -43,7 +47,8 @@
     "y": 0.925,
     "s": 0.185,
     "flip": true,
-    "idle": "breathe2"
+    "idle": "breathe2",
+    "shade": 0.8
    }
   ],
   "walker": "growlithe",

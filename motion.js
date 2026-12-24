@@ -27,7 +27,7 @@
   });
   // v7 1안이 기본: 화면 재질(놋쇠·법랑) + 포켓몬 크게. 주소에 ?ui=0 / ?big=0 이면 예전 모습(전후 비교용). 바닥 그림은 ?look=2(2b) 스위치
   if (!/[?&]ui=0/.test(location.search)) document.documentElement.classList.add('ui7');
-  if (!/[?&]big=0/.test(location.search)) { J.unitMinPx = 44; J.unitMaxScale = 2.6; }
+  if (!/[?&]big=0/.test(location.search)) { const old = /[?&]bodyfit=0/.test(location.search); J.unitMinPx = old ? 44 : 30; J.unitMaxScale = old ? 2.6 : 2.2; } // v8: 44→30 (길 폭 18px에 비해 2.4배라 커 보였음, ?bodyfit=0 예전)
 
   // ---------- 0) 새 그림이 오면 자동으로 쓰기 (파일 이름은 docs/overhaul/ART_BRIEF.md) ----------
   // assets/towers/attack/manifest.json = 공격 자세 그림이 있는 포켓몬 id 목록, assets/ui/manifest.json = 들어온 화면 재질 이름 목록

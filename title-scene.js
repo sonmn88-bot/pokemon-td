@@ -73,7 +73,7 @@
         const el = document.createElement('div'); el.className = 'ts-pk idle-' + (d.idle || IDLES[i % IDLES.length]);
         const far = Math.max(0, Math.min(1, (0.88 - d.y) / 0.18)); el.style.setProperty('--far', far.toFixed(2));
         el.innerHTML = '<i class="ts-shadow"></i><img alt="" onerror="this.parentNode.style.display=\'none\'" src="assets/towers/' + d.id + '.png"' + (d.flip ? ' class="flip"' : '') + '>';
-        el.style.zIndex = Math.round(d.y * 100); el.style.animationDelay = (-i * 0.53).toFixed(2) + 's'; el.querySelector('img').style.animationDelay = (-i * 0.71).toFixed(2) + 's';
+        el.style.zIndex = Math.round(d.y * 100); if (d.shade) { el.classList.add('shaded'); el.style.setProperty('--shade', d.shade); } el.style.animationDelay = (-i * 0.53).toFixed(2) + 's'; el.querySelector('img').style.animationDelay = (-i * 0.71).toFixed(2) + 's';
         stage.appendChild(el); pk.push({ el, d });
       });
       // 지나가는 포켓몬: 그림을 먼저 다 받아 확인한 뒤에만 붙임 (못 받으면 아이폰이 '?' 깨진 그림 표시를 띄우므로 아예 안 붙임)
