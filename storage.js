@@ -219,9 +219,10 @@ Object.assign(App.prototype, {
           <label title="필드의 메가·레전드에 먹이를 알아서 먹이고, ★5 + 메가스톤이면 (형태가 1개일 때) 바로 메가진화"><input type="checkbox" data-act="ag" ${this._autoGrowOn && this._autoGrowOn() ? 'checked' : ''}> 자동 성장</label>
           <button class="mg-auto" data-act="auto">자동 3개</button>
           <button class="mg-auto all" data-act="all" ${window.NEXT_GRADE[ui.grade] ? '' : 'disabled'}>이 등급 전부</button>
-          <button class="mg-auto all allg" data-act="allg" title="보관함을 낮은 등급부터 3개씩 계속 합성해 위 등급까지 한 번에 (필드·★2 이상은 그대로)">모든 등급 한 번에</button>
+          <button class="mg-auto all allg" data-act="allg" title="낮은 등급부터 3개씩 계속 합성해 위 등급까지 한 번에 (보관함 먼저, '필드 타워도 재료로'를 켜면 배치된 노말·레어 ★1도 · ★2 이상·배치된 에픽 이상은 그대로)">모든 등급 한 번에</button>
           <label title="뽑기·합성 결과를 빈 자리 중 길을 가장 많이 덮는 곳에 알아서 둠. 직접 둔 타워는 옮기지 않음"><input type="checkbox" data-act="autoplace" ${this._autoPlaceOn() ? 'checked' : ''}> 자동 배치</label>
         </div>
+        <div class="mg-msg" hidden></div>
         <div class="mg-grid">${cards}</div>
         ${(this.engine._luckyCoins || 0) > 0 ? `<div class="mg-coin">행운의 동전 ${this.engine._luckyCoins}개 — 다음 랜덤 합성은 2개 중 선택</div>` : ''}
         <div class="mg-actions">
@@ -250,8 +251,8 @@ Object.assign(App.prototype, {
         render();
       };
       // v3.2: 일괄 합성 - 보관함의 이 등급을 3개씩 전부 합성 (같은 종 3개는 확정 진화 우선, 필드 타워는 건드리지 않음)
-      overlay.querySelector('[data-act="all"]').onclick = () => this._bulkMergeUi([ui.grade], overlay);
-      overlay.querySelector('[data-act="allg"]').onclick = () => this._bulkMergeUi(window.MERGE_ORDER.filter(g => window.NEXT_GRADE[g]), overlay);
+      overlay.querySelector('[data-act="all"]').onclick = () => this._bulkMergeUi([ui.grade], overlay, ui.field);
+      overlay.querySelector('[data-act="allg"]').onclick = () => this._bulkMergeUi(window.MERGE_ORDER.filter(g => window.NEXT_GRADE[g]), overlay, ui.field);
       overlay.querySelector('[data-act="autoplace"]').onchange = e => { try { localStorage.setItem('pokemontd_autoplace', e.target.checked ? '1' : '0'); } catch (_) {} if (e.target.checked) this._autoFillFromStorage(); };
       overlay.querySelector('[data-act="random"]').onclick = () => {
         if (!canRandom) return;
@@ -459,7 +460,7 @@ Object.assign(App.prototype, {
     return n;
   },
   // 한 등급을 보관함에서 3개씩 전부 합성 (예전 '한 번에 전부'와 같은 규칙)
-  _bulkMergeGrade(grade) {
+  _bulkMergeGrade(grade, useField = false) { // useField: 합성 창 '필드 타워도 재료로'가 켜져 있으면 배치된 ★1도 재료로 (보관함 먼저)
     if (!window.NEXT_GRADE[grade]) return { results: [], note: '' };
         const results = [];
         // v3.10: 메가 원본은 '필드의 같은 종(원본·메가)을 ★5까지 먹일 만큼'만 남기고 나머지는 합성에 포함
@@ -468,7 +469,7 @@ Object.assign(App.prototype, {
           const mg = this.engine.towers.find(t => t.def && t.def.megaOf === id);
           return mg && ((mg.def._stack || 1) >= 5) ? 0 : Infinity; };
         for (;;) {
-          const all = this._allMaterials(false).filter(m => m.def.grade === grade && (m.def._stack || 1) < 2), taken = {}; // ★2+는 보호
+          const all = this._allMaterials(useField).filter(m => m.def.grade === grade && (m.def._stack || 1) < 2 && (m.kind !== 'field' || grade === 'normal' || grade === 'rare')), taken = {}; // ★2+는 보호, 필드는 노말·레어만(에픽 이상 배치는 그대로)
           const pool = all.filter(m => {
             if (!window.MEGA_OF?.[m.def.id]) return true;
             const spare = all.filter(x => x.def.id === m.def.id).length - megaNeed(m.def.id); // 먹이로 필요한 수를 뺀 여분만 재료로
@@ -492,15 +493,21 @@ Object.assign(App.prototype, {
           this._addToStorage([res]); this._trackNewTower(res); results.push(res);
         }
         const keptMega = this._allMaterials(false).filter(m => m.def.grade === grade && window.MEGA_OF?.[m.def.id]).length;
-        const onField = this._allMaterials(true).filter(m => m.kind === 'field' && m.def.grade === grade).length;
+        const onField = useField ? 0 : this._allMaterials(true).filter(m => m.kind === 'field' && m.def.grade === grade).length;
         const note = [keptMega ? `메가 먹이용 원본 ${keptMega}마리는 남겨뒀어요` : '', onField ? `배치된 ${onField}마리는 그대로예요` : ''].filter(Boolean).join(' · ');
     return { results, note };
   },
   // grades를 낮은 등급부터 차례로 → 합성으로 생긴 위 등급도 이어서 합성
-  _bulkMergeUi(grades, overlay) {
+  _bulkMergeUi(grades, overlay, useField = false) {
     const results = []; let note = '';
-    for (const g of grades) { const r = this._bulkMergeGrade(g); results.push(...r.results); if (r.note) note = r.note; }
-    if (!results.length) { this.showWaveAnnounce('합성할 보관함 포켓몬이 3마리 미만이에요' + (note ? `<br><span style="font-size:0.7em">${note}</span>` : ''), '#ff5c7a'); return; }
+    for (const g of grades) { const r = this._bulkMergeGrade(g, useField); results.push(...r.results); if (r.note) note = r.note; }
+    if (!results.length) {
+      // 폰 의견(12-24): 창이 열려 있으면 위 알림이 가려져 '반응 없음'으로 보였음 → 이유를 창 안 그 자리에
+      const why = (grades.length > 1 ? '합칠 수 있는 같은 등급이 3마리 이상 없어요' : `${window.GRADES[grades[0]]?.name || ''} 등급이 3마리 미만이에요`) + (useField ? ' (★2 이상·배치된 에픽 이상은 빼고 셈)' : ' (보관함만 셈 · 배치된 것도 쓰려면 \'필드 타워도 재료로\')') + (note ? ` · ${note}` : '');
+      const box = overlay && overlay.querySelector('.mg-msg');
+      if (box) { box.textContent = why; box.hidden = false; box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); } else this.showWaveAnnounce(why, '#ff5c7a');
+      return;
+    }
     const placed = this._autoFillFromStorage();
     this.SFX.play(results.some(d => d.grade === 'legend' || d.grade === 'unique') ? 'pull_epic' : 'merge');
     if (overlay) { overlay.remove(); this.openMergePanel(); }

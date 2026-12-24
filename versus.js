@@ -121,7 +121,7 @@
       ov.querySelector('[data-a="create"]').onclick = async () => {
         const code = String(1000 + Math.floor(Math.random() * 9000));
         try {
-          await this.net.create(code, { code, ver: VS_MATCH.VER, state: 'lobby', startAt: 0, winner: null, created: Date.now(), seed: (Math.random() * 1e9) >>> 0, speed: 1,
+          await this.net.create(code, { code, state: 'lobby', /* 규칙 버전은 p1.ver·p2.ver에만 — 방 문서 맨 위 'ver'는 서버 규칙(firestore.rules okRoom)이 막아 '서버 권한이 없어요'가 떴음 (12-24) */ startAt: 0, winner: null, created: Date.now(), seed: (Math.random() * 1e9) >>> 0, speed: 1,
             p1: { name: myName(), ready: false, hb: Date.now(), hero: app.starterHero || 'pikachu', starter: 'charmander', ver: VS_MATCH.VER }, p2: null,
             st: {}, send: { p1: { small: 0, elite: 0, boss: 0, haste: 0, mend: 0 }, p2: { small: 0, elite: 0, boss: 0, haste: 0, mend: 0 } } });
           ov.remove(); this._enter(code, 'p1');
@@ -133,7 +133,7 @@
         try {
           const d = await this.net.get(code);
           if (!d) return msg('없는 방이에요');
-          if (d.ver !== VS_MATCH.VER) return msg('대전 규칙 버전이 달라요. 둘 다 새로고침해 주세요');
+          if ((d.p1 && d.p1.ver) !== VS_MATCH.VER) return msg('대전 규칙 버전이 달라요. 둘 다 새로고침해 주세요');
           if (d.state !== 'lobby') return msg('이미 시작한 방이에요');
           if (d.p2 && d.p2.hb && Date.now() - d.p2.hb < LOST_MS) return msg('방이 꽉 찼어요');
           await this.net.update(code, { p2: { name: myName(), ready: false, hb: Date.now(), hero: app.starterHero || 'pikachu', starter: 'charmander', ver: VS_MATCH.VER } });
@@ -141,7 +141,7 @@
         } catch (e) { msg(this._errText(e)); }
       };
     },
-    _errText(e) { return /permission/i.test(String(e && (e.code || e.message))) ? '서버 권한이 없어요 (Firebase 규칙에 pokemontd_rooms 허용 필요)' : '연결 실패: ' + (e && e.message || e); },
+    _errText(e) { return /permission/i.test(String(e && (e.code || e.message))) ? '방 서버가 이 요청을 막았어요. 둘 다 새로고침한 뒤 다시 해 주세요' : '연결 실패: ' + (e && e.message || e); },
 
     _enter(code, me) {
       this.code = code; this.me = me; this.opp = me === 'p1' ? 'p2' : 'p1'; this.ended = false;
@@ -179,7 +179,7 @@
         this._lobby.querySelectorAll('[data-hero]').forEach(b => { b.classList.toggle('on', b.dataset.hero === (mine.hero || 'pikachu')); b.disabled = locked; });
         this._lobby.querySelectorAll('[data-st]').forEach(b => { b.classList.toggle('on', b.dataset.st === (mine.starter || 'charmander')); b.disabled = locked; });
         this._lobby.querySelectorAll('[data-sp]').forEach(b => { b.classList.toggle('on', Number(b.dataset.sp) === (d.speed || 1)); b.disabled = this.me !== 'p1'; });
-        const verOk = d.ver === VS_MATCH.VER && (!d.p1 || d.p1.ver === VS_MATCH.VER) && (!d.p2 || d.p2.ver === VS_MATCH.VER);
+        const verOk = (!d.p1 || d.p1.ver === VS_MATCH.VER) && (!d.p2 || d.p2.ver === VS_MATCH.VER);
         if (!verOk) this._lobbyMsg('상대의 게임 버전이 달라요. 둘 다 새로고침한 뒤 다시 들어와 주세요');
         if (verOk && d.p1 && d.p2 && d.p1.ready && d.p2.ready) this.net.update(this.code, { state: 'countdown', startAt: Date.now() + 3500 }).catch(() => {}); // 둘 중 누구든 (방장 화면이 꺼져 있어도 시작)
       }

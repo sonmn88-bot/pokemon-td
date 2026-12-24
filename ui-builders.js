@@ -33,6 +33,8 @@ Object.assign(App.prototype, {
     document.querySelectorAll('.pull-sheet').forEach(n => n.remove()); // 바를 다시 만들 때 예전 시트 정리
     const sheet = document.createElement('div');
     sheet.className = 'pull-sheet'; sheet.hidden = true;
+    // 폰 의견(12-24): 프리미엄·도박·10연을 눌러도 창이 닫히지 않고 연속으로 — 결과는 이 줄에 (바깥을 누르면 닫힘은 그대로)
+    const res = document.createElement('div'); res.className = 'ps-res'; res.setAttribute('aria-live', 'polite'); res.innerHTML = '<em>뽑은 결과가 여기 보여요</em>'; sheet.appendChild(res);
     for (const p of pulls) {
       const cost = window.PULL_COSTS?.[p.key] ?? 0;
       const btn = document.createElement('button');
@@ -58,7 +60,6 @@ Object.assign(App.prototype, {
         more.addEventListener('click', ev => { ev.stopPropagation(); sheet.hidden = !sheet.hidden; more.classList.toggle('on', !sheet.hidden); });
         wrap.append(btn, more); scroll.appendChild(wrap);
       } else {
-        btn.addEventListener('click', () => { sheet.hidden = true; scroll.querySelector('.pull-more')?.classList.remove('on'); });
         sheet.appendChild(btn);
       }
     }

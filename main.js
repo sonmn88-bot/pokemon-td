@@ -642,6 +642,7 @@ class App {
     if (pullKey === 'gamble' && this.engine._cardMods?.jackpot) cost = Math.round(cost * 0.7); // v3.5 카드 '잭팟'
     if (!this.engine.spendGold(cost)) {
       this.showWaveAnnounce('골드가 부족합니다', '#ff5c7a');
+      this._pullLog && this._pullLog(null, '골드가 부족해요');
       return;
     }
 
@@ -653,6 +654,7 @@ class App {
         results.push(window.rollTower(key));
       }
       this._showTenPullResult(results, slotIdx);
+      this._pullLog && this._pullLog(results, '10연 · 보관함·자동 배치');
       if (this.missionTracker) {
         this.missionTracker.stats.tenPullCount++;
         // v27-5 fix: 10연뽑 결과가 등급별 카운트/보유목록에 전혀 반영이 안 되고 있었음
@@ -695,6 +697,7 @@ class App {
       this._placePulledTower(towerDef, slotIdx);
     }
 
+    this._pullLog && this._pullLog([towerDef], autoSlot >= 0 || !noSlotSelected ? '배치' : '보관함');
     // 뽑기 등급 팝업 + 효과음
     const gradeSound = {normal:'pull_normal', rare:'pull_rare', epic:'pull_epic', legend:'pull_legend', unique:'pull_legend'};
     const isRareReveal = towerDef.grade === 'epic' || towerDef.grade === 'legend' || towerDef.grade === 'unique';
@@ -747,6 +750,17 @@ class App {
       btnEl.classList.add('active');
       setTimeout(() => btnEl.classList.remove('active'), 300);
     }
+  }
+
+  // 소환 창(프리미엄·도박·10연) 안 결과 줄: 최근 결과를 등급 색 칸으로 (창이 닫혀 있으면 아무것도 안 함)
+  _pullLog(defs, note) {
+    const box = document.querySelector('.pull-sheet:not([hidden]) .ps-res'); if (!box) return;
+    if (!defs) { box.innerHTML = `<em class="bad">${note}</em>`; return; }
+    const order = window.MERGE_ORDER || [], G = window.GRADES || {};
+    const list = defs.slice().sort((a, b) => order.indexOf(b.grade) - order.indexOf(a.grade));
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    box.innerHTML = list.map(d => `<span class="ps-pk" style="--gc:${(G[d.grade] || {}).color || '#aaa'}" title="${esc(d.name)}">${window.PKM ? PKM(d, defs.length > 1 ? 20 : 26) : ''}</span>`).join('')
+      + (defs.length === 1 ? `<b style="color:${(G[list[0].grade] || {}).color || '#fff'}">${esc(list[0].name)}</b>` : '') + `<small>${note}</small>`;
   }
 
   _placePulledTower(def, slotIdx) {

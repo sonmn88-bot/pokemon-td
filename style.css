@@ -2747,3 +2747,57 @@ html.ui7 #map-select-screen .ms-links button, html.ui7 #map-select-screen .daily
 html.ui7 #map-select-screen #btn-daily, html.ui7 #map-select-screen #btn-versus { background:rgba(16,52,72,.78) !important; border:2px solid #1d3f63 !important; color:#fff !important; box-shadow:0 4px 0 #1d3f63 !important; }
 html.ui7 #map-select-screen #btn-daily .dl-sub { color:#cfe6f5 !important; } html.ui7 #map-select-screen #btn-versus { color:#ffe08a !important; }
 html.ui7 #map-select-screen .ms-links button { white-space:nowrap !important; background:rgba(16,52,72,.7) !important; border:2px solid rgba(29,63,99,.95) !important; color:#fff !important; }
+
+/* 소환 창 연속 뽑기 결과 줄 (12-24 폰 의견) */
+.pull-sheet { flex-wrap: wrap; max-width: min(420px, 60vw); }
+.pull-sheet .ps-res { flex: 1 0 100%; display: flex; align-items: center; gap: 3px; min-height: 30px; flex-wrap: wrap; font-size: 11px; color: #e8dcc0; }
+.pull-sheet .ps-res em { font-style: normal; color: #a99c80; font-size: 10.5px; }
+.pull-sheet .ps-res em.bad { color: #ff8a8a; font-weight: 700; }
+.pull-sheet .ps-res b { margin-left: 4px; font-size: 12px; }
+.pull-sheet .ps-res small { margin-left: auto; color: #cdbf9f; font-size: 10px; }
+.pull-sheet .ps-pk { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 2px solid var(--gc); background: color-mix(in srgb, var(--gc) 24%, rgba(0,0,0,.35)); }
+.pull-sheet .ps-pk img, .pull-sheet .ps-pk svg { max-width: 24px; max-height: 24px; }
+
+.merge-overlay .mg-msg { grid-column: 1/-1; margin: 2px 0; padding: 5px 9px; border-radius: 9px; background: rgba(255,92,122,.14); border: 1px solid rgba(255,92,122,.45); color: #ffd0d8; font-size: 11px; font-weight: 700; }
+.merge-overlay .mg-msg[hidden] { display: none; }
+.merge-overlay .mg-msg.pop { animation: mgPop .35s ease; }
+@keyframes mgPop { 0% { transform: scale(.96); opacity: .4; } 100% { transform: none; opacity: 1; } }
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  .pull-sheet { max-width: min(340px, 46vw); gap: 4px; padding: 6px; }
+  .pull-sheet .gacha-btn { height: 44px !important; min-height: 44px !important; padding: 0 8px !important; flex: 1 1 calc(50% - 4px); min-width: 0 !important; }
+  .pull-sheet .gacha-btn .tower-btn-emoji svg, .pull-sheet .gacha-btn .tower-btn-emoji img { width: 20px !important; height: 20px !important; }
+  .pull-sheet .gacha-btn .tower-btn-name { font-size: 12px !important; }
+  .pull-sheet .gacha-btn .tower-btn-cost { font-size: 10.5px !important; }
+  .pull-sheet .ps-res { min-height: 26px; }
+  .pull-sheet .ps-pk { width: 24px; height: 24px; }
+  .pull-sheet .ps-pk img, .pull-sheet .ps-pk svg { max-width: 20px; max-height: 20px; }
+}
+/* 3:3 고르기 화면 폰 가로 (12-24 폰 의견: 시작 버튼이 화면 밖) — 왼쪽: 팀·설명·시작, 오른쪽: 타입 거르기·포켓몬 목록(스크롤) */
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  .pb-pick { max-width:none !important; display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); column-gap:10px;
+    grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto;
+    grid-template-areas:"top filter" "opp grid" "stage grid" "tr grid" "detail grid" "syn grid" "foot grid";
+    height:100%; padding:0 calc(6px + env(safe-area-inset-right,0px)) 0 calc(6px + env(safe-area-inset-left,0px)); box-sizing:border-box; }
+  .pb-pick > .pb-top { grid-area:top; padding:4px 4px 2px !important; }
+  .pb-pick > .pb-opp { grid-area:opp; margin:0 0 4px !important; min-height:30px !important; }
+  .pb-pick > .pb-stage { grid-area:stage; min-height:0; margin:0 !important; }
+  .pb-pick > .pb-stage .pb-stagebg { display:none; }
+  .pb-pick > .pb-trainers { grid-area:tr; margin:4px 0 0 !important; padding:0 !important; }
+  .pb-pick > .pb-trdesc { display:none; }
+  .pb-pick > .pb-detail { grid-area:detail; margin:4px 0 0 !important; padding:6px 8px !important; }
+  .pb-pick > .pb-detail .pb-stats, .pb-pick > .pb-detail .pb-trait { display:none; }
+  .pb-pick > .pb-detail .pb-dimg { width:44px !important; height:44px !important; }
+  .pb-pick > .pb-syn { grid-area:syn; margin:4px 0 0 !important; }
+  .pb-pick > .pb-filter { grid-area:filter; padding:6px 0 4px !important; margin:0 !important; overflow-x:auto; flex-wrap:nowrap !important; }
+  .pb-pick > .pb-grid { grid-area:grid; padding:2px 0 8px !important; min-height:0 !important; grid-template-columns:repeat(auto-fill, minmax(62px, 1fr)) !important; }
+  .pb-pick > .pb-bottom { grid-area:foot; padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px)) !important; margin:0 !important; }
+  .pb-pick > .pb-bottom .pb-btn { min-height:44px; }
+}
+/* 영웅 고르기 칸 (12-24 폰 의견: 하얀 네모가 튐) — 하얀 바탕 대신 풍경이 비치는 반투명 남색 유리, 포켓몬은 발밑 그림자로 풀밭 위에 선 느낌 */
+html.ui7 #map-select-screen .diff-btn { background:linear-gradient(180deg, rgba(18,52,74,.30), rgba(16,44,60,.58)) !important; -webkit-backdrop-filter:blur(3px) saturate(1.15); backdrop-filter:blur(3px) saturate(1.15);
+  border:2px solid rgba(255,255,255,.55) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 rgba(16,44,60,.85), 0 10px 18px rgba(10,40,30,.3) !important; color:#fff !important; }
+html.ui7 #map-select-screen .diff-btn b { color:#fff !important; text-shadow:0 1px 0 #1d3f63, 0 0 3px rgba(10,30,50,.9); }
+html.ui7 #map-select-screen .diff-btn small { color:#d9f3c9 !important; text-shadow:0 1px 2px rgba(10,30,50,.9); }
+html.ui7 #map-select-screen .diff-btn.active { border-color:#ffd65a !important; background:linear-gradient(180deg, rgba(255,214,90,.30), rgba(120,84,10,.45)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 3px 0 #8a5a0c, 0 0 0 3px rgba(255,214,90,.45), 0 0 22px rgba(255,214,90,.35) !important; }
+html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10,40,20,.45)) drop-shadow(0 0 1px rgba(255,255,255,.6)); }
