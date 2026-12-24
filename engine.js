@@ -1,3 +1,4 @@
+const FREEZE_SEL = '.merge-overlay, .skilltree-overlay, #upgrade-sheet.open, .mission-overlay, .power-overlay, .status-pop';
 const HEAT_OFF = /[?&]heat=0/.test(location.search), PHONE_HEAT = !HEAT_OFF && !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); // v8 폰 발열 줄이기 (?heat=0 예전)
 // ===== ENGINE.JS - 완전 재설계 v3 =====
 
@@ -494,6 +495,10 @@ class GameEngine {
     // v28: 서브스텝 시뮬레이션 (3배속 끊김의 근본수정, v27-62 복구) - 배속을 dt에 한 번에 곱하면
     // 한 프레임에 이동거리가 3배가 되어 뚝뚝 끊겨보임. 최대 1/50초 단위로 잘게 쪼개서 여러 번 실행.
     let total = raw * this.speedMul;
+    // v8 2차: 관리 창(합성·스킬·강화·미션·현황)이 열려 있으면 시간 멈춤 — 화면은 계속 그림. 대전 중엔 끔(main.js에서 freezeOnPanels=false)
+    const frozen = !!(this.freezeOnPanels && !(window.Versus && Versus.active) && document.querySelector(FREEZE_SEL));
+    if (frozen) total = 0;
+    if (frozen !== this._frozenShown) { this._frozenShown = frozen; document.getElementById('game-screen')?.classList.toggle('time-frozen', frozen); }
     // v4 히트스톱: 보스 처치 순간 아주 짧게 시간을 늦춰 '묵직한' 손맛 (실제 시간 기준, 게임 결과엔 영향 없음)
     if (this._hitStop > 0) { this._hitStop -= raw; total *= 0.08; }
     const MAX_STEP = this.enemies.length > 80 ? 1 / 30 : 1 / 50; // v3.3: 적이 많으면 계산 횟수 줄임

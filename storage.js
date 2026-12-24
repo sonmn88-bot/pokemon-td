@@ -218,7 +218,9 @@ Object.assign(App.prototype, {
           <label><input type="checkbox" data-act="field" ${ui.field ? 'checked' : ''}> 필드 타워도 재료로</label>
           <label title="필드의 메가·레전드에 먹이를 알아서 먹이고, ★5 + 메가스톤이면 (형태가 1개일 때) 바로 메가진화"><input type="checkbox" data-act="ag" ${this._autoGrowOn && this._autoGrowOn() ? 'checked' : ''}> 자동 성장</label>
           <button class="mg-auto" data-act="auto">자동 3개</button>
-          <button class="mg-auto all" data-act="all" ${window.NEXT_GRADE[ui.grade] ? '' : 'disabled'}>한 번에 전부</button>
+          <button class="mg-auto all" data-act="all" ${window.NEXT_GRADE[ui.grade] ? '' : 'disabled'}>이 등급 전부</button>
+          <button class="mg-auto all allg" data-act="allg" title="보관함을 낮은 등급부터 3개씩 계속 합성해 위 등급까지 한 번에 (필드·★2 이상은 그대로)">모든 등급 한 번에</button>
+          <label title="뽑기·합성 결과를 빈 자리 중 길을 가장 많이 덮는 곳에 알아서 둠. 직접 둔 타워는 옮기지 않음"><input type="checkbox" data-act="autoplace" ${this._autoPlaceOn() ? 'checked' : ''}> 자동 배치</label>
         </div>
         <div class="mg-grid">${cards}</div>
         ${(this.engine._luckyCoins || 0) > 0 ? `<div class="mg-coin">행운의 동전 ${this.engine._luckyCoins}개 — 다음 랜덤 합성은 2개 중 선택</div>` : ''}
@@ -248,53 +250,9 @@ Object.assign(App.prototype, {
         render();
       };
       // v3.2: 일괄 합성 - 보관함의 이 등급을 3개씩 전부 합성 (같은 종 3개는 확정 진화 우선, 필드 타워는 건드리지 않음)
-      overlay.querySelector('[data-act="all"]').onclick = () => {
-        const grade = ui.grade;
-        if (!window.NEXT_GRADE[grade]) return;
-        const results = [];
-        // v3.10: 메가 원본은 '필드의 같은 종(원본·메가)을 ★5까지 먹일 만큼'만 남기고 나머지는 합성에 포함
-        //   (메가는 종마다 1마리라 메가를 만든 뒤 남는 원본은 먹이 말고 쓸 데가 없음). 필드에 그 종이 없으면 전부 보관
-        const megaNeed = id => { // 메가가 ★5 완성이면 원본은 전부 여분, 아니면 (메가 먹이용 ★5 원본을 또 키워야 하니) 전부 보관
-          const mg = this.engine.towers.find(t => t.def && t.def.megaOf === id);
-          return mg && ((mg.def._stack || 1) >= 5) ? 0 : Infinity; };
-        for (;;) {
-          const all = this._allMaterials(false).filter(m => m.def.grade === grade && (m.def._stack || 1) < 2), taken = {}; // ★2+는 보호
-          const pool = all.filter(m => {
-            if (!window.MEGA_OF?.[m.def.id]) return true;
-            const spare = all.filter(x => x.def.id === m.def.id).length - megaNeed(m.def.id); // 먹이로 필요한 수를 뺀 여분만 재료로
-            taken[m.def.id] = (taken[m.def.id] || 0) + 1;
-            return taken[m.def.id] <= spare;
-          });
-          if (pool.length < 3) break;
-          const rn = this.engine._mergeNeed || 3;
-          const byId = {}; pool.forEach(m => (byId[m.def.id] = byId[m.def.id] || []).push(m));
-          const triple = Object.values(byId).find(a => a.length >= 3 && window.MERGE_EVOLUTION[a[0].def.id]);
-          if (!triple && pool.length < rn) break;
-          const use = (triple || pool).slice(0, triple ? 3 : rn);
-          this._consumeMaterials(use);
-          let res;
-          if (triple) res = { ...window.GachaTowerDefs[window.getEvolutionId(use[0].def.id)], _starLevel: 1 };
-          else {
-            this._mergeState.jumpChance = this.engine._mergeJumpChance || 0;
-            this._mergeState.pityWeight = this.engine._pityWeight || 1.5;
-            res = window.rollRandomMerge(grade, this._mergeState);
-          }
-          this._addToStorage([res]); this._trackNewTower(res); results.push(res);
-        }
-        const keptMega = this._allMaterials(false).filter(m => m.def.grade === grade && window.MEGA_OF?.[m.def.id]).length;
-        const onField = this._allMaterials(true).filter(m => m.kind === 'field' && m.def.grade === grade).length;
-        const note = [keptMega ? `메가 먹이용 원본 ${keptMega}마리는 남겨뒀어요` : '', onField ? `배치된 ${onField}마리는 그대로예요` : ''].filter(Boolean).join(' · ');
-        if (!results.length) { this.showWaveAnnounce('합성할 보관함 포켓몬이 3마리 미만이에요' + (note ? `<br><span style="font-size:0.7em">${note}</span>` : ''), '#ff5c7a'); return; }
-        this.SFX.play(results.some(d => d.grade === 'legend') ? 'pull_epic' : 'merge');
-        overlay.remove(); this.openMergePanel();
-        const ov = document.createElement('div');
-        ov.className = 'merge-bulk';
-        ov.innerHTML = `<div class="mb-card"><b>${results.length}번 합성 완료</b><div class="mb-row">${results.map(d =>
-          `<span style="--gc:${window.GRADES[d.grade].color}">${PKM(d, 40)}<i>${d.name}</i></span>`).join('')}</div>${note ? `<small>${note}</small>` : ''}</div>`;
-        document.querySelectorAll('.merge-bulk').forEach(o => o.remove());
-        setTimeout(() => { ov.classList.add('out'); setTimeout(() => ov.remove(), 250); }, 2400); // v6 3차: 안 막고 잠깐 보였다 사라짐
-        document.getElementById('game-screen').appendChild(ov);
-      };
+      overlay.querySelector('[data-act="all"]').onclick = () => this._bulkMergeUi([ui.grade], overlay);
+      overlay.querySelector('[data-act="allg"]').onclick = () => this._bulkMergeUi(window.MERGE_ORDER.filter(g => window.NEXT_GRADE[g]), overlay);
+      overlay.querySelector('[data-act="autoplace"]').onchange = e => { try { localStorage.setItem('pokemontd_autoplace', e.target.checked ? '1' : '0'); } catch (_) {} if (e.target.checked) this._autoFillFromStorage(); };
       overlay.querySelector('[data-act="random"]').onclick = () => {
         if (!canRandom) return;
         const grade = selected[0].def.grade;
@@ -471,5 +429,87 @@ Object.assign(App.prototype, {
     if (opts.evolve && opts.from) { reveal(); return; } // 진화는 돌리기 없이 그 자리에서 바로
     this.SFX.play('pull_normal');
     spin();
+  },
+});
+
+// v8 2차: 합성 누르는 횟수 줄이기 + 자동 배치 (빈 자리만 채움, 이미 둔 타워는 절대 옮기지 않음)
+Object.assign(App.prototype, {
+  _autoPlaceOn() { try { return localStorage.getItem('pokemontd_autoplace') !== '0'; } catch (_) { return true; } },
+  // 빈 자리 중 그 타워 사거리 안에 길이 가장 많이 들어오는 곳
+  _bestEmptySlot(def) {
+    const e = this.engine; if (!e) return -1;
+    const pts = ((e.paths && e.paths[0]) || []).filter((_, i) => i % 3 === 0), R = (def && def.range) || 160;
+    let best = -1, bs = -1;
+    e.towerSlots.forEach((sl, i) => { if (sl.occupied) return; let sc = 0; for (const p of pts) if (Math.hypot(p.x - sl.x, p.y - sl.y) <= R) sc++; if (sc > bs) { bs = sc; best = i; } });
+    return best;
+  },
+  // 보관함에서 높은 등급부터 빈 자리에 둠. 놓은 수를 돌려줌
+  _autoFillFromStorage(max = 99) {
+    if (!this._autoPlaceOn() || !this._inventory || !this.engine) return 0;
+    const order = window.MERGE_ORDER; let n = 0;
+    while (n < max) {
+      const cand = this._inventory.filter(d => !(d.grade === 'unique' && this.engine.towers.some(t => t._gachaId === d.id)))
+        .sort((a, b) => order.indexOf(b.grade) - order.indexOf(a.grade) || (b._stack || 1) - (a._stack || 1))[0];
+      if (!cand) break;
+      const si = this._bestEmptySlot(cand); if (si < 0) break;
+      const def = this._takeFromStorageById(cand.id + '@' + (cand._stack || 1)); if (!def) break;
+      this._placePulledTower(def, si); const t = this.engine.towerSlots[si].tower; if (t) t._autoPlaced = true; n++;
+    }
+    if (n) this.renderStorageStrip();
+    return n;
+  },
+  // 한 등급을 보관함에서 3개씩 전부 합성 (예전 '한 번에 전부'와 같은 규칙)
+  _bulkMergeGrade(grade) {
+    if (!window.NEXT_GRADE[grade]) return { results: [], note: '' };
+        const results = [];
+        // v3.10: 메가 원본은 '필드의 같은 종(원본·메가)을 ★5까지 먹일 만큼'만 남기고 나머지는 합성에 포함
+        //   (메가는 종마다 1마리라 메가를 만든 뒤 남는 원본은 먹이 말고 쓸 데가 없음). 필드에 그 종이 없으면 전부 보관
+        const megaNeed = id => { // 메가가 ★5 완성이면 원본은 전부 여분, 아니면 (메가 먹이용 ★5 원본을 또 키워야 하니) 전부 보관
+          const mg = this.engine.towers.find(t => t.def && t.def.megaOf === id);
+          return mg && ((mg.def._stack || 1) >= 5) ? 0 : Infinity; };
+        for (;;) {
+          const all = this._allMaterials(false).filter(m => m.def.grade === grade && (m.def._stack || 1) < 2), taken = {}; // ★2+는 보호
+          const pool = all.filter(m => {
+            if (!window.MEGA_OF?.[m.def.id]) return true;
+            const spare = all.filter(x => x.def.id === m.def.id).length - megaNeed(m.def.id); // 먹이로 필요한 수를 뺀 여분만 재료로
+            taken[m.def.id] = (taken[m.def.id] || 0) + 1;
+            return taken[m.def.id] <= spare;
+          });
+          if (pool.length < 3) break;
+          const rn = this.engine._mergeNeed || 3;
+          const byId = {}; pool.forEach(m => (byId[m.def.id] = byId[m.def.id] || []).push(m));
+          const triple = Object.values(byId).find(a => a.length >= 3 && window.MERGE_EVOLUTION[a[0].def.id]);
+          if (!triple && pool.length < rn) break;
+          const use = (triple || pool).slice(0, triple ? 3 : rn);
+          this._consumeMaterials(use);
+          let res;
+          if (triple) res = { ...window.GachaTowerDefs[window.getEvolutionId(use[0].def.id)], _starLevel: 1 };
+          else {
+            this._mergeState.jumpChance = this.engine._mergeJumpChance || 0;
+            this._mergeState.pityWeight = this.engine._pityWeight || 1.5;
+            res = window.rollRandomMerge(grade, this._mergeState);
+          }
+          this._addToStorage([res]); this._trackNewTower(res); results.push(res);
+        }
+        const keptMega = this._allMaterials(false).filter(m => m.def.grade === grade && window.MEGA_OF?.[m.def.id]).length;
+        const onField = this._allMaterials(true).filter(m => m.kind === 'field' && m.def.grade === grade).length;
+        const note = [keptMega ? `메가 먹이용 원본 ${keptMega}마리는 남겨뒀어요` : '', onField ? `배치된 ${onField}마리는 그대로예요` : ''].filter(Boolean).join(' · ');
+    return { results, note };
+  },
+  // grades를 낮은 등급부터 차례로 → 합성으로 생긴 위 등급도 이어서 합성
+  _bulkMergeUi(grades, overlay) {
+    const results = []; let note = '';
+    for (const g of grades) { const r = this._bulkMergeGrade(g); results.push(...r.results); if (r.note) note = r.note; }
+    if (!results.length) { this.showWaveAnnounce('합성할 보관함 포켓몬이 3마리 미만이에요' + (note ? `<br><span style="font-size:0.7em">${note}</span>` : ''), '#ff5c7a'); return; }
+    const placed = this._autoFillFromStorage();
+    this.SFX.play(results.some(d => d.grade === 'legend' || d.grade === 'unique') ? 'pull_epic' : 'merge');
+    if (overlay) { overlay.remove(); this.openMergePanel(); }
+    const ov = document.createElement('div');
+    ov.className = 'merge-bulk';
+    ov.innerHTML = `<div class="mb-card"><b>${results.length}번 합성 완료${placed ? ` · ${placed}마리 자동 배치` : ''}</b><div class="mb-row">${results.slice(-12).map(d =>
+      `<span style="--gc:${window.GRADES[d.grade].color}">${PKM(d, 40)}<i>${d.name}</i></span>`).join('')}</div>${note ? `<small>${note}</small>` : ''}</div>`;
+    document.querySelectorAll('.merge-bulk').forEach(o => o.remove());
+    setTimeout(() => { ov.classList.add('out'); setTimeout(() => ov.remove(), 250); }, 2400);
+    document.getElementById('game-screen').appendChild(ov);
   },
 });

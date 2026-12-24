@@ -2653,3 +2653,6 @@ html.ui7 #boss-summon-bar .bs-fold { color:var(--cream) !important; }
   mask-image:linear-gradient(180deg,#000 calc(88% - var(--shade,0)*10%), rgba(0,0,0,.5) calc(96% - var(--shade,0)*4%), rgba(0,0,0,.1)); }
 #title-screen.scene .ts-pk.shaded::before { content:''; position:absolute; left:8%; right:8%; bottom:-2%; height:22%; pointer-events:none; z-index:1;
   background:radial-gradient(60% 70% at 50% 100%, rgba(40,78,30,calc(var(--shade,0)*.42)), transparent 72%); }
+/* v8 2차: 관리 창이 열려 시간이 멈췄음을 위 막대 아래 작은 글로 알림 */
+#game-screen.time-frozen::after { content:'시간 멈춤'; position:absolute; left:50%; top:calc(var(--hud-h) + 4px); transform:translateX(-50%); z-index:45; pointer-events:none;
+  padding:2px 10px; border-radius:999px; background:rgba(10,28,34,.82); border:1px solid rgba(224,176,82,.6); color:#ffe6a6; font-size:11px; font-weight:800; letter-spacing:.02em; }

@@ -682,7 +682,11 @@ class App {
         setTimeout(() => this.showWaveAnnounce(`히든 포켓몬! ${towerDef.name}`, '#ff4d5e'), 900);
       }
     }
-    if (noSlotSelected) {
+    const autoSlot = noSlotSelected && this._autoPlaceOn && this._autoPlaceOn() && !(towerDef.grade === 'unique' && this.engine.towers.some(t => t._gachaId === towerDef.id)) ? this._bestEmptySlot(towerDef) : -1;
+    if (autoSlot >= 0) {
+      // v8 자동 배치: 자리를 안 골랐어도 빈 자리 중 길을 가장 많이 덮는 곳에 바로 둠 (이미 둔 타워는 안 옮김)
+      this._placePulledTower(towerDef, autoSlot); const at = this.engine.towerSlots[autoSlot].tower; if (at) at._autoPlaced = true;
+    } else if (noSlotSelected) {
       // v27-44: 슬롯 없이 뽑았으면 보관함으로 (요청2)
       this._addToStorage([towerDef]);
       const gg = window.GRADES?.[towerDef.grade];
@@ -774,11 +778,12 @@ class App {
     const order = window.MERGE_ORDER, sorted = results.slice().sort((a, b) => order.indexOf(b.grade) - order.indexOf(a.grade)), best = sorted[0];
     const canPlace = slotIdx !== null && slotIdx !== undefined && !this.engine.towerSlots[slotIdx]?.occupied;
     if (canPlace && best) this._placeFromStorage(best.id, slotIdx);
+    const autoN = this._autoFillFromStorage ? this._autoFillFromStorage() : 0; // v8 자동 배치: 남은 빈 자리도 높은 등급부터
     const cnt = {}; results.forEach(d => { cnt[d.grade] = (cnt[d.grade] || 0) + 1; });
     const summary = order.slice().reverse().filter(g => cnt[g]).map(g => `${window.GRADES[g].name} ${cnt[g]}`).join(' · ');
     const top = best && order.indexOf(best.grade) >= order.indexOf('epic') ? `${PKM(best, 22)} <b>${best.name}</b>! ` : '';
     if (best) { const gi = order.indexOf(best.grade); this.SFX.play(gi >= order.indexOf('legend') ? 'pull_legend' : gi >= order.indexOf('epic') ? 'pull_epic' : 'pull_rare'); this._gradeFlash(best.grade); }
-    this.showWaveAnnounce(`10연 ${top}${summary}${canPlace ? ' · 최고 등급 배치' : ' → 보관함'}`, best ? window.GRADES[best.grade].color : '#b18cff');
+    this.showWaveAnnounce(`10연 ${top}${summary}${autoN ? ` · ${autoN}마리 자동 배치` : canPlace ? ' · 최고 등급 배치' : ' → 보관함'}`, best ? window.GRADES[best.grade].color : '#b18cff');
     this.renderStorageStrip && this.renderStorageStrip();
   }
 
@@ -915,6 +920,7 @@ class App {
 
     this.engine = new GameEngine(this.els.canvas);
     // v3.4: 절전 모드 기본값 - 폰·태블릿은 켜짐(30fps), PC는 꺼짐. 일시정지 메뉴에서 바꾸면 기억함
+    this._applyFreezeSetting(); // v8 관리 창 열면 시간 멈춤
     try { const ps = localStorage.getItem('pokemontd_powersave'); this.engine.powerSave = ps === null ? matchMedia('(pointer: coarse)').matches : ps === '1'; }
     catch (_) { this.engine.powerSave = true; }
     try { if (localStorage.getItem('pokemontd_perf') === '1') this.engine.setPerf(true); } catch (_) {}
@@ -1981,6 +1987,10 @@ class App {
     this.buildTowerBar();
   }
 
+  // v8 2차: 관리 창 열면 시간 멈춤 (기본 켬). 대전은 두 사람이 같은 시계(15분)를 쓰므로 한쪽만 멈추면 생각할 시간을 공짜로 얻어 불공평 → 대전 중엔 항상 끔
+  _freezePref() { try { return localStorage.getItem('pokemontd_freeze') !== '0'; } catch (_) { return true; } }
+  _applyFreezeSetting() { if (this.engine) this.engine.freezeOnPanels = this._freezePref() && !(window.Versus && Versus.active); }
+
   togglePause() {
     if (!this.engine) return;
     // v27-24 버그수정: 'wave' 상태에서만 작동해서, 웨이브 사이 idle 상태(꽤 자주 있음)에선
@@ -1994,13 +2004,14 @@ class App {
       const ov = document.createElement('div');
       ov.className = 'pause-overlay';
       ov.innerHTML = `<div class="po-card"><div class="po-title">일시정지</div>
-        <button class="po-btn go">계속하기</button><button class="po-btn ps">${this.engine.powerSave ? '절전 모드 켜짐 · 30fps' : '부드럽게 · 60fps'}</button><div class="po-row"><button class="po-btn snd" data-k="sfx">효과음 ${window.GameAudio?.settings.sfx ? '켜짐' : '꺼짐'}</button><button class="po-btn snd" data-k="bgm">배경음 ${window.GameAudio?.settings.bgm ? '켜짐' : '꺼짐'}</button></div><button class="po-btn cam">화면 원위치</button><button class="po-btn pf">${this.engine._perf ? "성능 측정 끄기" : "성능 측정 켜기"}</button><button class="po-btn quit">타이틀로</button>${(this.engine._errLog || []).length ? `<div class="po-err">오류 기록 ${this.engine._errCount}건 (스크린샷 보내주세요)<br>${this.engine._errLog.map(m => m.replace(/</g, '&lt;')).join('<br>')}</div>` : ''}</div>`;
+        <button class="po-btn go">계속하기</button><button class="po-btn ps">${this.engine.powerSave ? '절전 모드 켜짐 · 30fps' : '부드럽게 · 60fps'}</button><button class="po-btn fz">${this._freezePref() ? '창 열면 시간 멈춤 · 켜짐' : '창 열면 시간 멈춤 · 꺼짐'}</button><div class="po-row"><button class="po-btn snd" data-k="sfx">효과음 ${window.GameAudio?.settings.sfx ? '켜짐' : '꺼짐'}</button><button class="po-btn snd" data-k="bgm">배경음 ${window.GameAudio?.settings.bgm ? '켜짐' : '꺼짐'}</button></div><button class="po-btn cam">화면 원위치</button><button class="po-btn pf">${this.engine._perf ? "성능 측정 끄기" : "성능 측정 켜기"}</button><button class="po-btn quit">타이틀로</button>${(this.engine._errLog || []).length ? `<div class="po-err">오류 기록 ${this.engine._errCount}건 (스크린샷 보내주세요)<br>${this.engine._errLog.map(m => m.replace(/</g, '&lt;')).join('<br>')}</div>` : ''}</div>`;
       ov.querySelector('.go').onclick = () => this.togglePause();
       ov.querySelector('.ps').onclick = (ev) => {
         this.engine.powerSave = !this.engine.powerSave;
         try { localStorage.setItem('pokemontd_powersave', this.engine.powerSave ? '1' : '0'); } catch (_) {}
         ev.target.textContent = this.engine.powerSave ? '절전 모드 켜짐 · 30fps' : '부드럽게 · 60fps';
       };
+      ov.querySelector('.fz').onclick = (ev) => { const on = !this._freezePref(); try { localStorage.setItem('pokemontd_freeze', on ? '1' : '0'); } catch (_) {} this._applyFreezeSetting(); ev.target.textContent = on ? '창 열면 시간 멈춤 · 켜짐' : '창 열면 시간 멈춤 · 꺼짐'; };
       ov.querySelector('.cam').onclick = () => { this.engine.resetCamera(); this.togglePause(); };
       ov.querySelectorAll('.snd').forEach(b => b.onclick = () => { const k = b.dataset.k, on = !GameAudio.settings[k]; GameAudio.set(k, on); b.textContent = (k === 'sfx' ? '효과음 ' : '배경음 ') + (on ? '켜짐' : '꺼짐'); });
       ov.querySelector('.pf').onclick = (ev) => { const on = !this.engine._perf; this.engine.setPerf(on); ev.target.textContent = on ? '성능 측정 끄기' : '성능 측정 켜기'; };
