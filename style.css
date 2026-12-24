@@ -2696,3 +2696,49 @@ html.ui7 #boss-summon-bar .bs-fold { color:var(--cream) !important; }
   .st3-detail p.st3-hint { grid-column:1 / -1; }
   .st3-detail .st3-learn { grid-area:b; min-height:40px !important; height:40px !important; padding:0 12px !important; font-size:12px !important; white-space:nowrap; border-radius:10px !important; }
 }
+/* v8 2차: 첫 화면 다음 '영웅 선택' 화면을 새 첫 화면과 같은 풍경·남색 테두리·초록 버튼으로 (예전엔 검은 바탕이라 칙칙했음) */
+html.ui7 #map-select-screen { background:#7fb5d8 url('assets/title/bg-land.webp') 50% 72% / cover no-repeat !important; }
+html.ui7 #map-select-screen::before { content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg, rgba(14,40,60,.15) 0%, rgba(14,40,60,.05) 35%, rgba(10,32,30,.35) 100%), radial-gradient(70% 60% at 50% 55%, rgba(255,255,255,.08), transparent 70%); }
+html.ui7 #map-select-screen > * { position:relative; z-index:1; }
+html.ui7 #map-select-screen .title-back-btn { position:absolute; background:rgba(16,52,72,.72) !important; border:2px solid #1d3f63 !important; color:#fff !important; box-shadow:0 3px 0 #1d3f63 !important; }
+html.ui7 #map-select-screen .title-pokemon { display:inline-block; padding:2px 14px; border-radius:999px; background:rgba(16,52,72,.6); border:2px solid rgba(29,63,99,.9); color:#ffe08a !important; letter-spacing:.12em; font-size:12px; }
+html.ui7 #map-select-screen .title-main { color:#fff !important; -webkit-text-stroke:0; text-shadow:0 3px 0 #1d3f63, -2px 0 0 #1d3f63, 2px 0 0 #1d3f63, 0 -2px 0 #1d3f63, 0 8px 18px rgba(10,30,50,.45) !important; }
+html.ui7 #map-select-screen #best-wave-label, html.ui7 #map-select-screen #starter-hero-desc { color:#fff !important; text-shadow:0 1px 2px rgba(10,30,50,.9); }
+html.ui7 #map-select-screen #starter-hero-desc { display:inline-block; padding:3px 12px; border-radius:999px; background:rgba(16,52,72,.55); }
+html.ui7 #map-select-screen .diff-btn { background:linear-gradient(180deg, rgba(255,252,240,.94), rgba(236,244,236,.9)) !important; border:3px solid #1d3f63 !important; border-radius:18px !important;
+  box-shadow:inset 0 2px 0 #fff, 0 4px 0 #1d3f63, 0 10px 18px rgba(10,40,30,.35) !important; color:#1d3f63 !important; }
+html.ui7 #map-select-screen .diff-btn b { color:#1d3f63 !important; } html.ui7 #map-select-screen .diff-btn small { color:#3f6d4a !important; font-weight:800; }
+html.ui7 #map-select-screen .diff-btn.active { border-color:#e0a21a !important; background:linear-gradient(180deg, #fff6d0, #ffe9a2) !important;
+  box-shadow:inset 0 2px 0 #fff, 0 4px 0 #a56a0e, 0 0 0 3px rgba(255,214,90,.55), 0 12px 22px rgba(10,40,30,.4) !important; transform:translateY(-2px); }
+html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 4px 3px rgba(25,60,20,.3)); }
+html.ui7 #map-select-screen #btn-endless-start { background:linear-gradient(180deg, #7ee05e 0%, #3fbd3a 55%, #2a9b2c 100%) !important; color:#fff !important; border:3px solid #1d3f63 !important; border-radius:18px !important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.5), inset 0 -3px 0 rgba(10,70,25,.35), 0 5px 0 #1d3f63, 0 10px 18px rgba(10,40,30,.4) !important; text-shadow:0 2px 0 #1d6b2b !important; }
+html.ui7 #map-select-screen .ms-links button, html.ui7 #map-select-screen .daily-btn, html.ui7 #map-select-screen .vs-btn { background:rgba(16,52,72,.7) !important; border:2px solid rgba(29,63,99,.95) !important; color:#fff !important; }
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  html.ui7 #map-select-screen { padding:8px 12px max(8px, env(safe-area-inset-bottom)) !important; gap:5px !important; justify-content:center !important; }
+  html.ui7 #map-select-screen .title-area { margin:0 !important; gap:2px !important; }
+  html.ui7 #map-select-screen .title-main { font-size:24px !important; margin:2px 0 !important; }
+  html.ui7 #map-select-screen #best-wave-label { font-size:11px !important; }
+  html.ui7 #map-select-screen .difficulty-select { gap:10px !important; margin:4px 0 !important; }
+  html.ui7 #map-select-screen .diff-btn { width:104px !important; min-height:0 !important; padding:6px 4px 6px !important; }
+  html.ui7 #map-select-screen .diff-btn img { width:54px !important; height:54px !important; }
+  html.ui7 #map-select-screen #starter-hero-desc { font-size:11px !important; margin:0 !important; }
+  html.ui7 #map-select-screen #btn-endless-start { min-height:46px !important; padding:0 34px !important; margin:4px 0 0 !important; font-size:17px !important; width:auto !important; max-width:none !important; }
+  /* 한 화면에 다 들어가게: 게임 시작·오늘의 도전·2인 대전을 한 줄로 (격자 3칸, 나머지는 한 줄 전체) */
+  html.ui7 #map-select-screen.active { display:grid !important; grid-template-columns:repeat(3, auto) !important; justify-content:center !important; align-content:center !important; justify-items:center !important; column-gap:8px !important; row-gap:4px !important; overflow:hidden !important; }
+  html.ui7 #map-select-screen .title-area { grid-column:1 / -1; order:1; display:flex; flex-direction:column; align-items:center; }
+  html.ui7 #map-select-screen .difficulty-select { grid-column:1 / -1; order:2; display:flex !important; justify-content:center; width:auto !important; }
+  html.ui7 #map-select-screen #starter-hero-desc { grid-column:1 / -1; order:3; width:auto !important; max-width:80vw !important; min-height:0 !important; margin:0 !important; }
+  html.ui7 #map-select-screen #btn-endless-start { order:4; } html.ui7 #map-select-screen #btn-daily { order:5; } html.ui7 #map-select-screen #btn-versus { order:6; }
+  html.ui7 #map-select-screen .ms-links { grid-column:1 / -1; order:7; display:flex !important; justify-content:center; width:auto !important; }
+  html.ui7 #map-select-screen #btn-daily, html.ui7 #map-select-screen #btn-versus { width:auto !important; min-height:46px !important; height:46px !important; margin:4px 0 0 !important; padding:0 14px !important;
+    display:flex !important; flex-direction:column; justify-content:center; border-radius:14px !important; font-size:13px !important; }
+  html.ui7 #map-select-screen #btn-daily .dl-sub { font-size:9px !important; }
+  html.ui7 #map-select-screen .ms-links { gap:6px !important; margin:2px 0 0 !important; } html.ui7 #map-select-screen .ms-links button { min-height:34px !important; padding:0 10px !important; font-size:11px !important; flex-direction:row !important; gap:4px !important; }
+  html.ui7 #map-select-screen .ms-links button svg { width:14px !important; height:14px !important; }
+}
+
+html.ui7 #map-select-screen #btn-daily, html.ui7 #map-select-screen #btn-versus { background:rgba(16,52,72,.78) !important; border:2px solid #1d3f63 !important; color:#fff !important; box-shadow:0 4px 0 #1d3f63 !important; }
+html.ui7 #map-select-screen #btn-daily .dl-sub { color:#cfe6f5 !important; } html.ui7 #map-select-screen #btn-versus { color:#ffe08a !important; }
+html.ui7 #map-select-screen .ms-links button { white-space:nowrap !important; background:rgba(16,52,72,.7) !important; border:2px solid rgba(29,63,99,.95) !important; color:#fff !important; }
