@@ -3047,3 +3047,5 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
 }
 .vs-lobby .vs-box.cd { display:flex !important; width:min(300px, 80vw) !important; align-items:center; }
 .pb-adv { font-size:11px; color:#1f7a4a; font-weight:700; }
+.pb-hint-s { display:none; }
+@media (max-height:500px) and (min-aspect-ratio:1/1) { #pb-root .pb-hint-l { display:none; } #pb-root .pb-hint-s { display:inline; } }

@@ -308,6 +308,9 @@
       if (target > (this._stoneAt || 0) && target % VS_MATCH.STONE_EVERY === 0 && target > 1) { this._stoneAt = target; e._megaStones = (e._megaStones || 0) + 1; app._refreshMegaHud && app._refreshMegaHud(); app._autoGrow && app._autoGrow(); app.showWaveAnnounce(`${target}웨이브 보너스! 메가스톤 +1`, '#b18cff'); } // 8웨이브마다 스톤 1개
       if (el >= FINAL_WAVE * WAVE_SEC) this._endless(el - FINAL_WAVE * WAVE_SEC);
       else e._vsGoldMul = this._vsBaseMul || VS_MATCH.GOLD_MUL;
+      { const els = app.els || {}, tot = els.waveTotal, wv = els.waveVal;                 // 위 웨이브 칸: 대전은 W/18, 18 뒤엔 '결전'
+        if (tot && tot.parentElement) { tot.textContent = FINAL_WAVE; tot.parentElement.style.display = this._endOn ? 'none' : ''; }
+        if (wv && this._endOn && wv.textContent !== '결전') wv.textContent = '결전'; }
       if (this._panel) this._renderPanel();
     },
     // 결전: 몹이 한 마리씩 끝없이 (간격 1.1초 → 0.3초, 체력 10초마다 ×1.07), 처치 골드 ×2.5, 2분마다 카드
@@ -457,6 +460,7 @@
       if (window.app) window.app._cardRng = null;
       this._panel && this._panel.remove(); this._panel = null; this._done = false; this._stoneAt = 0; this._endOn = false; this._endT = 0; this._cardAt = 0;
       document.getElementById('game-screen')?.classList.remove('vs-mode');
+      { const tot = document.getElementById('wave-total'); if (tot && tot.parentElement) tot.parentElement.style.display = ''; } // 혼자 하기로 돌아가면 /24 표시 복구
       const tg = window.HeroDefs && HeroDefs.togepi && HeroDefs.togepi.attack;          // 대전 끝나면 혼자 하기 수치로 되돌림
       if (tg && this._tgDmg !== undefined) { tg.baseDamage = this._tgDmg; this._tgDmg = undefined; }
       if (removeRoom && this.code && this.net) this.net.remove(this.code);

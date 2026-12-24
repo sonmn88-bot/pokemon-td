@@ -673,7 +673,7 @@
       } else {
         const u = sd.units[i];
         const tn = this._taunter();
-        tray.innerHTML = `<div class="pb-trayh">${tn ? `<b class="pb-tauntnote">상대 ${esc(tn.name)}가 도발 중</b> 단일 공격은 ${esc(tn.name)}에게만 갈 수 있어요 (${Math.ceil(tn.tauntT / TPS)}초)` : `<b>${esc(u.name)}</b> 기술 아이콘을 상대에게 끌어다 놓으세요`}<small class="pb-traitnote">특성 · ${TRAITS[u.trait][0]}: ${TRAITS[u.trait][1]}</small></div><div class="pb-moves">${u.moves.map((m, k) => { const ok = canUse(u, m);
+        tray.innerHTML = `<div class="pb-trayh">${tn ? `<b class="pb-tauntnote">상대 ${esc(tn.name)}가 도발 중</b> 단일 공격은 ${esc(tn.name)}에게만 갈 수 있어요 (${Math.ceil(tn.tauntT / TPS)}초)` : `<b>${esc(u.name)}</b> <span class="pb-hint-l">기술 아이콘을 상대에게 끌어다 놓으세요</span><span class="pb-hint-s">상대에게 끌어다 놓기</span>`}<small class="pb-traitnote">특성 · ${TRAITS[u.trait][0]}: ${TRAITS[u.trait][1]}</small></div><div class="pb-moves">${u.moves.map((m, k) => { const ok = canUse(u, m);
           return `<button class="pb-mv ${ok ? '' : 'off'}" data-m="${k}" style="--tc:var(--t-${m.type})"><span class="pb-mvi">${tIcon(m.type, 28)}<i>${m.cost}</i></span><b>${esc(m.name)}</b><small>${SLOT_KR[m.slot]}</small><em>${esc(moveDesc(m))}</em></button>`; }).join('')}</div>`;
       }
       tray.hidden = false; this._drawHud();
