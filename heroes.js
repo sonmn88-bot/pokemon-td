@@ -629,6 +629,8 @@ class Hero {
 
   // 진화 실행 (단일 경로는 자동, 다중 경로는 evolutionPending 상태에서 evolve() 수동 호출)
   _evolve(option, engine) {
+    const fromKey = this.evolved || this.id; // 12-25 진화 연출: 옛 모습 → 흰 실루엣 깜빡임 → 번쩍 → 새 모습 (게임은 안 멈춤)
+    this._evoFx = { t0: performance.now(), from: fromKey, color: option.color || '#ffe066', burst: false };
     this.evolved = option.id;
     this.evolutionPending = false;
     // v27-60: 데미지/사거리/공속을 각각 다른 배율로 - 진화마다 "숫자만 다른 같은 유닛"이 아니라
@@ -640,8 +642,7 @@ class Hero {
     this._evoColor = option.color;
     this._evoName = option.name; // v27 fix: 진화 후 이름이 안 바뀌던 버그
     engine && engine.spawnFloatingText(`${option.name}(으)로 진화!`, this.x, this.y-46, option.color);
-    engine && engine.particles && engine.particles.push(new AoeBurst(this.x, this.y, 70, option.color));
-    engine && engine.triggerScreenShake && engine.triggerScreenShake(6, 0.3);
+    // 충격파·흔들림은 연출의 번쩍 순간(_drawEvoFx)으로 옮김
     engine && engine.onHeroEvolved && engine.onHeroEvolved(this);
   }
   evolve(optionId, engine) {
@@ -650,6 +651,54 @@ class Hero {
     const option = evo.options.find(o => o.id === optionId);
     if (!option) return false;
     this._evolve(option, engine);
+    return true;
+  }
+
+  // 12-25 진화 연출 (약 1.6초, 영웅 자리에만 그림 · 공격·웨이브는 그대로 진행)
+  // ① 0~1.0초: 옛 모습이 하얗게 물들고, 옛·새 흰 실루엣이 점점 빠르게 번갈아 + 아래서 빛기둥·불꽃 올라옴
+  // ② 1.0초: 번쩍(흰 빛 + 충격파 + 살짝 흔들림)  ③ 1.15~1.6초: 새 모습이 흰빛을 벗으며 톡 튀어나옴
+  _drawEvoFx(ctx, newImg, newB, newKey, size, dh, top) {
+    const fx = this._evoFx, D = 1600, el = performance.now() - fx.t0;
+    if (el >= D || !window.tintedSprite) { this._evoFx = null; return false; }
+    const p = el / D, cx = this.x, foot = top + dh, col = fx.color;
+    const oldPath = window.HeroSpriteImages && HeroSpriteImages[fx.from], oldImg = oldPath && window.loadSpriteImage(oldPath);
+    const oldB = window.SpriteBoundsCache?.[oldPath], newPath = HeroSpriteImages[newKey];
+    const ok = im => im && im.complete && im.naturalWidth > 0;
+    const blit = (im, b, sc, a) => { if (!im || !(im.width > 0)) return; const w = size * sc, h = dh * sc; ctx.globalAlpha = a;
+      if (b) ctx.drawImage(im, 0, 0, im.width, im.height, cx - w / 2, foot - h, w, h); else ctx.drawImage(im, cx - w / 2, foot - h, w, h); };
+    const src = (im, b) => (b ? (() => { const c = this._evoCrop || (this._evoCrop = new Map()); const k = im.src + '|crop';
+      if (!c.has(k)) { const cv = document.createElement('canvas'); cv.width = b.w; cv.height = b.h; cv.getContext('2d').drawImage(im, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h); c.set(k, cv); } return c.get(k); })() : im);
+    const white = (im, path, b) => tintedSprite(im, path, b, '#ffffff');
+    ctx.save();
+    // 빛기둥 (발밑에서 위로)
+    const colA = p < 0.62 ? p / 0.62 : p < 0.75 ? 1 : Math.max(0, 1 - (p - 0.75) / 0.25);
+    if (colA > 0) {
+      const cw = size * (0.55 + 0.25 * colA), chH = size * 2.6 * Math.min(1, p / 0.3);
+      const g = ctx.createLinearGradient(0, foot, 0, foot - chH);
+      g.addColorStop(0, col + 'cc'); g.addColorStop(0.5, col + '55'); g.addColorStop(1, col + '00');
+      ctx.globalAlpha = 0.75 * colA; ctx.fillStyle = g; ctx.fillRect(cx - cw / 2, foot - chH, cw, chH);
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff8d8';
+      for (let k = 0; k < 10; k++) { const ph = (el * 0.0012 + k * 0.1) % 1, sx = cx + Math.sin(k * 2.3 + el * 0.004) * cw * 0.45;
+        ctx.globalAlpha = colA * (1 - ph); ctx.beginPath(); ctx.arc(sx, foot - ph * chH, 1.6 + (k % 3), 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (p < 0.62) { // ① 하얗게 물들며 옛·새 실루엣 번갈아 (점점 빨라짐)
+      const q = p / 0.62, wa = Math.min(1, q / 0.3), phase = 3 * q + 5.5 * q * q, showNew = q > 0.3 && Math.floor(phase * 2) % 2 === 1;
+      if (showNew && ok(newImg)) blit(white(newImg, newPath, newB), newB, 1.08, 1);
+      else if (ok(oldImg)) { blit(src(oldImg, oldB), oldB, 1, 1); blit(white(oldImg, oldPath, oldB), oldB, 1, wa); }
+    } else if (p < 0.72) { // ② 번쩍
+      if (!fx.burst) { fx.burst = true; const e = window.app && app.engine;
+        if (e) { e.particles && window.AoeBurst && e.particles.push(new AoeBurst(cx, this.y, 80, col)); e.triggerScreenShake && e.triggerScreenShake(5, 0.25); } }
+      const f = 1 - (p - 0.62) / 0.1, R = size * (1.0 + 0.9 * (1 - f));
+      const g = ctx.createRadialGradient(cx, foot - dh / 2, 2, cx, foot - dh / 2, R);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.45, col + 'aa'); g.addColorStop(1, col + '00');
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, foot - dh / 2, R, 0, Math.PI * 2); ctx.fill();
+      if (ok(newImg)) blit(white(newImg, newPath, newB), newB, 1.22, 1);
+    } else { // ③ 새 모습 톡 (1.22 → 1.0, 살짝 넘쳤다 돌아옴) + 흰빛 걷힘
+      const q = (p - 0.72) / 0.28, s = 1 + 0.22 * Math.cos(q * Math.PI * 1.5) * (1 - q);
+      if (ok(newImg)) { blit(src(newImg, newB), newB, s, 1); blit(white(newImg, newPath, newB), newB, s, Math.max(0, 1 - q * 1.6)); }
+    }
+    ctx.restore();
     return true;
   }
 
@@ -884,7 +933,8 @@ class Hero {
       ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(this.x, this.y + drawSize * 0.44, drawSize * 0.32, drawSize * 0.1, 0, 0, Math.PI * 2); ctx.fill();
       const _lit = window.litSprite ? litSprite(spriteImg) : spriteImg; // 3D: 햇빛 방향 입체감
       this._moH = dh;
-      if (window.MOTION && MOTION.drawUnit(ctx, this, spriteImg, spriteImg === this._shineCache?.c ? null : _b, drawSize, dh, this.y + drawSize / 2, bob, HERO_MO_TYPE[this.evolved || this.id] || 'normal')) { /* v7 움직임 */ }
+      if (this._evoFx && this._drawEvoFx(ctx, spriteImg, _b, spriteKey, drawSize, dh, top)) { /* 12-25 진화 연출 중 */ }
+      else if (window.MOTION && MOTION.drawUnit(ctx, this, spriteImg, spriteImg === this._shineCache?.c ? null : _b, drawSize, dh, this.y + drawSize / 2, bob, HERO_MO_TYPE[this.evolved || this.id] || 'normal')) { /* v7 움직임 */ }
       else if (_b) ctx.drawImage(_lit, _b.x, _b.y, _b.w, _b.h, this.x - drawSize/2, top, drawSize, dh);
       else ctx.drawImage(_lit, this.x - drawSize/2, top, drawSize, dh);
       ctx.restore();
