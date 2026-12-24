@@ -233,6 +233,8 @@
       const mine = room[this.me] || {};
       app.starterHero = heroId(mine.hero); app._vsStarter = starterId(mine.starter);   // 대기실에서 고른 영웅·시작 몬스터
       // 대전 전용 토게피 손보기 없음: 봇 51판 토게피 73% 승(공격 9·골드 +20%), 공격 7로 내려도 4/5 승 → 원인은 골드 +20%, heroes.js에서 뺌
+      const pk = window.HeroDefs && HeroDefs.pikachu && HeroDefs.pikachu.attack;      // 대전 전용: 피카츄 공격 ×1.15 (골드 +10%만으론 12판 4승) · 끝나면 _cleanup에서 되돌림
+      if (pk && this._pkDmg === undefined) { this._pkDmg = pk.baseDamage; pk.baseDamage = Math.round(pk.baseDamage * 1.15 * 10) / 10; }
       app._vsRng = _mapRng(room.seed || 1);                                             // 판 특성·강조 몬스터를 시드로 (이전 판 기록과 무관)
       try { app.startGame(); } finally { app._vsRng = null; }
       const e = app.engine;
@@ -462,6 +464,8 @@
       { const tot = document.getElementById('wave-total'); if (tot && tot.parentElement) tot.parentElement.style.display = ''; } // 혼자 하기로 돌아가면 /24 표시 복구
       const tg = window.HeroDefs && HeroDefs.togepi && HeroDefs.togepi.attack;          // 대전 끝나면 혼자 하기 수치로 되돌림
       if (tg && this._tgDmg !== undefined) { tg.baseDamage = this._tgDmg; this._tgDmg = undefined; }
+      const pk = window.HeroDefs && HeroDefs.pikachu && HeroDefs.pikachu.attack;
+      if (pk && this._pkDmg !== undefined) { pk.baseDamage = this._pkDmg; this._pkDmg = undefined; }
       if (removeRoom && this.code && this.net) this.net.remove(this.code);
       this.active = false;
     },
