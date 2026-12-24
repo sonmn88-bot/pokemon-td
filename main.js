@@ -1221,7 +1221,7 @@ class App {
         // v27-13: 필드 몬스터수 상시 HUD 갱신 (요청5 - 스킵 타이밍 판단용으로 항상 보여야 함)
         const fcEl = document.getElementById('field-count-val');
         if (fcEl) {
-          const cnt = this.engine.enemies.length;
+          const cnt = this.engine.fieldCountWeighted ?? this.engine.enemies.length; // v8: 화난 보스 무게 포함
           fcEl.textContent = cnt;
           const cell = document.getElementById('hud-field');
           const col = cnt >= 160 ? '#ff5252' : cnt >= 120 ? '#ffab40' : cnt >= 80 ? '#ffc24b' : '#34d399';
@@ -1378,7 +1378,7 @@ class App {
     const waveMul = bossWaveScaleMul(e.pw); // v6 환산 웨이브
     // v6 3차: 초반(10웨이브 전) 소환 보스 체력 ×0.75 — 뽑기 운이 나쁜 판이 첫 보스를 못 잡고 쌓여 무너지던 것 완화 (기본 판 16판 중 2판이 이렇게 짐)
     const earlyEase = e.currentWave < 10 ? 0.75 : 1;
-    e._spawnEnemy({ type: tierDef.type, bossTier: tier, hpMul: tierDef.hpMul * waveMul * earlyEase, rewardMul: tierDef.rewardMul * BOSS_SUMMON_REWARD_MUL });
+    e._spawnEnemy({ summoned: true, type: tierDef.type, bossTier: tier, hpMul: tierDef.hpMul * waveMul * earlyEase, rewardMul: tierDef.rewardMul * BOSS_SUMMON_REWARD_MUL });
     e._bossSummonCooldown = BOSS_SUMMON_COOLDOWN;
     this.showWaveAnnounce(`${tierDef.label}(${tier}성) 소환!`, '#ff5c7a');
     if (this.missionTracker) { this.missionTracker.stats.bossSummons = (this.missionTracker.stats.bossSummons||0) + 1; this.missionTracker.check(); }

@@ -294,6 +294,14 @@ const EnemyTypes = {
 };
 
 // ===== ENEMY CLASS =====
+// v8 보스 분노 (James 12-24 "보스는 추천대로"): 보스를 제한 시간 안에 못 잡으면 화남 1단계(빨라지고, 필드 몬스터 수에 무게가 붙음),
+// 그 뒤 일정 시간마다 한 단계씩 더(최대 3). 왕도 같은 규칙 — 왕은 잡아야 승리(무한 모드)라 계속 남아 있음. 주소 ?rage=0 이면 예전(제한 없음).
+// 수치는 봇 비교로 정함 (docs/overhaul/BOSS_RAGE.md)
+const BOSS_RAGE = (() => {
+  const q = new URLSearchParams(location.search), n = (k, d) => (q.has(k) ? +q.get(k) : d);
+  return { on: q.get('rage') !== '0', first: n('rageT', 30), firstKing: n('rageK', 60), firstSummon: 0, every: n('rageE', 20), spd: n('rageSpd', 0.25), weight: n('rageW', 10), max: 3 };
+})();
+window.BOSS_RAGE = BOSS_RAGE;
 class Enemy {
   constructor(typeId, path, engine) {
     const def = EnemyTypes[typeId];
@@ -359,11 +367,26 @@ class Enemy {
     this.teleportTimer = def.teleportCooldown || 0;
   }
 
+  // v8 보스 분노: 등장 순간부터 게임 시계로 셈 (배속·시간 멈춤과 같은 기준)
+  _rageTick() {
+    if (this._summoned) return; // 직접 소환한 보스는 고른 도박이라 제외 — 웨이브에 나오는 정기 보스·왕만
+    const R = BOSS_RAGE, now = this.engine.gameTime;
+    if (this._rageAt === undefined) { this._rageT0 = now; this._rageAt = now + (this._isKing ? R.firstKing : this._summoned ? R.firstSummon : R.first); return; }
+    if (now < this._rageAt || (this._bossRage || 0) >= R.max) return;
+    this._bossRage = (this._bossRage || 0) + 1; this._rageT0 = now; this._rageAt = now + R.every;
+    if (this._bossRage === 1) { this.engine._rageCount = (this.engine._rageCount || 0) + 1; if (this._isKing) this.engine._kingRaged = true; }
+    const E = this.engine;
+    E.spawnFloatingText && E.spawnFloatingText(this._bossRage === 1 ? (this._isKing ? '왕이 화났다!' : '보스가 화났다!') : `더 화났다 ×${this._bossRage}`, this.x, this.y - this.size - 26, '#ff4d4d');
+    E.triggerScreenShake && E.triggerScreenShake(5 + this._bossRage * 2, 0.3);
+    window.app && app.SFX && app.SFX.play('boss');
+  }
+
   // ===== UPDATE =====
   update(dt) {
     if (this._hitFxT > 0) this._hitFxT -= dt; // v7
     if (this.dead || this.reachedEnd) return;
     if (this._affix) this._updateAffix(dt); // v6 새 적 행동
+    if (this.isBoss && BOSS_RAGE.on && this.engine && this.engine.gameTime != null) this._rageTick();
 
     // v27-14 버그수정: 스턴+빙결이 각각 활성화되어 있을 때 if/else if 구조 때문에 빙결 타이머가
     // 스턴이 끝날 때까지 아예 멈춰있어서 두 지속시간이 순차로 더해지고 있었음(요청2의 근본 원인).
@@ -389,6 +412,7 @@ class Enemy {
       }
       if (this.engine && this.engine.shoreMul) spd *= this.engine.shoreMul(this); // v6 물가 구간 감속
       if (this._affixSpd) spd *= this._affixSpd; // v6 땅파기·질주
+      if (this._bossRage) spd *= 1 + this._bossRage * BOSS_RAGE.spd; // v8 보스 분노
       // 분노 스택
       if (this.def.special === 'rage') {
         spd *= (1 + this.rageStacks * 0.2);
@@ -863,6 +887,14 @@ class Enemy {
     ctx.fillStyle = ratio > 0.6 ? '#4caf50' : ratio > 0.3 ? '#ffeb3b' : '#f44336';
     roundRect(ctx, bx, by, bw * ratio, bh, 2);
     ctx.fill();
+    // v8 보스 분노 표시: 화나기 전엔 남은 시간이 바 아래 줄로 줄어듦(노랑→빨강), 화나면 빨간 테두리 + '화남 ×N' (새 창 없음)
+    if (this.isBoss && BOSS_RAGE.on && this._rageAt !== undefined) {
+      const now = this.engine.gameTime, rage = this._bossRage || 0, left = Math.max(0, this._rageAt - now), span = Math.max(1, this._rageAt - this._rageT0);
+      if (rage < BOSS_RAGE.max) { const f = left / span; ctx.fillStyle = f > 0.5 ? '#ffd54f' : f > 0.25 ? '#ff9800' : '#ff3d3d'; ctx.fillRect(bx, by + bh + 2, bw * f, 2); }
+      if (rage) { const pulse = 0.6 + 0.4 * Math.sin(now * 8); ctx.strokeStyle = `rgba(255,60,60,${pulse})`; ctx.lineWidth = 2; roundRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, 3); ctx.stroke(); }
+      const label = rage ? `화남 ×${rage}` : (left <= 10 ? `${Math.ceil(left)}초` : '');
+      if (label) { ctx.font = 'bold 10px Maple,Pretendard,-apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(label, this.x, by - 4); ctx.fillStyle = rage ? '#ff6b6b' : '#ffd54f'; ctx.fillText(label, this.x, by - 4); }
+    }
   }
 
   drawStatusIcons(ctx, drawY) {

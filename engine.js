@@ -591,7 +591,10 @@ class GameEngine {
 
     // ===== v27: 엔드리스 - 필드 누적 몬스터 수로 게임오버 판정 =====
     if (this.endless && (this.state === 'wave' || this.state === 'idle')) {
-      const count = this.enemies.length;
+      let count = this.enemies.length;
+      // v8 보스 분노: 못 잡은 보스는 화날 때마다 필드 몬스터 여러 마리만큼 무게가 붙음 (한 번 놓쳤다고 바로 지지는 않지만 오래 두면 위험)
+      if (window.BOSS_RAGE && BOSS_RAGE.on && this.activeBoss) for (const b of this.enemies) if (b._bossRage && !b.dead) count += b._bossRage * BOSS_RAGE.weight;
+      this.fieldCountWeighted = count;
       this._peakFieldCount = Math.max(this._peakFieldCount || 0, count); // v27-5: 위험보너스용 (item D)
       // v27-24: 필드 안정 보너스 완전 제거함 (요청) - 게임 시작 전 idle 상태에서도 계속 발동돼서
       // 가만히 놔둬도 골드가 쌓이는 문제가 있었음.
@@ -788,6 +791,7 @@ class GameEngine {
     }
 
     // v27: 수동 보스소환 등급 배율 (1~5단계, 너무 약해서 순삭당하던 문제 수정)
+    if (item.summoned) enemy._summoned = true; // v8 보스 분노: 직접 소환한 보스는 잡을 시간을 조금 더 줌
     if (item.megaDrop || item.isKing) enemy._megaDrop = true; // v3.2: 20웨이브 보스·왕 → 메가스톤 확률 드롭
     if (item.bossTier) {
       enemy.maxHp = Math.round(enemy.maxHp * item.hpMul);
