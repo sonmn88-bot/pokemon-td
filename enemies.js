@@ -370,6 +370,7 @@ class Enemy {
   // v8 보스 분노: 등장 순간부터 게임 시계로 셈 (배속·시간 멈춤과 같은 기준)
   _rageTick() {
     if (this._summoned) return; // 직접 소환한 보스는 고른 도박이라 제외 — 웨이브에 나오는 정기 보스·왕만
+    if (window.Versus && Versus.active) return; // 대전은 15분 시계·보내기 몬스터로 따로 맞춘 판이라 분노 없음(넣으려면 대전 봇 비교부터)
     const R = BOSS_RAGE, now = this.engine.gameTime;
     if (this._rageAt === undefined) { this._rageT0 = now; this._rageAt = now + (this._isKing ? R.firstKing : this._summoned ? R.firstSummon : R.first); return; }
     if (now < this._rageAt || (this._bossRage || 0) >= R.max) return;
