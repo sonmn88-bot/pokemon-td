@@ -3060,3 +3060,7 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
   #game-screen.vs-mode #announce-stack .wave-announce.band br { display:none; }
   #game-screen.vs-mode:has(#announce-stack .wave-announce) #vs-panel .vs-head { visibility:hidden; }
 }
+/* 보상 카드·진화 고르기 버튼은 알림 띠보다 위에 그려서 가려 보이지 않게 (알림은 터치를 통과시키므로 누르기에는 원래 영향 없음) */
+.pick-chip { z-index: 320 !important; }
+/* 보상 카드 버튼과 진화 고르기 버튼이 함께 접히면 같은 자리에 겹쳐 아래 것이 안 눌리던 것 → 두 번째는 한 줄 아래로 */
+.pick-chip ~ .pick-chip { top: calc(var(--hud-h) + 62px) !important; }

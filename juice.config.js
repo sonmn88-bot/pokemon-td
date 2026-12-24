@@ -23,7 +23,7 @@ window.closeOtherPanels = function (keep) {
    꼭 골라야 하는 창(웨이브 보상 카드·영웅 진화)은 바깥을 누르면 위쪽 작은 버튼으로 접히고, 누르면 다시 열림. */
 (function () {
   const CLOSABLE = '.merge-overlay:not(.recipe-pick), .skilltree-overlay, .mission-overlay, .status-pop, #hero-panel, #tower-panel, #upgrade-sheet.open, .pull-sheet:not([hidden])';
-  const MUST = '.card-overlay:not(.deferred), .skin-picker.evo-pick:not(.deferred)';
+  const MUST = '.card-overlay:not(.deferred):not(.card-list), .skin-picker.evo-pick:not(.deferred)'; // 내 카드 목록(.card-list)은 고르는 창이 아님 — 접지 말고 눌러서 닫기
   const IGNORE = '.merge-reveal, .skin-picker, .end-overlay, .pause-overlay, .card-overlay, .vs-overlay, .recipe-pick, .pick-chip, #rotate-hint';
   let swallowing = false, swallowTimer = null;
   const swallow = ev => { if (!swallowing) return; ev.stopPropagation(); ev.stopImmediatePropagation(); if (ev.cancelable) ev.preventDefault();

@@ -289,7 +289,7 @@ window.CARDS = { CARD_DEFS, CARD_TIERS, cardMods, applyCardsToTowers, cardHitMul
 Object.assign(App.prototype, {
   // v6 3차: 꼭 골라야 하는 창(보상 카드·영웅 진화)을 위쪽 작은 버튼으로 접어 두기 — 접은 동안 게임은 계속 흐름
   _deferPick(ov) {
-    if (!ov || ov.classList.contains('deferred')) return;
+    if (!ov || ov.classList.contains('deferred') || ov.classList.contains('card-list')) return; // 버그: 내 카드 목록을 접으면 가짜 '보상 카드 고르기' 버튼이 생겨 쌓인 보상이 목록만 보이던 문제
     const isCard = ov.classList.contains('card-overlay');
     ov.classList.add('deferred');
     const chip = document.createElement('button');
@@ -377,7 +377,7 @@ Object.assign(App.prototype, {
 
   _offerCards(wave) {
     const e = this.engine;
-    const deferred = document.querySelector('.card-overlay.deferred'); // 접어 둔 카드가 있으면 그걸 다시 열어 고르게 함
+    const deferred = document.querySelector('.card-overlay.deferred:not(.card-list)'); // 접어 둔 카드가 있으면 그걸 다시 열어 고르게 함
     if (deferred) { // 아직 안 고른 카드가 있으면 쌓아 두고 버튼에 개수 표시
       this._cardQueue = (this._cardQueue || 0) + 1; this.SFX && this.SFX.play('card');
       const sp = deferred._chip && deferred._chip.querySelector('span'); if (sp) sp.textContent = `보상 카드 고르기 ×${this._cardQueue + 1}`;
@@ -387,19 +387,20 @@ Object.assign(App.prototype, {
        e._cardCommonStreak >= 3 || e._cardSkipBank; // v3.15: 건너뛰면 다음 카드 희귀 이상 확정
     e._cardSkipBank = false;
     const cards = this._rollCards(guarantee);
-    if (!cards.length) return false;
+    if (!cards.length) { this._cardFallback(1); return true; } // 고를 카드가 정말 없으면 골드로 (쌓이지 않게)
     this._cardOpen = true;
     this.SFX && this.SFX.play('card');
     if (!(window.Versus && Versus.active)) e.stop(); // 대전은 시간이 같이 흐르므로 멈추지 않음
     this._showCardOverlay(cards);
     // v6 3차: 전투를 덮지 않게 처음엔 접어 두고 위쪽 '보상 카드 고르기' 버튼만 반짝임 → 누르면 작은 카드 3장으로 열림
-    const ov = document.querySelector('.card-overlay'); if (ov) this._deferPick(ov);
+    const ov = document.querySelector('.card-overlay:not(.card-list)'); if (ov) this._deferPick(ov);
     return true;
   },
 
   _showCardOverlay(cards) {
     const e = this.engine;
-    document.querySelector('.card-overlay')?.remove();
+    const old = document.querySelector('.card-overlay:not(.card-list)'); if (old) { old._chip && old._chip.remove(); old.remove(); }
+    document.querySelector('.card-list')?.remove();
     const ov = document.createElement('div');
     ov.className = 'card-overlay';
     const rerollCost = e._cardRerolls === 0 ? 0 : Math.round((80 + e.pw * 6) * e._cardRerolls);
@@ -425,7 +426,7 @@ Object.assign(App.prototype, {
     document.getElementById('game-screen').appendChild(ov);
     const allInOffer = (e._allIn || 0) > 0;
     const close = () => { ov._chip && ov._chip.remove(); ov.remove(); this._cardOpen = false; if (allInOffer && e._allIn > 0) e._allIn--;
-      if (this._cardQueue > 0) { this._cardQueue--; const cs = this._rollCards(false); if (cs.length) { this._cardOpen = true; this._showCardOverlay(cs); return; } } /* 쌓인 카드 바로 이어서 */ if (!(window.Versus && Versus.active) && !this.engine.running) this.engine.start(); if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } };
+      if (this._cardQueue > 0) { this._cardQueue--; const cs = this._rollCards(false); if (cs.length) { this._cardOpen = true; this._showCardOverlay(cs); return; } this._cardFallback(this._cardQueue + 1); this._cardQueue = 0; } /* 쌓인 카드 바로 이어서 · 고를 카드가 없으면 남은 만큼 골드 */ if (!(window.Versus && Versus.active) && !this.engine.running) this.engine.start(); if (this._pendingAutoWave) { this._pendingAutoWave = false; this.sendWave(); } };
     ov.querySelectorAll('.co-card').forEach(b => b.onclick = () => {
       if (e._cardDoppel) { e._cardDoppel = false; cards.forEach(c => this._takeCard(c)); }
       else this._takeCard(cards[Number(b.dataset.i)]);
@@ -438,6 +439,13 @@ Object.assign(App.prototype, {
     };
     ov.querySelector('.later').onclick = () => this._deferPick(ov);
     ov.querySelector('.skip').onclick = () => { e.addGold(skipGold); e._cardSkipBank = true; close(); this.showWaveAnnounce(`카드 건너뛰기 +${skipGold}g · 다음 카드 희귀 이상 확정`, '#ffc24b'); };
+  },
+
+  // 고를 카드가 하나도 없을 때(모두 최대 레벨 등): 보상 하나당 건너뛰기 골드를 주고 쌓아 두지 않음
+  _cardFallback(n) {
+    const e = this.engine; if (!e || n <= 0) return;
+    const g = Math.round((150 + e.pw * 12) * 2) * n;
+    e.addGold(g); this.showWaveAnnounce(`고를 카드가 없어 골드로 받았어요 +${g}g`, '#ffc24b');
   },
 
   _takeCard(c) {

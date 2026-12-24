@@ -2014,18 +2014,22 @@ class App {
 
   togglePause() {
     if (!this.engine) return;
+    const vs = !!(window.Versus && Versus.active); // 대전은 실시간: 메뉴만 열고 닫고 내 화면은 멈추지 않음 (멈추면 웨이브 시계·상대는 계속 가서 나만 불리)
+    if (vs && document.querySelector('.pause-overlay')) { document.querySelector('.pause-overlay').remove(); return; }
     // v27-24 버그수정: 'wave' 상태에서만 작동해서, 웨이브 사이 idle 상태(꽤 자주 있음)에선
     // 눌러도 아무 반응이 없어 "의미없는 버튼"처럼 보였음 (요청5) - idle도 지원하도록 확장.
     if (this.engine.state === 'wave' || this.engine.state === 'idle') {
-      this._pausedFromState = this.engine.state;
-      this.engine.state = 'paused';
-      this.engine.stop();
-      this.els.btnMenu.innerHTML = ICON('play', 18);
+      if (!vs) {
+        this._pausedFromState = this.engine.state;
+        this.engine.state = 'paused';
+        this.engine.stop();
+        this.els.btnMenu.innerHTML = ICON('play', 18);
+      }
       // v28 세션E: 일시정지 메뉴 (웨이브 버튼과 겹치던 '← 맵' 버튼을 여기로 옮김)
       const ov = document.createElement('div');
       ov.className = 'pause-overlay';
-      ov.innerHTML = `<div class="po-card"><div class="po-title">일시정지</div>
-        <button class="po-btn go">계속하기</button><button class="po-btn ps">${this.engine.powerSave ? '절전 모드 켜짐 · 30fps' : '부드럽게 · 60fps'}</button><button class="po-btn fz">${this._freezePref() ? '창 열면 시간 멈춤 · 켜짐' : '창 열면 시간 멈춤 · 꺼짐'}</button><div class="po-row"><button class="po-btn snd" data-k="sfx">효과음 ${window.GameAudio?.settings.sfx ? '켜짐' : '꺼짐'}</button><button class="po-btn snd" data-k="bgm">배경음 ${window.GameAudio?.settings.bgm ? '켜짐' : '꺼짐'}</button></div><button class="po-btn cam">화면 원위치</button><button class="po-btn pf">${this.engine._perf ? "성능 측정 끄기" : "성능 측정 켜기"}</button><button class="po-btn quit">타이틀로</button>${(this.engine._errLog || []).length ? `<div class="po-err">오류 기록 ${this.engine._errCount}건 (스크린샷 보내주세요)<br>${this.engine._errLog.map(m => m.replace(/</g, '&lt;')).join('<br>')}</div>` : ''}</div>`;
+      ov.innerHTML = `<div class="po-card"><div class="po-title">${vs ? '메뉴 · 대전은 멈추지 않아요' : '일시정지'}</div>
+        <button class="po-btn go">${vs ? '닫기' : '계속하기'}</button><button class="po-btn ps">${this.engine.powerSave ? '절전 모드 켜짐 · 30fps' : '부드럽게 · 60fps'}</button><button class="po-btn fz">${this._freezePref() ? '창 열면 시간 멈춤 · 켜짐' : '창 열면 시간 멈춤 · 꺼짐'}</button><div class="po-row"><button class="po-btn snd" data-k="sfx">효과음 ${window.GameAudio?.settings.sfx ? '켜짐' : '꺼짐'}</button><button class="po-btn snd" data-k="bgm">배경음 ${window.GameAudio?.settings.bgm ? '켜짐' : '꺼짐'}</button></div><button class="po-btn cam">화면 원위치</button><button class="po-btn pf">${this.engine._perf ? "성능 측정 끄기" : "성능 측정 켜기"}</button><button class="po-btn quit">타이틀로</button>${(this.engine._errLog || []).length ? `<div class="po-err">오류 기록 ${this.engine._errCount}건 (스크린샷 보내주세요)<br>${this.engine._errLog.map(m => m.replace(/</g, '&lt;')).join('<br>')}</div>` : ''}</div>`;
       ov.querySelector('.go').onclick = () => this.togglePause();
       ov.querySelector('.ps').onclick = (ev) => {
         this.engine.powerSave = !this.engine.powerSave;
