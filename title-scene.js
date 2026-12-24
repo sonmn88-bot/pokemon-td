@@ -63,7 +63,7 @@
         Object.assign(p.el.style, { left: (x - s / 2) + 'px', top: (y - s) + 'px', width: s + 'px', height: s + 'px' });
         p.base = { x, y, s };
       });
-      walker.y = oy + (c.walkY ?? 0.86) * dh; walker.s = unit * (c.walkS ?? 0.13); walker.W = W;
+      walker.hz = (oy + (c.horizonY ?? 0.64) * dh) / H; walker.y = oy + (c.walkY ?? 0.86) * dh; walker.s = unit * (c.walkS ?? 0.13); walker.W = W;
       shade.width = Math.round(W / 2); shade.height = Math.round(H / 2);
     }
     function makePk(c) {
@@ -80,13 +80,13 @@
       walker.el.src = 'assets/towers/' + (c.walker || 'pikachu') + '.png'; stage.appendChild(walker.el);
     }
     const IDLES = ['breathe', 'sway', 'hop', 'look', 'breathe2'];
-    const walker = { el: null, t: -1, next: 4, y: 0, s: 40, W: 800 };
+    const walker = { el: null, t: -1, next: 2.2, y: 0, s: 40, W: 800 };
 
     // 꽃잎·반딧불·구름 그림자 (작은 점과 흐린 얼룩만, 그림은 그리지 않음)
     const ctx = shade.getContext('2d');
     const motes = Array.from({ length: 26 }, () => ({ x: Math.random(), y: 0.45 + Math.random() * 0.55, r: 0.6 + Math.random() * 1.4, ph: Math.random() * 6.28, sp: 0.15 + Math.random() * 0.25 }));
     const petals = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), r: 1.6 + Math.random() * 1.8, ph: Math.random() * 6.28, rot: Math.random() * 6.28, c: Math.random() < 0.6 ? '255,214,232' : '255,250,235' }));
-    const clouds = Array.from({ length: 3 }, (_, i) => ({ x: Math.random(), y: 0.55 + i * 0.13, r: 0.35 + Math.random() * 0.2 }));
+    const clouds = Array.from({ length: 3 }, (_, i) => ({ x: Math.random() * 1.2 - 0.1, y: 0.25 + i * 0.3, r: 0.3 + Math.random() * 0.15 }));
     let tx = 0, ty = 0, px = 0, py = 0;
     addEventListener('pointermove', e => { tx = (e.clientX / innerWidth - 0.5); ty = (e.clientY / innerHeight - 0.5); }, { passive: true });
     addEventListener('deviceorientation', e => { if (e.gamma != null) { tx = Math.max(-0.5, Math.min(0.5, e.gamma / 60)); ty = Math.max(-0.5, Math.min(0.5, (e.beta - 40) / 80)); } }, { passive: true });
@@ -110,12 +110,21 @@
       ctx.clearRect(0, 0, W, H);
       // 구름 그림자: 풀밭 위로 크고 흐린 어둠이 천천히 지나감
       ctx.globalCompositeOperation = 'source-over';
+      // 풀밭(지평선 아래)에만, 원을 세로로 눌러 그려 가장자리까지 부드럽게 사라짐
+      const hz = Math.max(0.3, Math.min(0.9, walker.hz || 0.62)) * H;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, hz, W, H - hz); ctx.clip();
+      const fade = ctx.createLinearGradient(0, hz, 0, hz + H * 0.12);
       clouds.forEach(c => {
         c.x += dt * 0.006; if (c.x > 1.4) c.x = -0.4;
-        const R = c.r * W, g = ctx.createRadialGradient(c.x * W, c.y * H, 0, c.x * W, c.y * H, R);
-        g.addColorStop(0, 'rgba(10,40,30,0.16)'); g.addColorStop(1, 'rgba(10,40,30,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c.x * W, c.y * H, R, R * 0.35, 0, 0, 6.283); ctx.fill();
+        const R = c.r * W, cy = hz + (H - hz) * c.y;
+        ctx.save(); ctx.translate(c.x * W, cy); ctx.scale(1, 0.28);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+        g.addColorStop(0, 'rgba(10,40,30,0.15)'); g.addColorStop(0.6, 'rgba(10,40,30,0.07)'); g.addColorStop(1, 'rgba(10,40,30,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fill(); ctx.restore();
       });
+      // 지평선 바로 아래는 그림자를 옅게
+      ctx.globalCompositeOperation = 'destination-out'; fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = fade; ctx.fillRect(0, hz, W, H * 0.12); ctx.restore();
       // 반딧불 같은 따뜻한 빛 점
       ctx.globalCompositeOperation = 'lighter';
       motes.forEach(m => {

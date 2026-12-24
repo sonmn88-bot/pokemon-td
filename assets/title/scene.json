@@ -45,6 +45,8 @@
     "flip": true,
     "idle": "breathe2"
    }
-  ]
+  ],
+  "walker": "growlithe",
+  "horizonY": 0.63
  }
 }
