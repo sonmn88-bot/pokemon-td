@@ -22,3 +22,10 @@
 
 - `panel_9s` 는 목록에서 뺀 상태: 넣으면 아래 버튼 높이가 64→88px 가 되어 가로폰(812×375)에서 화면 밖으로 잘림. `style.css` 를 고친 뒤 추가.
 - 공격 자세 그림(`assets/towers/attack/`)은 만들지 않음 (저작권 있는 캐릭터의 새 그림).
+
+## 첫 화면 풍경 (`tools/title_art.py`)
+| 대상 | 설정 |
+|---|---|
+| 가로 시안 3장 (`assets/title/preview/candidates.jpg`) | DreamShaperXL1.0Alpha2, LoRA 없음. 1536×768, 코드로 만든 구도 색면에서 img2img 0.68, 30스텝, cfg 5.5, dpmpp_2m/karras. 왼쪽부터 ① seed 505 ② seed 606 ③ seed 313 (프롬프트 같음, 스크립트의 `PROMPT`·`NEG`) |
+
+- 시안 원본은 PC `D:/Claude/games/pokemon-td-title-raw/` (저장소 밖).
