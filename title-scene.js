@@ -58,8 +58,10 @@
       const fx = c.focusX ?? 0.5, ox = Math.min(0, Math.max(W - dw, W * 0.5 - dw * fx)), oy = (H - dh) * (c.focusY ?? 0.5);
       Object.assign(img.style, { width: dw + 'px', height: dh + 'px', left: ox + 'px', top: oy + 'px' });
       const unit = Math.min(W, H);
+      // v8: 화면이 4:3처럼 좁으면 풍경 양 끝이 잘려 끝의 포켓몬이 화면 밖으로 나가던 것 → 가운데 기준으로 간격을 같은 비율로 좁혀 모두 화면 안에
+      let k = 1; pk.forEach(p => { const xs = ox + p.d.x * dw, s = unit * p.d.s, off = Math.abs(xs - W / 2); if (off > 1) k = Math.min(k, Math.max(0.3, (W * 0.47 - s * 0.45) / off)); });
       pk.forEach(p => {
-        const x = ox + p.d.x * dw, y = oy + p.d.y * dh, s = unit * p.d.s;
+        const x = W / 2 + (ox + p.d.x * dw - W / 2) * k, y = oy + p.d.y * dh, s = unit * p.d.s;
         Object.assign(p.el.style, { left: (x - s / 2) + 'px', top: (y - s) + 'px', width: s + 'px', height: s + 'px' });
         p.base = { x, y, s };
       });
