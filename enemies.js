@@ -894,7 +894,8 @@ class Enemy {
       if (rage < BOSS_RAGE.max) { const f = left / span; ctx.fillStyle = f > 0.5 ? '#ffd54f' : f > 0.25 ? '#ff9800' : '#ff3d3d'; ctx.fillRect(bx, by + bh + 2, bw * f, 2); }
       if (rage) { const pulse = 0.6 + 0.4 * Math.sin(now * 8); ctx.strokeStyle = `rgba(255,60,60,${pulse})`; ctx.lineWidth = 2; roundRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, 3); ctx.stroke(); }
       const label = rage ? `화남 ×${rage}` : (left <= 10 ? `${Math.ceil(left)}초` : '');
-      if (label) { ctx.font = 'bold 10px Maple,Pretendard,-apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(label, this.x, by - 4); ctx.fillStyle = rage ? '#ff6b6b' : '#ffd54f'; ctx.fillText(label, this.x, by - 4); }
+      const zf = Math.max(1, 1 / ((this.engine.camera && this.engine.camera.zoom) || 1)); // 멀리 봐도 글자가 너무 작아지지 않게
+      if (label) { ctx.font = `bold ${Math.round(10 * zf)}px Maple,Pretendard,-apple-system,sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(label, this.x, by - 4); ctx.fillStyle = rage ? '#ff6b6b' : '#ffd54f'; ctx.fillText(label, this.x, by - 4); }
     }
   }
 

@@ -1451,7 +1451,17 @@ class GameEngine {
     ctx.font='bold 11px Maple,Pretendard,-apple-system,sans-serif';
     ctx.fillStyle='#fff'; ctx.textAlign='center';
     ctx.shadowColor='rgba(0,0,0,0.9)'; ctx.shadowBlur=0; /* v3.6 발열: 번짐 제거 */
-    ctx.fillText(`${boss.name}`, bx+bw/2, by-4); // v3.9 이모지 제거
+    // v8 보스 분노: 이름 옆에 남은 시간 또는 '화남 ×N' (새 창 없이 이 막대에서)
+    let rTxt = '', rCol = '#ffd54f';
+    if (window.BOSS_RAGE && BOSS_RAGE.on && boss._rageAt !== undefined && !boss._summoned) {
+      const rg = boss._bossRage || 0, left = Math.max(0, boss._rageAt - (this.gameTime || 0));
+      if (rg) { rTxt = `화남 ×${rg}${rg < BOSS_RAGE.max ? ` · 다음 ${Math.ceil(left)}초` : ''}`; rCol = '#ff6b6b'; }
+      else { rTxt = `화나기까지 ${Math.ceil(left)}초`; rCol = left <= 10 ? '#ff9a3c' : '#ffd54f'; }
+      if (boss._isKing) rTxt = '잡아야 승리 · ' + rTxt;
+    }
+    ctx.fillText(`${boss.name}`, bx+bw/2 - (rTxt ? 60 : 0), by-4); // v3.9 이모지 제거
+    if (rTxt) { ctx.fillStyle = rCol; ctx.textAlign = 'left'; ctx.fillText(rTxt, bx+bw/2 - 60 + ctx.measureText(boss.name).width / 2 + 10, by-4); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; }
+    if ((boss._bossRage || 0) > 0) { ctx.strokeStyle = `rgba(255,60,60,${0.55 + 0.45 * Math.sin(Date.now() * 0.008)})`; ctx.lineWidth = 2; this._roundRect(ctx, bx-3, by-19, bw+6, bh+26, 9); ctx.stroke(); }
 
     // HP 바 배경
     ctx.fillStyle='rgba(40,20,20,0.8)';
