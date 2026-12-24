@@ -51,6 +51,54 @@ class DeathPop {
   }
 }
 window.DeathPop = DeathPop;
+// v7 처치 연출: 하얗게 번쩍 → 살짝 튀어 오르며 납작해지고 사라짐, 바닥에 고리, 별 조각, 동전 하나 튀어 오름 (?killfx=0 이면 예전 것)
+const _whiteCache = new WeakMap();
+function _whiteSprite(img) {
+  let c = _whiteCache.get(img); if (c) return c;
+  try { c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  } catch (_) { c = img; } _whiteCache.set(img, c); return c;
+}
+const _coinImg = new Image(); _coinImg.src = 'assets/icons/coin.png';
+class KillFx {
+  constructor(en, eng) {
+    const d = en._lastDraw; this.x = en.x; this.y = en.y; this.d = d; this.t = 0; this.T = 0.42; this.dead = !d; this.rot = (Math.random() - 0.5) * 0.5;
+    if (!d || !eng) return;
+    const col = en.color || '#ffd54a', P = eng.particles, room = 84 - P.length;
+    if (room > 2 && typeof BurstRing !== 'undefined') P.push(new BurstRing(en.x, en.y + d.size * 0.3, d.size * 1.4, '#ffffff'));
+    if (room > 6) for (let i = 0; i < 6; i++) P.push(new KillStar(en.x, en.y, d.size, i, i % 2 ? '#ffffff' : '#ffe27a'));
+  }
+  update(dt) { this.t += dt; if (this.t >= this.T) this.dead = true; }
+  draw(ctx) {
+    const d = this.d, s = d.size, b = window.SpriteBoundsCache && SpriteBoundsCache[d.imgPath];
+    const im = window.litSprite ? litSprite(d.img) : d.img;
+    const flash = this.t < 0.07, p = flash ? 0 : Math.min(1, (this.t - 0.07) / (this.T - 0.07));
+    const e = 1 - (1 - p) * (1 - p), sc = flash ? 1.12 : 1.12 - 0.1 * p;
+    const w = s * sc * (1 + 0.25 * e), h = s * sc * (1 - 0.65 * e), lift = s * 0.28 * Math.sin(Math.min(1, p * 1.4) * Math.PI);
+    ctx.save(); ctx.globalAlpha = flash ? 1 : (1 - e);
+    ctx.translate(this.x, this.y + s / 2 - lift); ctx.rotate(this.rot * e);
+    const src = flash ? _whiteSprite(im) : im;
+    if (b) ctx.drawImage(src, b.x, b.y, b.w, b.h, -w / 2, -h, w, h); else ctx.drawImage(src, -w / 2, -h, w, h);
+    if (!flash && p < 0.35) { ctx.globalAlpha = (0.35 - p) * 2; const ws = _whiteSprite(im); if (b) ctx.drawImage(ws, b.x, b.y, b.w, b.h, -w / 2, -h, w, h); else ctx.drawImage(ws, -w / 2, -h, w, h); }
+    ctx.restore();
+  }
+}
+class KillStar {
+  constructor(x, y, s, i, col) { const a = -Math.PI / 2 + (i - 2.5) * 0.7 + (Math.random() - 0.5) * 0.3, v = s * (3.4 + Math.random() * 1.4);
+    this.x = x; this.y = y; this.ox = 0; this.oy = -s * 0.2; this.vx = Math.cos(a) * v; this.vy = Math.sin(a) * v; this.r = s * (0.15 + Math.random() * 0.07); this.col = col; this.t = 0; this.T = 0.38 + Math.random() * 0.12; this.dead = false; }
+  update(dt) { this.t += dt; this.ox += this.vx * dt; this.oy += this.vy * dt; this.vx *= 0.9; this.vy = this.vy * 0.9 + 60 * dt; if (this.t >= this.T) this.dead = true; }
+  draw(ctx) { const p = this.t / this.T, r = this.r * (1 - p * 0.6); ctx.save(); ctx.globalAlpha = 1 - p * p; ctx.translate(this.x + this.ox, this.y + this.oy); ctx.rotate(p * 3);
+    ctx.fillStyle = this.col; ctx.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.38 : r, a = k * Math.PI / 4; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.restore(); }
+}
+class KillCoin {
+  constructor(x, y, s) { this.x = x; this.y = y; this.s = s; this.t = 0; this.T = 0.6; this.dead = false; this.dx = (Math.random() - 0.5) * s * 0.6; }
+  update(dt) { this.t += dt; if (this.t >= this.T) this.dead = true; }
+  draw(ctx) { if (!_coinImg.complete || !_coinImg.naturalWidth) return; const p = this.t / this.T, z = this.s * 0.34;
+    const up = this.s * (0.2 + 0.9 * Math.sin(Math.min(1, p * 1.25) * Math.PI * 0.5)), spin = Math.abs(Math.cos(p * 9));
+    ctx.save(); ctx.globalAlpha = p > 0.7 ? (1 - p) / 0.3 : 1; ctx.translate(this.x + this.dx * p, this.y - up); ctx.scale(0.35 + 0.65 * spin, 1);
+    ctx.drawImage(_coinImg, -z / 2, -z / 2, z, z); ctx.restore(); }
+}
+window.KillFx = KillFx;
 
 class Projectile {
   constructor(x, y, target, opts) {

@@ -552,7 +552,7 @@ class GameEngine {
       const e = this.enemies[i];
       try { e.update(this.dt); if (!isFinite(e.x) || !isFinite(e.y) || !isFinite(e.hp)) throw new Error('비정상 좌표/체력: ' + e.typeId); }
       catch (err) { this._logError('enemy', err); e.dead = true; e.reachedEnd = true; }
-      if (e.dead) { this._onEnemyDie(e); this.enemies.splice(i,1); if (window.CARDS) CARDS.RULES.onDie(this, e); if (window.DeathPop && e._lastDraw && this.particles.length < 80) this.particles.push(new DeathPop(e)); } // v6 들불·쓰러짐 연출
+      if (e.dead) { this._onEnemyDie(e); this.enemies.splice(i,1); if (window.CARDS) CARDS.RULES.onDie(this, e); if (e._lastDraw && this.particles.length < 80) { if (window.KillFx && !/killfx=0/.test(location.search)) this.particles.push(new KillFx(e, this)); else if (window.DeathPop) this.particles.push(new DeathPop(e)); } } // v6 들불·쓰러짐 연출
     }
     if (window.CARDS) CARDS.RULES.tick(this, this.dt); // v6 웅덩이·과충전 시간
 

@@ -1009,12 +1009,13 @@ class App {
         }
       }
       const el = document.createElement('div');
-      el.className = 'boss-cutin' + (boss._isKing ? ' king' : '');
+      el.className = 'boss-cutin' + (boss._isKing ? ' king' : '') + (/bossfx=0/.test(location.search) ? '' : ' v7'); // v7: 경고 테두리·비스듬한 띠·큰 보스 그림·속도선
       const bImg = (typeof EnemySpriteImages !== 'undefined') && EnemySpriteImages[boss.typeId];
       el.innerHTML = `<div class="bc-band">${bImg ? `<img class="bc-img" src="${bImg}" alt="">` : ''}
         <div class="bc-text"><small>${boss._isKing ? '왕 등장' : '보스 등장'}</small><b>${boss._isKing ? '바다의 신 루기아' : boss.name}</b>
         ${boss._isKing ? '<i>"…감히 내 영역에 발을 들이다니."</i>' : ''}${weakHint}
         ${boss._isKing ? '<em>이후 존 이동 없이 무한 강화 모드</em>' : ''}</div></div>`;
+      if (el.classList.contains('v7')) { el.insertAdjacentHTML('afterbegin', '<div class="bc-edge"></div>'); if (typeof BurstRing !== 'undefined') { const E = this.engine; E.particles.push(new BurstRing(boss.x, boss.y, 150, '#ff5c7a')); setTimeout(() => E.particles.push(new BurstRing(boss.x, boss.y, 220, '#ffd0d8')), 140); } this.engine.hitStop && this.engine.hitStop(0.12); }
       document.getElementById('game-screen').appendChild(el);
       setTimeout(() => el.remove(), boss._isKing ? 4500 : 2800);
       this.engine.triggerScreenShake(boss._isKing ? 16 : 10, boss._isKing ? 0.6 : 0.4);
