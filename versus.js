@@ -396,7 +396,14 @@
       const row = (who, s, cls) => `<div class="vs-row ${cls}"><b>${who}</b><span>W${num(s.w)}</span><span>처치 ${num(s.k)}</span><span>❤ ${s.l == null ? '-' : num(s.l)}</span><span>필드 ${num(s.f)}</span></div>`;
       const w = me.w || 0, T = this._endT || 0, mmss = `${Math.floor(T / 60)}:${String(Math.floor(T % 60)).padStart(2, '0')}`;
       const head = (this._comeback ? '역전 바람 · ' : '') + (this._endOn ? `결전 ${mmss} · 몹 체력 ×${ENDLESS_HP(T).toFixed(1)}` : w >= FINAL_WAVE ? `마지막 웨이브 · 결전까지 ${this._nextIn ?? '-'}초` : `W${w}/${FINAL_WAVE} · 다음 ${this._nextIn ?? '-'}초 · 그 뒤 결전`);
-      this._panel.innerHTML = `<div class="vs-head ${this._endOn ? 'sd' : ''}">${head}</div>` + row(esc(String(on.name || '상대').slice(0, 12)), o, 'opp') + row('나', me, 'me')
+      // B 시안(12-24): 글자 두 줄 대신 '대결 막대' — 양쪽 영웅 얼굴·처치 수를 마주 보게, 가운데 막대는 처치 비율(밀고 당기기)
+      const mine = this.room[this.me] || {}, kk = num(me.k), ok = num(o.k), share = kk + ok > 0 ? Math.round(kk / (kk + ok) * 100) : 50;
+      const life = v => (v == null ? '-' : num(v));
+      this._panel.innerHTML = `<div class="vs-head ${this._endOn ? 'sd' : ''}">${head}</div>`
+        + `<div class="vs-duel"><span class="vd-side me">${heroImg(heroId(mine.hero))}<b>${kk}</b><small>❤${life(me.l)}</small></span>`
+        + `<span class="vd-bar" title="처치 비율"><i style="width:${share}%"></i></span>`
+        + `<span class="vd-side opp"><small>❤${life(o.l)}</small><b>${ok}</b>${heroImg(heroId(on.hero))}</span></div>`
+        + `<div class="vd-sub"><span class="me">나 W${num(me.w)} · 필드 ${num(me.f)}</span><span class="opp">${esc(String(on.name || '상대').slice(0, 10))} W${num(o.w)} · 필드 ${num(o.f)}</span></div>`
         + (this.pending.length ? `<div class="vs-inc">받는 중 ${this.pending.length}</div>` : '');
     },
     _finish(res, why) {
