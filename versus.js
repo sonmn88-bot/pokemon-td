@@ -6,7 +6,7 @@
 // 전송: Firestore 컬렉션 pokemontd_rooms (콘솔 규칙에서 이 컬렉션 읽기·쓰기 허용 필요)
 //   테스트용: 주소에 ?vslocal=1 이면 같은 기기 두 창끼리 BroadcastChannel로 연결
 (function () {
-  const COL = 'pokemontd_rooms', SYNC_MS = 2000, LOST_MS = 20000, SPAWN_GAP = 380;
+  const COL = 'pokemontd_rooms', SYNC_MS = 2000, LOST_MS = 60000, AWAY_MS = 8000, SPAWN_GAP = 380; // 12-25 James: 폰에서 잠깐 다른 앱을 봐도 이어지게 연결 대기 20→60초, 8초 넘게 신호 없으면 상대 화면에 '잠시 자리 비움'
   // v3.16 공정 대전: 같은 시드(웨이브·특성 동일) + 공용 웨이브 시계(배속·스킵 잠금) + 30웨이브 결승 + 25웨이브부터 서든데스
   // v3.18: 70웨이브까지 공용 시계 → 이후 '결전': 웨이브 없이 몹이 한 마리씩 끝없이(점점 빠르고 강하게), 골드 더 — 먼저 무너지는 쪽이 패배
   // ===== v6 대전 15분 규칙 — 판 길이·경제 값은 여기 한곳에 (docs/overhaul/SKILLS_CARDS.md §3) =====
@@ -432,10 +432,11 @@
       const me = { w: e ? e.currentWave : m.w, k: this.kills, l: e ? Math.max(0, e.lives) : m.l, f: e ? e.enemies.length : m.f };
       const row = (who, s, cls) => `<div class="vs-row ${cls}"><b>${who}</b><span>W${num(s.w)}</span><span>처치 ${num(s.k)}</span><span>❤ ${s.l == null ? '-' : num(s.l)}</span><span>필드 ${num(s.f)}</span></div>`;
       const w = me.w || 0, T = this._endT || 0, mmss = `${Math.floor(T / 60)}:${String(Math.floor(T % 60)).padStart(2, '0')}`;
-      const head = (this._comeback ? '역전 바람 · ' : '') + (this._endOn ? `결전 ${mmss} · 몹 체력 ×${ENDLESS_HP(T).toFixed(1)}` : w >= FINAL_WAVE ? `마지막 웨이브 · 결전까지 ${this._nextIn ?? '-'}초` : `W${w}/${FINAL_WAVE} · 다음 ${this._nextIn ?? '-'}초 · 그 뒤 결전`);
+      const awayMs = on.hb ? Date.now() - on.hb : 0, away = this.active && !this.ended && awayMs > AWAY_MS;
+      const head = away ? `상대가 잠시 자리 비움 · ${Math.max(0, Math.ceil((LOST_MS - awayMs) / 1000))}초 뒤 내 승리` : (this._comeback ? '역전 바람 · ' : '') + (this._endOn ? `결전 ${mmss} · 몹 체력 ×${ENDLESS_HP(T).toFixed(1)}` : w >= FINAL_WAVE ? `마지막 웨이브 · 결전까지 ${this._nextIn ?? '-'}초` : `W${w}/${FINAL_WAVE} · 다음 ${this._nextIn ?? '-'}초 · 그 뒤 결전`);
       // B 시안(12-24): 글자 두 줄 대신 '대결 막대' — 양쪽 영웅 얼굴·처치 수를 마주 보게, 가운데 막대는 처치 비율(밀고 당기기)
       const mine = this.room[this.me] || {}, kk = num(me.k), ok = num(o.k), share = kk + ok > 0 ? Math.round(kk / (kk + ok) * 100) : 50;
-      this._panel.innerHTML = `<div class="vs-head ${this._endOn ? 'sd' : ''} ${this._comeback ? 'cb' : ''}">${head}</div>`
+      this._panel.innerHTML = `<div class="vs-head ${this._endOn ? 'sd' : ''} ${this._comeback ? 'cb' : ''} ${away ? 'aw' : ''}">${head}</div>`
         + `<div class="vs-duel"><span class="vd-side me">${heroImg(heroId(mine.hero))}<b>${kk}</b><small class="vd-f${me.f >= 120 ? ' hot' : ''}" title="필드 몬스터 (150마리면 패배)">${num(me.f)}<em>/150</em></small></span>`
         + `<span class="vd-bar" title="처치 비율"><i style="width:${share}%"></i></span>`
         + `<span class="vd-side opp"><small class="vd-f${o.f >= 120 ? ' hot' : ''}" title="상대 필드 몬스터">${num(o.f)}<em>/150</em></small><b>${ok}</b>${heroImg(heroId(on.hero))}</span></div>`

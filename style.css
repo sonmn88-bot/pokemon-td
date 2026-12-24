@@ -2983,7 +2983,7 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
   #vs-panel .vd-side img { width:20px; height:20px; } #vs-panel .vd-side { font-size:12px; gap:3px; }
   #vs-panel .vd-sub { display:none; }
   #vs-panel .vs-head { order:2; font-size:10px; padding:2px 7px; }
-  #vs-panel .vs-head:not(.sd):not(.cb) { display:none; }
+  #vs-panel .vs-head:not(.sd):not(.cb):not(.aw) { display:none; }
   #vs-panel .vs-inc { order:3; align-self:flex-end; font-size:10px; }
 }
 @media (max-height:500px) and (min-aspect-ratio:1/1) {
@@ -3064,3 +3064,6 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
 .pick-chip { z-index: 320 !important; }
 /* 보상 카드 버튼과 진화 고르기 버튼이 함께 접히면 같은 자리에 겹쳐 아래 것이 안 눌리던 것 → 두 번째는 한 줄 아래로 */
 .pick-chip ~ .pick-chip { top: calc(var(--hud-h) + 62px) !important; }
+/* 대전: 상대가 잠시 자리를 비우면 대결 막대 밑 작은 띠로 알림 (알림 띠가 떠 있어도 이건 보이게) */
+#vs-panel .vs-head.aw { background:rgba(255,179,92,.95) !important; color:#2a1606 !important; font-weight:800; }
+@media (max-height:500px) and (min-aspect-ratio:1/1) { #game-screen.vs-mode:has(#vs-panel .vs-head.aw) #announce-stack { display:none; } #game-screen.vs-mode #vs-panel .vs-head.aw { visibility:visible !important; } }

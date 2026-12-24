@@ -626,7 +626,7 @@
     },
     _onRoom(d) {
       this.room = d; const o = d[foeOf(this.me)];
-      if (o && (o.left || (o.hb && Date.now() - o.hb > 40000)) && this.st && !this.st.winner) { this.st.winner = this.me; this.st.why = '상대가 대결을 나갔어요'; }
+      if (o && (o.left || (o.hb && Date.now() - o.hb > (Versus.LOST_MS || 60000))) && this.st && !this.st.winner) { this.st.winner = this.me; this.st.why = '상대가 대결을 나갔어요'; }
       if (!this.st) return;
       if (this.me === 'p1') {
         const cmds = d.cmd || {}; while (cmds[this.hostSeen]) { const a = { ...cmds[this.hostSeen], s: 'p2' }, tk = this.st.t + 2, k = this.log.length; this.log.push({ tk, a }); this.net.update(this.code, { [`log.${k}`]: { tk, a } }).catch(() => {}); this.hostSeen++; }
