@@ -299,7 +299,7 @@ const EnemyTypes = {
 // 수치는 봇 비교로 정함 (docs/overhaul/BOSS_RAGE.md)
 const BOSS_RAGE = (() => {
   const q = new URLSearchParams(location.search), n = (k, d) => (q.has(k) ? +q.get(k) : d);
-  return { on: q.get('rage') !== '0', first: n('rageT', 30), firstKing: n('rageK', 60), firstSummon: 0, every: n('rageE', 20), spd: n('rageSpd', 0.25), weight: n('rageW', 10), max: 3 };
+  return { on: q.get('rage') !== '0', skipFirst: n('rageSkip', 2), first: n('rageT', 90), firstKing: n('rageK', 60), firstSummon: 0, every: n('rageE', 20), spd: n('rageSpd', 0.25), weight: n('rageW', 10), max: 3 };
 })();
 window.BOSS_RAGE = BOSS_RAGE;
 class Enemy {
@@ -372,7 +372,16 @@ class Enemy {
     if (this._summoned) return; // 직접 소환한 보스는 고른 도박이라 제외 — 웨이브에 나오는 정기 보스·왕만
     if (window.Versus && Versus.active) return; // 대전은 15분 시계·보내기 몬스터로 따로 맞춘 판이라 분노 없음(넣으려면 대전 봇 비교부터)
     const R = BOSS_RAGE, now = this.engine.gameTime;
-    if (this._rageAt === undefined) { this._rageT0 = this._rageBorn = now; this._rageWave = this.engine.currentWave; if (!this._isKing) this.engine._bossSeen = (this.engine._bossSeen || 0) + 1; this._rageAt = now + (this._isKing ? R.firstKing : this._summoned ? R.firstSummon : R.first); return; }
+    if (this._rageNo) return;
+    if (this._rageAt === undefined) {
+      this._rageT0 = this._rageBorn = now; this._rageWave = this.engine.currentWave;
+      if (!this._isKing) {
+        this.engine._bossSeen = (this.engine._bossSeen || 0) + 1;
+        // 봇 비교(docs/overhaul/BOSS_RAGE.md): 첫 두 정기 보스는 봇이 4분 넘게 걸려 잡음 → 제한을 몇 초로 잡아도 거의 다 화남. 그래서 분노 없음(필드에 남는 건 예전 그대로)
+        if (this.engine._bossSeen <= R.skipFirst) { this._rageNo = true; return; }
+      }
+      this._rageAt = now + (this._isKing ? R.firstKing : R.first); return;
+    }
     if (now < this._rageAt || (this._bossRage || 0) >= R.max) return;
     this._bossRage = (this._bossRage || 0) + 1; this._rageT0 = now; this._rageAt = now + R.every;
     if (this._bossRage === 1) { this.engine._rageCount = (this.engine._rageCount || 0) + 1; if (this._isKing) this.engine._kingRaged = true; else this.engine._rageReg = (this.engine._rageReg || 0) + 1; }
