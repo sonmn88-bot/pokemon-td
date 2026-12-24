@@ -2920,3 +2920,51 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
   #pb-root .pb-h1 { font-size:26px; } #pb-root .pb-sub { margin:2px auto 6px; font-size:12.5px; max-width:40ch; }
   #pb-root .pb-menu .pb-btn { height:44px; margin-top:7px; } #pb-root .pb-join input, #pb-root .pb-join .pb-btn { height:44px; margin-top:7px; }
 }
+/* 3:3 전투 폰 가로: 카드를 양옆 세로 줄로 → 가운데 경기장(내·상대 포켓몬 6마리)을 가리지 않게 */
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  #pb-root .pb-fcards { top:52px; right:calc(8px + env(safe-area-inset-right,0px)); left:auto; width:138px; grid-template-columns:1fr; gap:6px; }
+  #pb-root .pb-fc { padding:4px 8px 6px; }
+  #pb-root .pb-mycards { top:52px; bottom:auto; left:calc(8px + env(safe-area-inset-left,0px)); width:148px; grid-template-columns:1fr; gap:6px; padding:0; }
+  #pb-root .pb-mc { min-height:0; height:64px; grid-template-columns:32px 1fr; padding:5px 8px 6px; }
+  #pb-root .pb-itembtn { height:40px; flex-direction:row; gap:6px; }
+  #pb-root .pb-itembtn b { position:static; }
+  #pb-root .pb-tray { left:calc(164px + env(safe-area-inset-left,0px)); right:auto; width:min(470px, calc(100% - 330px)); bottom:calc(8px + env(safe-area-inset-bottom,0)); top:auto; }
+  #pb-root .pb-ticker { left:50%; top:50px; transform:translateX(-50%); max-width:min(360px, calc(100% - 330px)); }
+  #pb-root .pb-ticker.show { animation:pbTick 1.6s var(--ease-out) forwards; }
+  #pb-root .pb-tip { top:auto; bottom:calc(10px + env(safe-area-inset-bottom,0)); font-size:12.5px; padding:6px 14px; animation:pbTipIn 6s ease forwards; }
+}
+@keyframes pbTipIn { 0% { opacity:0; } 8%, 85% { opacity:1; } 100% { opacity:0; } }
+/* 고르기: 포켓몬 칸을 반투명 + 타입 색 은은하게(하얀 네모가 빼곡해 보이지 않게) */
+#pb-root .pb-face { background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 14%, rgba(255,250,238,.62)), color-mix(in srgb, var(--tc) 34%, rgba(255,250,238,.72))); border-width:2px !important; border-color:color-mix(in srgb, var(--tc) 45%, #1d3f63) !important; box-shadow:0 2px 0 color-mix(in srgb, var(--tc) 40%, #1d3f63); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+#pb-root .pb-face.in { background:linear-gradient(180deg,#fff6c8,#ffd34d); border-color:#1d3f63 !important; }
+#pb-root .pb-face span { text-shadow:0 1px 0 rgba(255,255,255,.8); }
+/* 빈 팀 칸: 글자 없이 자리 모양(점선 + 가운데 빈 원)만 */
+#pb-root .pb-por.empty .pb-porph, #pb-root .pb-por.empty .pb-porlbl { display:none; }
+#pb-root .pb-por.empty { background:rgba(255,250,238,.35); }
+#pb-root .pb-por.empty::after { content:''; position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; border:3px dashed rgba(29,63,99,.45); background:rgba(255,255,255,.35); }
+#pb-root .pb-por.empty.front::after { width:60px; height:60px; margin:-30px 0 0 -30px; }
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  #pb-root .pb-mc { height:auto; row-gap:1px; padding:5px 8px 7px; }
+  #pb-root .pb-mcn small { display:none; }
+  #pb-root .pb-mc .pb-hpb { margin-top:3px; }
+  #pb-root .pb-fc { padding:4px 8px 5px; } #pb-root .pb-fcn small { font-size:9.5px; }
+}
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  /* 기술 창: 낮은 한 줄로 → 위쪽 상대 포켓몬(끌어다 놓을 곳)이 가리지 않게 */
+  #pb-root .pb-tray { padding:6px 8px 8px; width:min(440px, calc(100% - 330px)); }
+  #pb-root .pb-trayh { padding:0 2px 5px; font-size:11.5px; } #pb-root .pb-trayh small, #pb-root .pb-trayh br { display:none; }
+  #pb-root .pb-tray .pb-moves { gap:6px; }
+  #pb-root .pb-mv { flex-direction:row; justify-content:flex-start; text-align:left; gap:7px; padding:6px 8px; }
+  #pb-root .pb-mvi { width:36px; height:36px; flex-shrink:0; } #pb-root .pb-mvi svg { width:20px; height:20px; }
+  #pb-root .pb-mvi i { min-width:20px; height:16px; font-size:9.5px; right:-7px; bottom:-5px; }
+  #pb-root .pb-mv b { margin:0; font-size:12.5px; line-height:1.2; } #pb-root .pb-mv small { display:block; font-size:9.5px; }
+  #pb-root .pb-mv em { display:none; }
+}
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  #pb-root .pb-mv { display:grid; grid-template-columns:36px 1fr; column-gap:8px; row-gap:0; align-items:center; }
+  #pb-root .pb-mvi { grid-row:1 / 3; }
+  #pb-root .pb-mv b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; align-self:end; }
+  #pb-root .pb-mv small { align-self:start; }
+}
+#vs-panel .vd-side small.vd-f { color:#d9e6ff; font-variant-numeric:tabular-nums; } #vs-panel .vd-side small.vd-f em { font-style:normal; opacity:.6; font-size:9px; }
+#vs-panel .vd-side small.vd-f.hot { color:#ff8a8a; }

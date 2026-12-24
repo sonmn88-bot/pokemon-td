@@ -565,7 +565,8 @@
       } catch (e) { console.warn('3D 경기장 실패', e); r.querySelector('.pb-arena').classList.add('fallback'); }
       r.querySelector('.pb-loading')?.remove();
       this._bindInput(); this._drawHud();
-      if (this.cpu) { const tip = document.createElement('div'); tip.className = 'pb-tip'; tip.textContent = '게이지가 찬 내 카드를 탭 → 기술을 상대에게 끌어다 놓기'; r.querySelector('.pb-battle').appendChild(tip); this._tip = tip; setTimeout(() => tip.remove(), 9000); }
+      let tipSeen = false; try { tipSeen = localStorage.getItem('pbTipSeen') === '1'; localStorage.setItem('pbTipSeen', '1'); } catch (e) {}
+      if (this.cpu && !tipSeen) { const tip = document.createElement('div'); tip.className = 'pb-tip'; tip.textContent = '빛나는 카드를 눌러 기술을 상대에게 끌어다 놓기'; r.querySelector('.pb-battle').appendChild(tip); this._tip = tip; setTimeout(() => tip.remove(), 6000); }
       this._intro(M, F);
       if (!this.cpu) {
         this.unsub && this.unsub();

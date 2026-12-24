@@ -94,6 +94,21 @@ export function createArena(host, opts = {}) {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(19, 96), new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.42, metalness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.0 }));
   floor.material.emissiveMap = floor.material.map; floor.material.emissiveIntensity = DAY ? 0.25 : 0.55; if (DAY) { floor.material.metalness = 0; floor.material.roughness = 0.9; } floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const apron = new THREE.Mesh(new THREE.RingGeometry(19, DAY ? 23 : 27, 96), DAY ? new THREE.MeshStandardMaterial({ color: 0x6fa551, roughness: 1 }) : new THREE.MeshStandardMaterial({ color: 0x0b1022, roughness: 0.8 })); apron.rotation.x = -Math.PI / 2; apron.position.y = -0.01; scene.add(apron);
+  // 낮: 경기장 가장자리에 첫 화면처럼 나무·덤불·꽃 (생성 그림 assets/props, 카메라 앞쪽은 비워 둠)
+  if (DAY) { const L = new THREE.TextureLoader(), cache = {};
+    const tex = f => cache[f] || (cache[f] = L.load('assets/props/' + f, t => { t.colorSpace = THREE.SRGBColorSpace; }));
+    const KINDS = [['tree_oak.png', 8.5, 472 / 640], ['tree_pine.png', 9, 262 / 640], ['bush_a.png', 2.6, 717 / 256], ['flower_bush2.png', 2.4, 497 / 256], ['flower_bush.png', 2.6, 256 / 329], ['flowers.png', 2.1, 256 / 426], ['bush_b.png', 2.4, 662 / 256]];
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const camA = 0.42; // 카메라 방향 각(YAW)
+    // 먼 뒤쪽에 첫 화면의 성 (첫 화면 그림에서 오려 낸 것)
+    { const ca = camA + Math.PI - 0.62, cm = new THREE.SpriteMaterial({ map: L.load('assets/title/castle-cut.webp', t => { t.colorSpace = THREE.SRGBColorSpace; }), transparent: true, depthWrite: false, fog: false }), cs = new THREE.Sprite(cm);
+      cs.center.set(0.5, 0.08); cs.scale.set(13 * 294 / 448, 13, 1); cs.position.set(Math.sin(ca) * 36, -3.6, Math.cos(ca) * 36); cs.renderOrder = -1; scene.add(cs); }
+    // 뒤 가운데(성·하늘이 보이는 쪽)는 낮은 꽃·덤불만 듬성듬성, 나무는 양옆에만
+    for (let i = 0; i < 40; i++) { const d = -1.3 + 2.6 * (i / 39) + (rnd() - 0.5) * 0.05, ad = Math.abs(d), a = camA + Math.PI + d;
+      if (ad < 0.5 && i % 2) continue;
+      const tree = ad > 0.75 && i % 2 === 0, k = tree ? KINDS[i % 4 === 0 ? 0 : 1] : KINDS[2 + (i % 5)], r = tree ? 25 + rnd() * 3 : 21.4 + rnd() * 1.6, hgt = k[1] * (0.75 + rnd() * 0.4) * (ad < 0.5 ? 0.8 : 1);
+      const m = new THREE.SpriteMaterial({ map: tex(k[0]), transparent: true, alphaTest: 0.35, depthWrite: true }), sp = new THREE.Sprite(m);
+      sp.center.set(0.5, 0.02); sp.scale.set(hgt * k[2], hgt, 1); sp.position.set(Math.sin(a) * r, -0.05, Math.cos(a) * r); scene.add(sp); } }
   // 조명
   scene.add(DAY ? new THREE.HemisphereLight(0xe4f3ff, 0x6a8a45, 1.15) : new THREE.HemisphereLight(0x9fb8ff, 0x141a30, 0.9));
   const key = new THREE.DirectionalLight(DAY ? 0xfff1d6 : 0xffffff, DAY ? 1.7 : 1.4); key.position.set(4, 18, 10); scene.add(key);
@@ -285,8 +300,9 @@ export function createArena(host, opts = {}) {
     const w = host.clientWidth || 1, h = host.clientHeight || 1; R.setSize(w, h, false); cam.aspect = w / h; fitBg();
     // 세로 화면: 위에서 더 내려다보게(빈 하늘을 줄이고 양옆 후열이 잘리지 않게), 가로 너비 기준으로 거리 맞춤
     const portrait = w / h < 1, a = w / h; cam.fov = portrait ? 50 : 42;
-    const dist = portrait ? Math.max(22.5, 15.2 / a) : 19, yaw = YAW; // 옆으로 돌아간 시점 → 진형이 대각선으로 놓임
-    cam.position.set(Math.sin(yaw) * dist * 0.8, dist * 0.8, Math.cos(yaw) * dist * 0.8); look0.set(portrait ? -1.0 : 0, 0, portrait ? 0.6 : 0); cam.lookAt(look0); cam.updateProjectionMatrix(); camPos0.copy(cam.position);
+    const dist = portrait ? Math.max(22.5, 15.2 / a) : (DAY ? 26 : 19), yaw = YAW; // 옆으로 돌아간 시점 → 진형이 대각선으로 놓임
+    const hf = DAY && !portrait ? 0.62 : 0.8, rf = DAY && !portrait ? 0.92 : 0.8; // 낮 가로: 조금 낮게 봐서 하늘·성이 더 보이게
+    cam.position.set(Math.sin(yaw) * dist * rf, dist * hf, Math.cos(yaw) * dist * rf); look0.set(portrait ? -1.0 : 0, DAY && !portrait ? 3.8 : 0, portrait ? 0.6 : 0); cam.lookAt(look0); cam.updateProjectionMatrix(); camPos0.copy(cam.position);
   }
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
 
