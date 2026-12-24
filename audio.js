@@ -14,6 +14,8 @@
   const VARY = { hit: .12, pop: .15, tap: .05, buy: .06, place: .08 }; // 반복음 피치 흔들기 (덜 지침)
   const MAX_VOICES = 10;
   const BGM_FILES = { field: 'bgm_field.mp3', field2: 'bgm_field2.mp3', boss: 'bgm_boss.mp3', battle1: 'bgm_battle1.mp3', battle2: 'bgm_battle2.mp3', battle3: 'bgm_battle3.mp3' };
+  // v7 새 곡(ACE-Step, assets/audio/v7): 숲 맵 전투곡·보스곡. ?bgm7=0 이면 예전 곡
+  if (!/[?&]bgm7=0/.test(location.search)) { BGM_FILES.field = 'v7/battle_forest.mp3'; BGM_FILES.boss = 'v7/boss.mp3'; }
   const BGM_GAIN = { battle1: 0.5, battle2: 0.5, battle3: 0.5 }; // 곡마다 크기 보정 (기본 BGM_VOL 대비)
   const BGM_VOL = 0.32;
 
