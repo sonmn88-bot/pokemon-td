@@ -1426,42 +1426,46 @@ class GameEngine {
     const boss = this.activeBoss;
     if (!boss || boss.dead) return;
     const W = this.width;
-    const bw = Math.min(W * 0.5, 400);
-    const bx = (W - bw) / 2;
-    // v3.9: 스킵(다음 웨이브) 버튼 아래로 내려서 안 겹치게 (위치는 2초마다만 측정)
+    // v8 (2차 마무리): 전장 가운데 길을 가리던 막대를 위 막대(#hud-top) 바로 아래 한 줄로 — 높이 절반, 이름·분노 글자는 막대 위에 겹쳐 씀.
+    // 왼쪽 위 스킬 버튼과 오른쪽 '다음 웨이브' 사이에 들어가면 그 줄에, 자리가 좁으면(세로 화면) 그 버튼들 바로 아래. 위치는 2초마다만 측정
     const now = performance.now();
     if (!this._bossBarAt || now - this._bossBarAt > 2000) {
       this._bossBarAt = now;
-      const wb = document.getElementById('btn-wave'), cv = this.canvas || document.getElementById('game-canvas');
-      this._bossBarY = wb && cv ? Math.round(window.untiltPoint(cv, cv.getBoundingClientRect().left + 10, wb.getBoundingClientRect().bottom).y + 30) : 60; // v3.13 기울기 반영 // 이름 줄(18px)까지 스킵 버튼 아래로
+      const cv = this.canvas || document.getElementById('game-canvas'), hud = document.getElementById('hud-top');
+      let L = 0, R = W, y = 60;
+      if (cv && hud && window.untiltPoint) {
+        const cr = cv.getBoundingClientRect(), pt = (x, yy) => window.untiltPoint(cv, x, yy);
+        const top = hud.getBoundingClientRect().bottom;
+        const side = [...document.querySelectorAll('.spell-btn, #btn-wave')].map(n => n.getBoundingClientRect()).filter(r => r.width && r.top < top + 34 && r.bottom > top);
+        let l = cr.left + 6, r = cr.right - 6, low = top;
+        side.forEach(q => { if (q.left + q.width / 2 < cr.left + cr.width / 2) l = Math.max(l, q.right + 8); else r = Math.min(r, q.left - 8); low = Math.max(low, q.bottom); });
+        if (r - l >= 220) { L = pt(l, top).x; R = pt(r, top).x; y = pt(cr.left + 10, top).y + 3; }
+        else { y = pt(cr.left + 10, low).y + 3; }
+      }
+      this._bossBarBox = [L, R, Math.round(y)];
     }
-    const by = this._bossBarY || 60;
-    const bh = 14;
+    const [L, R, by] = this._bossBarBox || [0, W, 60];
+    const bw = Math.min(R - L, W * 0.42, 360);
+    const bx = Math.round((L + R - bw) / 2);
+    const bh = 13;
     const ratio = Math.max(0, boss.hp / boss.maxHp);
     const isRage = ratio < 0.5;
 
     ctx.save();
 
-    // 배경 패널
-    ctx.fillStyle='rgba(0,0,0,0.75)';
-    this._roundRect(ctx, bx-2, by-18, bw+4, bh+24, 8);
+    // 배경 패널 (막대 한 줄 높이만)
+    ctx.fillStyle='rgba(0,0,0,0.6)';
+    this._roundRect(ctx, bx-2, by-2, bw+4, bh+4, 6);
     ctx.fill();
-
-    // 이름 + 이모지
-    ctx.font='bold 11px Maple,Pretendard,-apple-system,sans-serif';
-    ctx.fillStyle='#fff'; ctx.textAlign='center';
-    ctx.shadowColor='rgba(0,0,0,0.9)'; ctx.shadowBlur=0; /* v3.6 발열: 번짐 제거 */
-    // v8 보스 분노: 이름 옆에 남은 시간 또는 '화남 ×N' (새 창 없이 이 막대에서)
+    // v8 보스 분노: 남은 시간 또는 '화남 ×N' (새 창 없이 이 막대에서)
     let rTxt = '', rCol = '#ffd54f';
     if (window.BOSS_RAGE && BOSS_RAGE.on && boss._rageAt !== undefined && !boss._summoned) {
       const rg = boss._bossRage || 0, left = Math.max(0, boss._rageAt - (this.gameTime || 0));
-      if (rg) { rTxt = `화남 ×${rg}${rg < BOSS_RAGE.max ? ` · 다음 ${Math.ceil(left)}초` : ''}`; rCol = '#ff6b6b'; }
-      else { rTxt = `화나기까지 ${Math.ceil(left)}초`; rCol = left <= 10 ? '#ff9a3c' : '#ffd54f'; }
+      if (rg) { rTxt = `화남 ×${rg}${rg < BOSS_RAGE.max ? ` · 다음 ${Math.ceil(left)}초` : ''}`; rCol = '#ff8080'; }
+      else { rTxt = `화나기까지 ${Math.ceil(left)}초`; rCol = left <= 10 ? '#ffb070' : '#ffe082'; }
       if (boss._isKing) rTxt = '잡아야 승리 · ' + rTxt;
     }
-    ctx.fillText(`${boss.name}`, bx+bw/2 - (rTxt ? 60 : 0), by-4); // v3.9 이모지 제거
-    if (rTxt) { ctx.fillStyle = rCol; ctx.textAlign = 'left'; ctx.fillText(rTxt, bx+bw/2 - 60 + ctx.measureText(boss.name).width / 2 + 10, by-4); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; }
-    if ((boss._bossRage || 0) > 0) { ctx.strokeStyle = `rgba(255,60,60,${0.55 + 0.45 * Math.sin(Date.now() * 0.008)})`; ctx.lineWidth = 2; this._roundRect(ctx, bx-3, by-19, bw+6, bh+26, 9); ctx.stroke(); }
+    if ((boss._bossRage || 0) > 0) { ctx.strokeStyle = `rgba(255,60,60,${0.55 + 0.45 * Math.sin(Date.now() * 0.008)})`; ctx.lineWidth = 2; this._roundRect(ctx, bx-3, by-3, bw+6, bh+6, 7); ctx.stroke(); }
 
     // HP 바 배경
     ctx.fillStyle='rgba(40,20,20,0.8)';
@@ -1470,12 +1474,28 @@ class GameEngine {
 
     // HP 바
     const barColor = isRage
-      ? `hsl(${10 + Math.sin(Date.now()*0.01)*10}, 90%, 55%)`
-      : `hsl(${ratio * 110}, 80%, 50%)`;
+      ? `hsl(${10 + Math.sin(Date.now()*0.01)*10}, 90%, 50%)`
+      : `hsl(${ratio * 110}, 75%, 42%)`;
     ctx.fillStyle=barColor;
-    if (isRage) { ctx.shadowColor='#ff4444'; ctx.shadowBlur=0; /* v3.6 발열: 번짐 제거 */ }
     this._roundRect(ctx, bx, by, bw*ratio, bh, 4);
     ctx.fill();
+
+    // 이름 + 분노 글자 (막대 위에 검은 테두리로)
+    ctx.font='bold 10px Maple,Pretendard,-apple-system,sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.85)'; ctx.lineJoin='round';
+    const gap = rTxt ? 8 : 0, wN = ctx.measureText(boss.name).width, wR = rTxt ? ctx.measureText(rTxt).width : 0;
+    let tx = bx + bw / 2 - (wN + gap + wR) / 2; const ty = by + bh / 2 + 0.5;
+    ctx.strokeText(boss.name, tx, ty); ctx.fillStyle='#fff'; ctx.fillText(boss.name, tx, ty);
+    if (rTxt) { tx += wN + gap; ctx.strokeText(rTxt, tx, ty); ctx.fillStyle = rCol; ctx.fillText(rTxt, tx, ty); }
+    ctx.textBaseline='alphabetic';
+    // 판에서 처음 화났을 때 한 번만: 무슨 일이 생기는지 막대 바로 아래 한 줄 (4초)
+    if (this._rageNoteUntil && (this.gameTime || 0) < this._rageNoteUntil && window.BOSS_RAGE) {
+      const note = `화나면 빨라지고 몬스터 수 +${BOSS_RAGE.weight}`, a = Math.min(1, (this._rageNoteUntil - this.gameTime) / 0.5);
+      ctx.globalAlpha = a; ctx.font = 'bold 11px Maple,Pretendard,-apple-system,sans-serif'; ctx.textAlign = 'center';
+      const w = ctx.measureText(note).width + 16, ny = by + bh + 6;
+      ctx.fillStyle = 'rgba(110,10,10,.9)'; this._roundRect(ctx, bx + bw / 2 - w / 2, ny, w, 18, 9); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,120,120,.8)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(note, bx + bw / 2, ny + 9.5); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
+    }
 
     // 50% 분노선
     ctx.strokeStyle='rgba(255,255,255,0.4)'; ctx.lineWidth=1;
@@ -1486,7 +1506,7 @@ class GameEngine {
       const sRatio = Math.max(0, boss.shieldHp / boss.def.shieldHp);
       ctx.fillStyle='rgba(180,140,255,0.7)';
       ctx.shadowColor='#b39ddb'; ctx.shadowBlur=0; /* v3.6 발열: 번짐 제거 */
-      this._roundRect(ctx, bx, by-6, bw*sRatio, 5, 3);
+      this._roundRect(ctx, bx, by+bh+2, bw*sRatio, 3, 1.5); // 막대 바로 아래 얇게
       ctx.fill();
     }
 

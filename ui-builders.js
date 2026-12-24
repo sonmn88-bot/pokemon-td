@@ -540,7 +540,7 @@ Object.assign(App.prototype, {
     const STATE_TXT = { have:'배움', can:'배울 수 있음', poor:'SP 부족', lock:'앞 칸 먼저', fork:'다른 쪽을 골랐어요' };
     let sel = null, resetArm = false;
     const nIc = (n, sz) => ICON(n.ic, sz) || ICON('sparkle', sz);
-    const badge = (n, st) => st === 'fork' ? `<span class="st3-cost lk">${ICON('lock', 10)}</span>` : `<span class="st3-cost">${st === 'have' ? '✓' : n.cost}</span>`;
+    const badge = (n, st) => st === 'fork' ? `<span class="st3-cost lk">${ICON('lock', 10)}</span>` : `<span class="st3-cost">${st === 'have' ? '✓' : st === 'lock' ? (ICON('lock', 9) || '') + n.cost : n.cost}</span>`;
     const node = (n, color) => {
       const st = hero.skillNodeState(n);
       return `<button class="st3-node ${st}${n.cap ? ' cap' : ''}${sel === n.id ? ' sel' : ''}" data-id="${n.id}" style="--bc:${color}">
@@ -565,7 +565,7 @@ Object.assign(App.prototype, {
         const [a, c] = n.link || n.between;
         const st = hero.skillNodeState(n);
         return `<button class="st3-link ${st}${sel === n.id ? ' sel' : ''}" data-id="${n.id}" style="--ca:${tree.branches[a].color};--cb:${tree.branches[c].color}">
-            <span class="st3-ic">${nIc(n, 18)}<span class="st3-dots"><i></i><i></i></span></span><span class="st3-name">${n.name}</span><span class="st3-cost">${st === 'have' ? '✓' : n.cost}</span></button>`;
+            <span class="st3-ic">${nIc(n, 18)}<span class="st3-dots"><i></i><i></i></span></span><span class="st3-name">${n.name}</span><span class="st3-cost">${st === 'have' ? '✓' : st === 'lock' ? (ICON('lock', 9) || '') + n.cost : n.cost}</span></button>`;
       }).join('');
       const sn = sel && tree.nodes.find(n => n.id === sel);
       let detail;
@@ -649,6 +649,8 @@ Object.assign(App.prototype, {
     for (const t of e.towers) { if (!t.def) continue; const k = t.def.id + '@' + (t.def._stack || 1); const g = groups.get(k) || { def: t.def, n: 0 }; g.n++; groups.set(k, g); }
     const field = [...groups.values()].sort((x, y) => order.indexOf(y.def.grade) - order.indexOf(x.def.grade) || (y.def._stack || 1) - (x.def._stack || 1));
     const chip = g => `<span class="sp-pk" style="--gc:${(G[g.def.grade] || {}).color || '#aaa'}" title="${esc(g.def.name)}">${window.PKM ? PKM(g.def, 30) : ''}${(g.def._stack || 1) > 1 ? `<i>★${g.def._stack}</i>` : ''}${g.n > 1 ? `<b>×${g.n}</b>` : ''}</span>`;
+    // 2차 마무리: 칸 테두리·바탕이 등급 색 — 이 판에 있는 등급만 색 이름표로 (높은 등급부터)
+    const legendTags = [...new Set(field.map(g => g.def.grade))].map(k => G[k] ? `<s style="--gc:${G[k].color}">${G[k].name}</s>` : '').join('');
     const store = this._inventory || [];
     // 메가: 필드의 메가 + 메가로 갈 수 있는 원본(★ / 필요 ★)
     const megas = e.towers.filter(t => t.def && t.def.mega).map(t => t.def.name);
@@ -662,7 +664,7 @@ Object.assign(App.prototype, {
     const pop = document.createElement('div');
     pop.className = 'status-pop';
     pop.innerHTML = `<div class="sp-head"><b>현황</b><span>배치 ${e.towers.length} · 보관 ${store.length} · 메가스톤 ${e._megaStones || 0}</span><button class="sp-x" aria-label="닫기">${window.ICON ? ICON('close', 14) : '닫기'}</button></div>
-      <div class="sp-sec"><div class="sp-lbl">배치한 포켓몬</div><div class="sp-row">${field.map(chip).join('') || '<em>아직 없어요</em>'}</div></div>
+      <div class="sp-sec"><div class="sp-lbl">배치한 포켓몬${legendTags ? `<span class="sp-lg">${legendTags}</span>` : ''}</div><div class="sp-row">${field.map(chip).join('') || '<em>아직 없어요</em>'}</div></div>
       <div class="sp-sec"><div class="sp-lbl">메가</div><div class="sp-txt">${megas.length ? '<b>' + megas.map(esc).join(' · ') + '</b>' : '아직 없어요'}${bases.length ? `<br><small>키우는 중: ${bases.join(' · ')}</small>` : ''}</div></div>
       <div class="sp-sec"><div class="sp-lbl">적용 중인 효과</div><div class="sp-row tags">${trait ? `<span class="sp-tag trait">${esc(trait.split(' — ')[0])}</span>` : ''}${cards}${ups}${!trait && !cards && !ups ? '<em>아직 없어요</em>' : ''}</div></div>`;
     pop.querySelector('.sp-x').onclick = () => pop.remove();

@@ -372,12 +372,14 @@ class Enemy {
     if (this._summoned) return; // 직접 소환한 보스는 고른 도박이라 제외 — 웨이브에 나오는 정기 보스·왕만
     if (window.Versus && Versus.active) return; // 대전은 15분 시계·보내기 몬스터로 따로 맞춘 판이라 분노 없음(넣으려면 대전 봇 비교부터)
     const R = BOSS_RAGE, now = this.engine.gameTime;
-    if (this._rageAt === undefined) { this._rageT0 = now; this._rageAt = now + (this._isKing ? R.firstKing : this._summoned ? R.firstSummon : R.first); return; }
+    if (this._rageAt === undefined) { this._rageT0 = this._rageBorn = now; this._rageWave = this.engine.currentWave; if (!this._isKing) this.engine._bossSeen = (this.engine._bossSeen || 0) + 1; this._rageAt = now + (this._isKing ? R.firstKing : this._summoned ? R.firstSummon : R.first); return; }
     if (now < this._rageAt || (this._bossRage || 0) >= R.max) return;
     this._bossRage = (this._bossRage || 0) + 1; this._rageT0 = now; this._rageAt = now + R.every;
-    if (this._bossRage === 1) { this.engine._rageCount = (this.engine._rageCount || 0) + 1; if (this._isKing) this.engine._kingRaged = true; }
+    if (this._bossRage === 1) { this.engine._rageCount = (this.engine._rageCount || 0) + 1; if (this._isKing) this.engine._kingRaged = true; else this.engine._rageReg = (this.engine._rageReg || 0) + 1; }
     const E = this.engine;
-    E.spawnFloatingText && E.spawnFloatingText(this._bossRage === 1 ? (this._isKing ? '왕이 화났다!' : '보스가 화났다!') : `더 화났다 ×${this._bossRage}`, this.x, this.y - this.size - 26, '#ff4d4d');
+    E.spawnFloatingText && E.spawnFloatingText(this._bossRage === 1 ? (this._isKing ? '왕이 화났다!' : '보스가 화났다!') : `더 화났다 ×${this._bossRage}`, this.x, this.y - this.size - 26, '#ff4d4d', { life: 2.2, vy: -30 });
+    // 판에서 처음 화날 때만, 무슨 일이 생기는지 위 보스 막대 바로 아래에 4초 (새 창 없음, 전장 글자는 멀리 보면 작아서 막대 쪽에)
+    if (this._bossRage === 1 && !E._rageExplained) { E._rageExplained = true; E._rageNoteUntil = now + 4; }
     E.triggerScreenShake && E.triggerScreenShake(5 + this._bossRage * 2, 0.3);
     window.app && app.SFX && app.SFX.play('boss');
   }
@@ -684,6 +686,7 @@ class Enemy {
   die() {
     if (this.dead) return;
     this.dead = true;
+    if (this._rageBorn !== undefined && this.engine) (this.engine._bossLife || (this.engine._bossLife = [])).push([this._isKing ? 1 : 0, Math.round(this.engine.gameTime - this._rageBorn), this._rageWave || 0]); // 봇 비교용: 보스가 등장해서 잡힐 때까지 걸린 초
     if (this.engine && this.engine._recordKill) this.engine._recordKill(this.engine._dmgSrc);
     if (this.engine && this.engine.onKillSound && !this._isSplitChild) this.engine.onKillSound(this);
 
