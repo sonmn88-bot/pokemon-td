@@ -12,6 +12,15 @@
   <meta name="apple-mobile-web-app-title" content="포켓몬TD">
   <meta name="theme-color" content="#0b0d12">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icon-192.png"><!-- v7: 없으면 브라우저가 사이트 맨 위 favicon.ico를 찾다 404 오류를 남김 -->
+  <script>/* v7 ?errlog=1: 콘솔 오류·경고를 화면 아래 상자에 보여 줌 (폰에서 확인용) */
+  (function () { if (!/[?&]errlog=1/.test(location.search)) return; var L = window.__errlog = [], box;
+    function show() { if (!document.body) return; if (!box) { box = document.createElement('pre'); box.id = 'errlog'; box.style.cssText = 'position:fixed;left:4px;right:4px;bottom:4px;max-height:40vh;overflow:auto;z-index:99999;margin:0;padding:6px;font:11px/1.35 monospace;background:rgba(0,0,0,.82);color:#ffd2d2;white-space:pre-wrap;pointer-events:auto'; document.body.appendChild(box); } box.textContent = L.length ? L.join('\n') : '오류·경고 없음'; }
+    function add(k, a) { try { var t = k + ' ' + [].map.call(a, function (x) { return x && x.stack ? x.message : (typeof x === 'object' ? JSON.stringify(x) : String(x)); }).join(' ').slice(0, 300); if (L.indexOf(t) < 0) L.push(t); } catch (_) {} show(); }
+    ['error', 'warn'].forEach(function (k) { var o = console[k]; console[k] = function () { add(k, arguments); return o.apply(console, arguments); }; });
+    addEventListener('error', function (e) { if (e.target && e.target !== window) add('load-fail', [(e.target.src || e.target.href || e.target.tagName)]); else add('error', [e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno]); }, true);
+    addEventListener('unhandledrejection', function (e) { add('reject', [e.reason]); });
+    addEventListener('DOMContentLoaded', show); })();</script>
   <link rel="manifest" href="manifest.json?v=42">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
