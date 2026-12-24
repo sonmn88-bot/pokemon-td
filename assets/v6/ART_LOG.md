@@ -29,3 +29,13 @@
 | 가로 시안 3장 (`assets/title/preview/candidates.jpg`) | DreamShaperXL1.0Alpha2, LoRA 없음. 1536×768, 코드로 만든 구도 색면에서 img2img 0.68, 30스텝, cfg 5.5, dpmpp_2m/karras. 왼쪽부터 ① seed 505 ② seed 606 ③ seed 313 (프롬프트 같음, 스크립트의 `PROMPT`·`NEG`) |
 
 - 시안 원본은 PC `D:/Claude/games/pokemon-td-title-raw/` (저장소 밖).
+
+### 완성본 (`tools/title_final.py`, 고른 것: ① seed 505)
+| 단계 | 설정 |
+|---|---|
+| 꽃·덤불·나무 더하기 `enrich` | 색 점 밑그림 + Differential Diffusion img2img 0.72, seed 23. 하늘·탑은 원본 픽셀 유지 |
+| 나무 잎 결 `leafy` | 양옆만 0.62, seed 51 |
+| 세로판 `port` → `frame` | 같은 장면의 x 360~1320을 잘라 위아래 이어 그림 0.82 (seed 33), 양옆 나무 0.62 (seed 61) |
+| 내보내기 `export` | 확대 img2img 0.3(가로)·0.25(세로), seed 41 → `bg-land.webp` 2560×1280, `bg-port.webp` 1080×1920, 품질 84. 비교: `assets/title/preview/rich_compare.jpg` |
+
+- 모델·샘플러는 시안과 같음(LoRA 없음). 되돌리고 싶으면 `export` 입력 `rich.png` 를 `title_seed505.png` 로 바꾸면 원래 1번.
