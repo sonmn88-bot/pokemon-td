@@ -83,15 +83,15 @@ const SkillTrees = {
           { id:'tg_invest', ic:'sk_tg_invest',name:'즉시 투자', desc:'뽑기·타입 강화 비용 -8%', fx:{buyDiscount:0.08} } ],
         { id:'tg_fast', ic:'sk_tg_fast',  name:'빠른 정리', desc:'웨이브를 제한 시간 절반 안에 다 잡으면 그 웨이브 클리어 보너스 +60%', fx:{fastClear:0.6} },
         { id:'tg_garden', ic:'sk_tg_garden',name:'황금 정원', desc:'웨이브 클리어 보너스 +100%. 대신 처치 골드 -30%', fx:{waveBonus:1.0, killGold:-0.3} } ],
-      [ { id:'tg_pity', ic:'sk_tg_pity',  name:'직감', desc:'숨은 천장 강화 (안 나온 계열 가중치 1.5→2.5배)', fx:{pityBoost:1.0} },
+      [ { id:'tg_pity', ic:'sk_tg_pity',  name:'직감', desc:'숨은 천장 강화 (안 나온 계열 가중치 1.5→3배)', fx:{pityBoost:1.5} },
         [ { id:'tg_coin', ic:'sk_tg_coin',  name:'동전 수집', desc:'행운의 동전 가격 -50%', fx:{coinDiscount:0.5} },
-          { id:'tg_jump', ic:'sk_tg_jump',  name:'대박', desc:'랜덤 합성 2등급 상승 확률 +5%p', fx:{jump:0.05} } ],
+          { id:'tg_jump', ic:'sk_tg_jump',  name:'대박', desc:'랜덤 합성 2등급 상승 확률 +12%p. 터지면 골드도 (웨이브 비례)', fx:{jump:0.12, jackpot:1} } ],
         { id:'tg_recycle', ic:'sk_tg_recycle',name:'재활용', desc:'필드에 1웨이브 이상 있던 타워 판매 금액 +40%', fx:{recycle:0.4} },
-        { id:'tg_miracle', ic:'sk_tg_miracle',name:'기적', desc:'뮤 레시피에서 레전드 1개를 에픽 3개로 대신 + 2등급 상승 +5%p. 대신 랜덤 합성 재료가 4개', fx:{miracle:1, jump:0.05, mergeNeed:1} } ],
-      [ { id:'tg_dur', ic:'sk_tg_dur',   name:'긴 응원', desc:'행복의알 지속시간 +4초', fx:{eggDur:4} },
+        { id:'tg_miracle', ic:'sk_tg_miracle',name:'기적', desc:'뮤 레시피에서 레전드 1개를 에픽 3개로 대신 + 2등급 상승 +10%p. 대신 랜덤 합성 재료가 4개', fx:{miracle:1, jump:0.10, mergeNeed:1} } ],
+      [ { id:'tg_dur', ic:'sk_tg_dur',   name:'긴 응원', desc:'행복의알 지속시간 +6초', fx:{eggDur:6} },
         [ { id:'tg_pow', ic:'sk_tg_pow',   name:'열띤 응원', desc:'행복의알 공격력 효과 +10%p (모든 타워)', fx:{eggPower:0.10} },
-          { id:'tg_relay', ic:'sk_tg_relay', area:{k:'hero',r:220}, name:'응원 릴레이', desc:'행복의알이 영웅 근처(맵에 표시) 타워에만 걸리는 대신 효과 ×1.6', fx:{eggRelay:1.6} } ],
-        { id:'tg_clap', ic:'sk_tg_clap', area:{k:'hero',r:220},  name:'박수', desc:'행복의알 동안 영웅 근처(맵에 표시) 타워 사거리 +15%', fx:{eggClap:0.15} },
+          { id:'tg_relay', ic:'sk_tg_relay', area:{k:'hero',r:220}, name:'응원 릴레이', desc:'행복의알이 영웅 근처(맵에 표시) 타워에만 걸리는 대신 효과 ×2.2', fx:{eggRelay:2.2} } ],
+        { id:'tg_clap', ic:'sk_tg_clap', area:{k:'hero',r:220},  name:'박수', desc:'행복의알 동안 영웅 근처(맵에 표시) 타워 사거리 +25%', fx:{eggClap:0.25} },
         { id:'tg_bless', ic:'sk_tg_bless', name:'축복', desc:'행복의알 동안 모든 타워 공속 +30%. 대신 행복의알 쿨 +25%', fx:{eggSpeed:0.30, eggCd:0.25} } ],
     ],
     [ { id:'tg_L01', ic:'sk_tg_L01', name:'복리', between:[0,1], desc:'행운의 동전으로 고를 때 안 고른 후보는 판매 금액으로 받음', fx:{coinRefund:1} },
@@ -112,11 +112,11 @@ const SkillTrees = {
           { id:'ev_j2b', ic:'sk_ev_j2b', area:{k:'heroAtk',mul:1.4}, name:'질주', desc:'다재다능 중 사거리 +40%, 기본공격 관통(뒤 1명 60%)', fx:{dashRange:0.4, dashPierce:0.6} } ],
         { id:'ev_j3', ic:'sk_ev_j3', area:{k:'heroAtk'},  name:'몰이 타이밍', desc:'사거리 안에 적이 12마리 이상일 때 다재다능을 쓰면 지속 +3초', fx:{herdTime:3} },
         { id:'ev_jc', ic:'sk_ev_jc',  name:'쥬피썬더 각성', desc:'다재다능 쿨 -40%. 대신 지속 -1초', fx:{burstCd:0.4, burstDur:-1} } ],
-      [ { id:'ev_v1', ic:'sk_ev_v1',  name:'물대포', desc:'기본공격이 적을 1.5초간 30% 감속', fx:{atkSlow:0.3} },
+      [ { id:'ev_v1', ic:'sk_ev_v1',  name:'물대포', desc:'기본공격이 적을 2.5초간 35% 감속', fx:{atkSlow:0.35} },
         [ { id:'ev_v2', ic:'sk_ev_v2', area:{k:'adapt',mul:1.4},  name:'파도', desc:'적응 스킬 범위 +40%', fx:{skillRange:0.4} },
           { id:'ev_v2b', ic:'sk_ev_v2b', area:{k:'adapt'}, name:'소용돌이', desc:'적응에 맞은 적(최대 8, 보스 제외)을 그중 가장 뒤 적 쪽으로 길을 따라 조금 끌어당겨 모음', fx:{whirl:1} } ],
         { id:'ev_v3', ic:'sk_ev_v3', area:{k:'adapt'},  name:'해류', desc:'적응에 맞은 적은 6초간 물 타워에 맞을 때마다 0.2초 묶임 (적마다 최대 1초)', fx:{current:1} },
-        { id:'ev_vc', ic:'sk_ev_vc',  name:'샤미드 각성', desc:'적응에 맞은 적 5초간 받는 피해 +20%. 대신 적응 피해 -30%', fx:{vulnerable:0.2, adaptDmg:-0.3} } ],
+        { id:'ev_vc', ic:'sk_ev_vc',  name:'샤미드 각성', desc:'적응에 맞은 적 5초간 받는 피해 +30%. 대신 적응 피해 -10%', fx:{vulnerable:0.3, adaptDmg:-0.1} } ],
     ],
     [ { id:'ev_L01', ic:'sk_ev_L01', area:{k:'hero',r:120}, name:'증기', between:[0,1], desc:'다재다능이 끝날 때 영웅 주변(맵에 표시) 폭발 (기본공격 ×3)', fx:{steam:3} },
       { id:'ev_L12', ic:'sk_ev_L12', name:'폭풍', between:[1,2], desc:'감속된 적에게 기본공격이 1명 더 튕김 (최대 3명)', fx:{storm:1} },
@@ -207,6 +207,7 @@ const HeroDefs = {
       engine._interestCapBonus = 5 + hero._skillVal('interestCap', 0);
       engine._waveBonusMul = 1 + hero._skillVal('waveBonus', 0);
       engine._mergeJumpChance = (hero.evolved === 'togetic' ? 0.10 : 0) + hero._skillVal('jump', 0);
+      engine._jackpot = hero._skillVal('jackpot', 0) > 0; // 3차: 대박 터지면 골드 (gacha.js rollRandomMerge)
       engine._pityWeight = 1.5 + hero._skillVal('pityBoost', 0);
       engine._coinDiscount = hero._skillVal('coinDiscount', 0);
       engine._miracle = hero._skillVal('miracle', 0) > 0;
@@ -295,7 +296,7 @@ HeroDefs.eevee = {
   evolution:{ level:10, options:[
     // v27-60: "사거리 특화"는 DPS에 실질적 의미가 없다는 지적 반영 - 샤미드는 사거리 대신
     // 슬로우/CC 기능을 실제로 강화하는 쪽으로 재설계 (아래 '적응' 스킬에서 분기 처리)
-    { id:'vaporeon', name:'샤미드',   color:'#29b6f6', dmgMul:1.10, rangeMul:1.30, fireRateMul:1.00, focus:'물(슬로우 서포터 특화)' },
+    { id:'vaporeon', name:'샤미드',   color:'#29b6f6', dmgMul:1.20, rangeMul:1.30, fireRateMul:1.00, focus:'물(슬로우 서포터 특화, 감속된 적 받는 피해 +20%)' },
     { id:'jolteon',  name:'쥬피썬더', color:'#ffd600', dmgMul:1.10, rangeMul:1.05, fireRateMul:1.40, focus:'전기(공속 특화)' },
     { id:'flareon',  name:'부스터',   color:'#ff5722', dmgMul:1.60, rangeMul:1.05, fireRateMul:1.00, focus:'불(데미지 특화)' },
   ]},
@@ -313,7 +314,7 @@ HeroDefs.eevee = {
         else if (hero.evolved === 'flareon') { dmgMul = 2.0; slowDur = 1.5; slowFactor = 0.30; }   // 불: 데미지 특화
         // 쥬피썬더는 기본값 유지 (공속 특화는 오토어택 fireRateMul로 이미 충분히 반영됨)
         const dmg = hero.attackDamage * dmgMul * (1 + hero._skillVal('adaptDmg', 0));
-        const vuln = hero._skillVal('vulnerable', 0) + (hero.evolved === 'vaporeon' ? 0.15 : 0); // v3.7: 샤미드 기본 약화 +15%
+        const vuln = hero._skillVal('vulnerable', 0) + (hero.evolved === 'vaporeon' ? 0.20 : 0); // v3.7: 샤미드 기본 약화 +15% → 3차(12-24) +20%
         const current = hero._skillVal('current', 0), vapor = hero._skillVal('vapor', 0);
         const hit = [];
         for (const e of engine.enemies) {
@@ -382,6 +383,8 @@ function castGmax(hero, engine) { // 피카츄 각성 스킬: 20초 거대화, �
 window.castGmax = castGmax;
 
 // ===== HERO CLASS =====
+// 3차(12-24): 영웅 레벨 필요 경험치 증가율. 봇 비교로 정함, 주소 ?xpg= 로 시험
+const HERO_XP_GROW = (() => { const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : ''); return q.has('xpg') ? +q.get('xpg') : 1.2; })();
 class Hero {
   constructor(heroId, x, y, skinId='default') {
     this.id = heroId;
@@ -495,6 +498,7 @@ class Hero {
   // (예전엔 패시브가 tower.buffDmgMul을 max()로 덮어써서 타입강화 효과가 지워지거나 영구 누적됐음)
   _applyAura(engine) {
     const towers = engine.towers;
+    if (this.id === 'eevee') engine._slowAmp = this.evolved === 'vaporeon' ? 0.2 : 0; // 3차(12-24): 샤미드는 감속된 적이 받는 피해 +20% (버티면서 잡기)
     const elecs = towers.filter(t => t.def?.type === 'electric');
     const isPika = this.id === 'pikachu';
     const per = this.evolved ? 0.075 : 0.05, cap = this.evolved ? 0.45 : 0.30; // v3.7: 전기 6개면 최대
@@ -606,7 +610,7 @@ class Hero {
       this.exp -= this.expToNext;
       this.level++;
       this.skillPoints++;
-      this.expToNext = Math.floor(this.expToNext * 1.15);
+      this.expToNext = Math.floor(this.expToNext * ((window.Versus && Versus.active) ? 1.15 : HERO_XP_GROW)); // 3차(12-24): 만렙 25가 16~18웨이브 → 22~24웨이브 (대전은 예전 그대로)
       engine && engine.spawnFloatingText(`${this.def.name} Lv${this.level}! +SP`, this.x, this.y-42, '#ffc24b');
       engine && engine.particles && engine.particles.push(new AoeBurst(this.x, this.y, 50, '#ffc24b'));
 
@@ -705,7 +709,7 @@ class Hero {
     let status = a.status ? {...a.status} : null;
     if (status && status.type === 'stun') status.duration += this._skillVal('stunPlus', 0); // 마비
     const atkSlow = this._skillVal('atkSlow', 0);
-    if (atkSlow > 0) status = { type:'slow', duration:1.5, factor: 1 - Math.min(0.5, atkSlow) }; // 물대포
+    if (atkSlow > 0) status = { type:'slow', duration:2.5, factor: 1 - Math.min(0.5, atkSlow) }; // 물대포
     const ember = this._skillVal('ember', 0); // 잉걸불: 2초 화상
     const onHit = ember ? (en => en.applyStatus('burn', 2, dmg * ember)) : null;
     const splash = this._gmaxTimer > 0 ? 80 : (this._burstTimer > 0 && this._skillVal('burstSplash', 0)) ? 60 : (this._awaken && this.evolved === 'flareon') ? 45 : 0; // 거다이맥스·부스터 각성

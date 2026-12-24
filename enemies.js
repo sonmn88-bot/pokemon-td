@@ -515,6 +515,7 @@ class Enemy {
     // v28 (설계서 §2): 방어력 - 타격당 고정 차감, 최소 15%는 들어감. 스플래시·화상·독·연쇄 부가타는
     // 방어 50%만 적용 (저데미지 부가타가 0이 되는 것 방지). 막혔으면 데미지 숫자를 회색으로 → 합성 필요 신호.
     if (this._vulnTimer > 0) dmg *= (this._vulnMul || 1);
+    if (this.slowed > 0 && this.engine && this.engine._slowAmp) dmg *= 1 + this.engine._slowAmp; // 샤미드: 감속된 적 받는 피해 +
     if (this._currentTimer > 0 && this._currentLeft > 0 && this.engine?._dmgSrc?.def?.type === 'water' && this.engine._dmgSrc._gachaId) { // 해류: 물 타워에 맞으면 0.2초 묶임 (적마다 최대 1초)
       this.stunned = Math.max(this.stunned || 0, 0.2); this._currentLeft -= 0.2;
     }

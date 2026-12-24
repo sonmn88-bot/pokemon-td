@@ -220,7 +220,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
       for (const g of ['normal', 'rare', 'epic']) {
         const pool = inv.filter(m => m.def.grade === g);
         const rn = e._mergeNeed || 3;
-        if (pool.length >= rn && (emptyIdx() < 0 || g !== 'normal' || pool.length >= 6)) { app._consumeMaterials(pool.slice(0, rn)); app._addToStorage([rollRandomMerge(g, app._mergeState || {})]); done = true; break; }
+        if (pool.length >= rn && (emptyIdx() < 0 || g !== 'normal' || pool.length >= 6)) { app._consumeMaterials(pool.slice(0, rn)); const ms = app._mergeState || (app._mergeState = { history: [] }); ms.jumpChance = e._mergeJumpChance || 0; ms.pityWeight = e._pityWeight || 1.5; /* 게임 합성 창과 같게: 토게피 대박·직감이 봇에서도 적용 (예전엔 빠져 있었음) */ app._addToStorage([rollRandomMerge(g, ms)]); done = true; break; }
       }
       if (!done) break;
     }

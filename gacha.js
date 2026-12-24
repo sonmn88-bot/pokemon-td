@@ -584,6 +584,7 @@ function rollRandomMerge(grade, state = {}) {
   if (state.jumpChance && (grade === 'normal' || grade === 'rare') && GachaRng.rand() < state.jumpChance) {
     target = NEXT_GRADE[target] || target;
     state.jumped = true;
+    const E = window.app && app.engine; if (E && E._jackpot && E.addGold) { const g = Math.round(120 + (E.pw || E.currentWave || 0) * 25); E.addGold(g); app.showWaveAnnounce && app.showWaveAnnounce(`대박! +${g}골드`, '#ffc24b'); } // 토게피 '대박': 터지면 골드도
   }
   const pool = GRADE_POOLS[target] || [];
   const hist = state.history || (state.history = []);
