@@ -2826,3 +2826,97 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
 #vs-panel .vd-bar i { display:block; height:100%; background:linear-gradient(90deg, #3d7bff, #6aa8ff); transition:width .4s; border-right:2px solid #fff; }
 #vs-panel .vd-sub { display:flex; justify-content:space-between; gap:8px; width:min(300px, 40vw); padding:0 4px; font:700 10px var(--font-ui); color:#dfe6f3; text-shadow:0 1px 2px #000; }
 #vs-panel .vd-sub .opp { color:#ffd2a8; } #vs-panel .vd-sub .me { color:#cfe2ff; }
+
+/* ===== B 시안: 3:3 배틀을 첫 화면 분위기로 (하늘·풀밭 + 남색 테두리 + 크림색 판 + 금색 버튼) =====
+   어두운 남색 판을 버리고, 고르기 화면은 글자·칸을 줄여 "팀 3칸 + 포켓몬 고르기 + 시작" 셋만 눈에 띄게. */
+#pb-root { --ink:#1d3f63; --paper:rgba(255,250,238,.94); --paper2:#f4ead0; --ink-mid:#4a6a8a; color:var(--ink);
+  background:linear-gradient(180deg, rgba(255,255,255,0) 30%, rgba(30,70,40,.18) 100%), url(assets/title/bg-land.webp) 50% 70%/cover no-repeat, #bfe2f6; }
+#pb-root .pb-x, #pb-root .pb-count, #pb-root .pb-opp, #pb-root .pb-trainers button, #pb-root .pb-detail, #pb-root .pb-face, #pb-root .pb-filter button,
+#pb-root .pb-por, #pb-root .pb-btn:not(.primary):not(.ghost), #pb-root .pb-lv, #pb-root .pb-join input {
+  background:var(--paper); border:2.5px solid var(--ink) !important; box-shadow:0 3px 0 var(--ink); color:var(--ink); }
+#pb-root .pb-btn.primary { background:linear-gradient(180deg,#fff3b0 0%,#ffd34d 45%,#ffab2e 100%); color:var(--ink) !important; border:3px solid var(--ink) !important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.6), 0 4px 0 var(--ink), 0 8px 14px rgba(20,50,40,.3); font-family:'LilitaOne', var(--font-ui); letter-spacing:.02em; }
+#pb-root .pb-btn.primary:disabled { opacity:1; filter:saturate(.35) brightness(1.05); }
+#pb-root .pb-btn.ghost { color:var(--ink) !important; background:rgba(255,250,238,.6); }
+#pb-root .pb-h1, #pb-root .pb-top b { color:var(--ink); font-family:'LilitaOne', var(--font-ui); }
+#pb-root .pb-sub, #pb-root .pb-msg { color:var(--ink-mid); }
+#pb-root .pb-menu { background:rgba(255,250,238,.9); border:3px solid var(--ink); box-shadow:0 5px 0 var(--ink), 0 14px 30px rgba(20,50,40,.3); border-radius:22px; padding:16px 18px 10px; }
+/* 고르기 */
+#pb-root .pb-top b { font-size:18px; text-shadow:0 2px 0 rgba(255,255,255,.7); }
+#pb-root .pb-count { color:var(--ink); background:linear-gradient(180deg,#fff3b0,#ffd34d); }
+#pb-root .pb-opp { background:rgba(255,236,236,.92); } #pb-root .pb-oppvs { color:#d62f3a; } #pb-root .pb-q { color:var(--ink); background:rgba(29,63,99,.08); }
+#pb-root .pb-opp small { display:none; }
+#pb-root .pb-por { border-radius:16px; }
+#pb-root .pb-por:not(.empty) { background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 38%, #fffaf0), #fffaf0 75%); }
+#pb-root .pb-por.empty { background:rgba(255,250,238,.55); border-style:dashed !important; box-shadow:none; }
+#pb-root .pb-porimg { filter:drop-shadow(0 6px 6px rgba(20,50,40,.3)); }
+#pb-root .pb-porlbl { color:#c27a00; } #pb-root .pb-por b { color:var(--ink); text-shadow:0 1px 0 #fff; } #pb-root .pb-porph { color:var(--ink-mid); }
+#pb-root .pb-trainers button { border-radius:14px; }
+#pb-root .pb-trainers button.on { background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 30%, #fffaf0), #fffaf0); box-shadow:0 3px 0 var(--ink), 0 0 0 3px color-mix(in srgb, var(--tc) 55%, transparent); }
+#pb-root .pb-detail { background:var(--paper); border-radius:16px; }
+#pb-root .pb-dname b { color:var(--ink); } #pb-root .pb-shape, #pb-root .pb-mvs small { display:none; }
+#pb-root .pb-type { background:color-mix(in srgb, var(--tc) 22%, white); color:color-mix(in srgb, var(--tc) 55%, #1d3f63); }
+#pb-root .pb-mvs span { background:color-mix(in srgb, var(--tc) 16%, white); border:1.5px solid color-mix(in srgb, var(--tc) 60%, #1d3f63); color:var(--ink); font-weight:700; }
+#pb-root .pb-dimg { filter:drop-shadow(0 6px 6px rgba(20,50,40,.3)); }
+#pb-root .pb-syn i { background:rgba(61,180,110,.16); color:#1f7a4a; border:1.5px solid rgba(31,122,74,.5); }
+#pb-root .pb-filter button { box-shadow:0 2px 0 var(--ink); color:var(--ink); }
+#pb-root .pb-filter button.on { background:linear-gradient(180deg, color-mix(in srgb, var(--tc, #ffd34d) 40%, #fffaf0), #fffaf0); }
+#pb-root .pb-grid { background:rgba(255,250,238,.35); border-radius:18px; }
+#pb-root .pb-face { border-radius:14px; box-shadow:0 2px 0 var(--ink); border-width:2px !important; background:linear-gradient(180deg,#fffaf0 62%, color-mix(in srgb, var(--tc) 28%, #fffaf0)); }
+#pb-root .pb-face span { color:var(--ink); }
+#pb-root .pb-face.in { background:linear-gradient(180deg,#fff6c8,#ffd34d); } #pb-root .pb-face.in span { color:var(--ink); }
+#pb-root .pb-face.focus { box-shadow:0 2px 0 var(--ink), 0 0 0 3px #fff; }
+#pb-root .pb-face i { background:var(--ink); color:#ffd34d; }
+#pb-root .pb-bottom { background:transparent; border-top:none; }
+#pb-root .pb-lv button { color:var(--ink-mid); } #pb-root .pb-lv button.on { background:var(--ink); color:#fff; border-radius:10px; }
+#pb-root .pb-wait { color:var(--ink); font-weight:700; }
+/* 전투: 하늘·풀밭 위에 크림색 카드 */
+#pb-root .pb-arena.fallback { background:url(assets/title/bg-land.webp) 50% 60%/cover; }
+#pb-root .pb-hudtop { background:linear-gradient(180deg, rgba(255,255,255,.55), transparent); }
+#pb-root .pb-tr { color:var(--ink); }
+#pb-root .pb-clock { background:var(--paper); color:var(--ink); border:2.5px solid var(--ink); box-shadow:0 3px 0 var(--ink); font-family:'LilitaOne', var(--font-ui); font-size:19px; }
+#pb-root .pb-clock.low { color:#d62f3a; }
+#pb-root .pb-ff { background:var(--paper); color:#b3263a !important; border:2px solid #b3263a; box-shadow:0 2px 0 #b3263a; }
+#pb-root .pb-fc { background:var(--paper); border:2px solid var(--ink); box-shadow:0 2px 0 var(--ink); backdrop-filter:none; -webkit-backdrop-filter:none; }
+#pb-root .pb-fc .pb-fcn b, #pb-root .pb-mcn b { color:var(--ink); }
+#pb-root .pb-hpb, #pb-root .pb-gb { background:rgba(29,63,99,.14); }
+#pb-root .pb-hpb b { background:#2fbf71; }
+#pb-root .pb-stc { color:#c25a00; } #pb-root .pb-stc.freeze { color:#1e7fc0; } #pb-root .pb-stc.poison { color:#8a3fd0; } #pb-root .pb-stc.shock { color:#a88400; }
+#pb-root .pb-mycards { background:none; }
+#pb-root .pb-mc { background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 26%, #fffaf0), #fffaf0 70%); border:2.5px solid var(--ink); box-shadow:0 3px 0 var(--ink); }
+#pb-root .pb-mcn small, #pb-root .pb-mchp, #pb-root .pb-mc kbd { color:var(--ink-mid); }
+#pb-root .pb-mc.half { box-shadow:0 3px 0 var(--ink), 0 0 0 2px #ffab2e; }
+#pb-root .pb-mc.full { box-shadow:0 3px 0 var(--ink), 0 0 0 3px #ffd34d; animation:pbReadyDay 1.2s ease-in-out infinite; }
+@keyframes pbReadyDay { 50% { box-shadow:0 3px 0 var(--ink), 0 0 0 6px rgba(255,211,77,.55); } }
+#pb-root .pb-mc.sel { box-shadow:0 3px 0 var(--ink), 0 0 0 3px #fff !important; }
+#pb-root .pb-mc .pb-gb s { background:rgba(29,63,99,.6); }
+#pb-root .pb-itembtn { background:var(--paper); border:2.5px solid var(--ink); box-shadow:0 3px 0 var(--ink); color:var(--ink); } #pb-root .pb-itembtn b { color:#1f9a5a; }
+#pb-root .pb-tray { background:rgba(255,250,238,.96); border:3px solid var(--ink); box-shadow:0 5px 0 var(--ink), 0 14px 30px rgba(20,50,40,.35); }
+#pb-root .pb-trayh, #pb-root .pb-trayh b { color:var(--ink); }
+#pb-root .pb-mv { background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 30%, #fffaf0), #fffaf0); border:2px solid var(--ink); box-shadow:0 3px 0 var(--ink); color:var(--ink); }
+#pb-root .pb-mv small { color:color-mix(in srgb, var(--tc) 60%, #1d3f63); } #pb-root .pb-mv em { color:var(--ink-mid); }
+#pb-root .pb-mvi i { background:var(--ink); }
+#pb-root .pb-ticker { background:var(--paper); color:var(--ink); border:2px solid var(--ink); }
+#pb-root .pb-pop { text-shadow:0 2px 0 #1d3f63, 0 0 3px #1d3f63, 0 0 6px rgba(29,63,99,.6); }
+#pb-root .pb-intro { background:rgba(255,250,238,.55); }
+#pb-root .pb-ic { background:linear-gradient(90deg, color-mix(in srgb, var(--tc) 40%, #fffaf0), #fffaf0 85%); border:3px solid var(--ink); box-shadow:0 4px 0 var(--ink); }
+#pb-root .pb-ic.foe { background:linear-gradient(270deg, color-mix(in srgb, var(--tc) 40%, #fffaf0), #fffaf0 85%); }
+#pb-root .pb-ic small { color:var(--ink-mid); }
+#pb-root .pb-vs { color:#ffd34d; -webkit-text-stroke:3px #1d3f63; paint-order:stroke fill; text-shadow:0 4px 0 #1d3f63; font-family:'LilitaOne', var(--font-display); }
+#pb-root .pb-tip { background:var(--paper); color:var(--ink); border:2.5px solid var(--ink); box-shadow:0 3px 0 var(--ink); left:50%; right:auto; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); }
+/* 고르기: 칸 줄이기 — 상대 줄·트레이너는 판 없이, 고른 트레이너만 말풍선 */
+#pb-root .pb-opp { background:none; border:none !important; box-shadow:none; padding:0 4px; min-height:0; }
+#pb-root .pb-opp .pb-q { width:22px; height:22px; font-size:12px; }
+#pb-root .pb-trainers { gap:2px; }
+#pb-root .pb-trainers button { background:none; border:2.5px solid transparent !important; box-shadow:none; }
+#pb-root .pb-trainers button b { color:var(--ink); text-shadow:0 1px 0 rgba(255,255,255,.9), 0 0 6px rgba(255,255,255,.8); }
+#pb-root .pb-trainers button.on { background:var(--paper); border-color:var(--ink) !important; box-shadow:0 3px 0 var(--ink); }
+#pb-root .pb-trainers button:not(.on) svg { opacity:.8; }
+#pb-root .pb-grid { background:none; }
+#pb-root .pb-join { align-items:center; } #pb-root .pb-join input, #pb-root .pb-join .pb-btn { margin-top:10px; height:50px; }
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  #pb-root .pb-menu { padding:10px 16px 6px; width:min(420px, calc(100% - 32px)); }
+  #pb-root .pb-hero { display:none; }
+  #pb-root .pb-h1 { font-size:26px; } #pb-root .pb-sub { margin:2px auto 6px; font-size:12.5px; max-width:40ch; }
+  #pb-root .pb-menu .pb-btn { height:44px; margin-top:7px; } #pb-root .pb-join input, #pb-root .pb-join .pb-btn { height:44px; margin-top:7px; }
+}

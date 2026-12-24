@@ -5,13 +5,32 @@
 import * as THREE from 'three';
 
 const TEAM = { me: 0x3b82f6, foe: 0xef4444 };
+// 첫 화면과 같은 낮 풀밭 경기장 (기본). 비교용으로 ?pbnight=1 이면 예전 밤 스타디움
+const DAY = !(typeof location !== 'undefined' && /[?&]pbnight=1/.test(location.search));
 // 진형 좌표: [전열, 후열 왼쪽, 후열 오른쪽]. 내 팀은 카메라 쪽(z+), 상대는 안쪽(z-)
 const POS = {
   me:  [[0, 0, 3.2], [-3.9, 0, 6.6], [3.9, 0, 6.6]],
   foe: [[0, 0, -3.2], [-3.9, 0, -6.6], [3.9, 0, -6.6]],
 };
 
+function dayFloorTexture() {
+  // 잔디 코트: 결 따라 깎은 줄무늬 + 흰 분필 선 (네온·격자 없음)
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), C = 512;
+  const bg = g.createRadialGradient(C, C, 40, C, C, 520); bg.addColorStop(0, '#9fd277'); bg.addColorStop(0.75, '#86c062'); bg.addColorStop(1, '#78b358');
+  g.fillStyle = bg; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 1024; i += 64) { g.fillStyle = (i / 64) % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(40,90,30,0.05)'; g.fillRect(i, 0, 64, 1024); }
+  for (const [y, col] of [[C + 250, 'rgba(90,150,255,0.16)'], [C - 250, 'rgba(255,110,100,0.14)']]) { const r = g.createRadialGradient(C, y, 10, C, y, 320); r.addColorStop(0, col); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 1024, 1024); }
+  const chalk = (fn, w, a = 0.9) => { g.save(); g.strokeStyle = `rgba(255,255,250,${a})`; g.shadowColor = 'rgba(40,80,30,0.35)'; g.shadowBlur = 3; g.lineWidth = w; g.beginPath(); fn(); g.stroke(); g.restore(); };
+  chalk(() => g.arc(C, C, 470, 0, Math.PI * 2), 8);
+  chalk(() => { g.moveTo(C - 470, C); g.lineTo(C + 470, C); }, 6);
+  chalk(() => g.arc(C, C, 92, 0, Math.PI * 2), 6);
+  chalk(() => g.arc(C, C, 230, 0.15 * Math.PI, 0.85 * Math.PI), 4, 0.6);
+  chalk(() => g.arc(C, C, 230, 1.15 * Math.PI, 1.85 * Math.PI), 4, 0.6);
+  g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(C, C, 26, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#1d3f63'; g.lineWidth = 5; g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 function floorTexture() {
+  if (DAY) return dayFloorTexture();
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), C = 512;
   const bg = g.createRadialGradient(C, C, 60, C, C, 520); bg.addColorStop(0, '#16203f'); bg.addColorStop(0.7, '#0e1530'); bg.addColorStop(1, '#070b1a');
   g.fillStyle = bg; g.fillRect(0, 0, 1024, 1024);
@@ -38,7 +57,7 @@ function radialTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)')
 }
 function padTexture(hex) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), col = '#' + hex.toString(16).padStart(6, '0');
-  const bg = g.createRadialGradient(128, 128, 10, 128, 128, 128); bg.addColorStop(0, '#2a3557'); bg.addColorStop(1, '#141b33'); g.fillStyle = bg; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill();
+  const bg = g.createRadialGradient(128, 128, 10, 128, 128, 128); bg.addColorStop(0, DAY ? '#fbf4de' : '#2a3557'); bg.addColorStop(1, DAY ? '#e2d2a8' : '#141b33'); g.fillStyle = bg; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill();
   g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 12; g.lineWidth = 6; g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.stroke();
   g.lineWidth = 2; g.globalAlpha = 0.6; g.beginPath(); g.arc(128, 128, 78, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 0.35; g.beginPath(); g.arc(128, 128, 40, 0, Math.PI * 2); g.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -48,16 +67,21 @@ export function createArena(host, opts = {}) {
   const R = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
   host.appendChild(R.domElement); R.domElement.className = 'pb-gl';
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x070a16); scene.fog = new THREE.Fog(0x070a16, 26, 60);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(DAY ? 0xbfe2f6 : 0x070a16); if (!DAY) scene.fog = new THREE.Fog(0x070a16, 26, 60);
+  // 낮: 첫 화면 풍경(하늘·성·풀밭)을 배경으로. 화면 비율에 맞춰 잘라 채움
+  let bgTex = null;
+  if (DAY) new THREE.TextureLoader().load('assets/title/bg-land.webp', t => { t.colorSpace = THREE.SRGBColorSpace; bgTex = t; scene.background = t; fitBg(); });
+  function fitBg() { if (!bgTex || !bgTex.image) return; const w = host.clientWidth || 1, h = host.clientHeight || 1, ia = bgTex.image.width / bgTex.image.height, a = w / h;
+    if (a > ia) { bgTex.repeat.set(1, ia / a); bgTex.offset.set(0, (1 - ia / a) * 0.62); } else { bgTex.repeat.set(a / ia, 1); bgTex.offset.set((1 - a / ia) / 2, 0); } }
   const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 
-  // 돔: 위로 갈수록 밝은 남색 그라데이션 (정점 색)
-  { const geo = new THREE.SphereGeometry(70, 32, 16), col = [], p = geo.attributes.position;
+  // 돔: 위로 갈수록 밝은 남색 그라데이션 (정점 색) — 밤만
+  if (!DAY) { const geo = new THREE.SphereGeometry(70, 32, 16), col = [], p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 70, c = new THREE.Color(0x05070f).lerp(new THREE.Color(0x1b2a55), Math.max(0, y) ** 0.7); col.push(c.r, c.g, c.b); }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }))); }
-  // 관중석: 바깥 계단 링 + 점점이 켜진 조명
-  { const stand = new THREE.Mesh(new THREE.CylinderGeometry(34, 28, 7, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x0c1226, roughness: 0.9, side: THREE.BackSide }));
+  // 관중석: 바깥 계단 링 + 점점이 켜진 조명 — 밤만
+  if (!DAY) { const stand = new THREE.Mesh(new THREE.CylinderGeometry(34, 28, 7, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x0c1226, roughness: 0.9, side: THREE.BackSide }));
     stand.position.y = 2.2; scene.add(stand);
     const dotG = new THREE.SphereGeometry(0.09, 6, 4), n = 700, inst = new THREE.InstancedMesh(dotG, new THREE.MeshBasicMaterial({ color: 0xffffff }), n), m = new THREE.Matrix4(), cc = new THREE.Color();
     const pal = [0x9cc4ff, 0xffd27a, 0xff8fa3, 0xffffff, 0x8fffd0];
@@ -68,12 +92,12 @@ export function createArena(host, opts = {}) {
   }
   // 바닥
   const floor = new THREE.Mesh(new THREE.CircleGeometry(19, 96), new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.42, metalness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.0 }));
-  floor.material.emissiveMap = floor.material.map; floor.material.emissiveIntensity = 0.55; floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  const apron = new THREE.Mesh(new THREE.RingGeometry(19, 27, 96), new THREE.MeshStandardMaterial({ color: 0x0b1022, roughness: 0.8 })); apron.rotation.x = -Math.PI / 2; apron.position.y = -0.01; scene.add(apron);
+  floor.material.emissiveMap = floor.material.map; floor.material.emissiveIntensity = DAY ? 0.25 : 0.55; if (DAY) { floor.material.metalness = 0; floor.material.roughness = 0.9; } floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const apron = new THREE.Mesh(new THREE.RingGeometry(19, DAY ? 23 : 27, 96), DAY ? new THREE.MeshStandardMaterial({ color: 0x6fa551, roughness: 1 }) : new THREE.MeshStandardMaterial({ color: 0x0b1022, roughness: 0.8 })); apron.rotation.x = -Math.PI / 2; apron.position.y = -0.01; scene.add(apron);
   // 조명
-  scene.add(new THREE.HemisphereLight(0x9fb8ff, 0x141a30, 0.9));
-  const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(4, 18, 10); scene.add(key);
-  for (const [z, col] of [[6, 0x8fb8ff], [-6, 0xff9a9a]]) { const sp = new THREE.SpotLight(col, 60, 40, 0.55, 0.6, 1.6); sp.position.set(0, 16, z * 1.2); sp.target.position.set(0, 0, z); scene.add(sp, sp.target); }
+  scene.add(DAY ? new THREE.HemisphereLight(0xe4f3ff, 0x6a8a45, 1.15) : new THREE.HemisphereLight(0x9fb8ff, 0x141a30, 0.9));
+  const key = new THREE.DirectionalLight(DAY ? 0xfff1d6 : 0xffffff, DAY ? 1.7 : 1.4); key.position.set(4, 18, 10); scene.add(key);
+  if (!DAY) for (const [z, col] of [[6, 0x8fb8ff], [-6, 0xff9a9a]]) { const sp = new THREE.SpotLight(col, 60, 40, 0.55, 0.6, 1.6); sp.position.set(0, 16, z * 1.2); sp.target.position.set(0, 0, z); scene.add(sp, sp.target); }
 
   // 받침 + 같은 팀 받침을 잇는 길
   const glowTex = radialTex(), shadowTex = radialTex('rgba(0,0,0,0.6)', 'rgba(0,0,0,0)');
@@ -83,7 +107,7 @@ export function createArena(host, opts = {}) {
     POS[side].forEach(([x, , z], i) => {
       const g = new THREE.Group(); g.position.set(x, 0, z);
       const r = i === 0 ? 2.3 : 2.0;
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.04, 0.32, 48), [new THREE.MeshStandardMaterial({ color: 0x1a2340, roughness: 0.6, metalness: 0.3 }), new THREE.MeshStandardMaterial({ map: top, roughness: 0.5, emissive: 0xffffff, emissiveMap: top, emissiveIntensity: 0.5 }), new THREE.MeshStandardMaterial({ color: 0x1a2340 })]);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.04, 0.32, 48), [new THREE.MeshStandardMaterial({ color: DAY ? 0xc9b48a : 0x1a2340, roughness: 0.6, metalness: DAY ? 0 : 0.3 }), new THREE.MeshStandardMaterial({ map: top, roughness: 0.5, emissive: 0xffffff, emissiveMap: top, emissiveIntensity: DAY ? 0.15 : 0.5 }), new THREE.MeshStandardMaterial({ color: DAY ? 0xc9b48a : 0x1a2340 })]);
       body.position.y = 0.16; g.add(body);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, 0.06, 8, 64), new THREE.MeshBasicMaterial({ color: col })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.33; g.add(rim);
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(r * 3.2, r * 3.2), new THREE.MeshBasicMaterial({ map: glowTex, color: col, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -258,7 +282,7 @@ export function createArena(host, opts = {}) {
   // 카메라: 내 팀 뒤 위에서 상대 쪽을 내려다봄. 세로 화면이면 더 멀리
   const YAW = 0.42, camPos0 = new THREE.Vector3(), look0 = new THREE.Vector3();
   function resize() {
-    const w = host.clientWidth || 1, h = host.clientHeight || 1; R.setSize(w, h, false); cam.aspect = w / h;
+    const w = host.clientWidth || 1, h = host.clientHeight || 1; R.setSize(w, h, false); cam.aspect = w / h; fitBg();
     // 세로 화면: 위에서 더 내려다보게(빈 하늘을 줄이고 양옆 후열이 잘리지 않게), 가로 너비 기준으로 거리 맞춤
     const portrait = w / h < 1, a = w / h; cam.fov = portrait ? 50 : 42;
     const dist = portrait ? Math.max(22.5, 15.2 / a) : 19, yaw = YAW; // 옆으로 돌아간 시점 → 진형이 대각선으로 놓임
