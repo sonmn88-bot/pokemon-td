@@ -12,7 +12,7 @@ window.JUICE = {
 
 // v6: 창은 한 번에 하나만 — 새 창을 열기 전에 다른 창·정보창을 닫음 (keep = 지금 여는 창 선택자)
 window.closeOtherPanels = function (keep) {
-  const sel = ['.merge-overlay', '.skilltree-overlay', '.mission-overlay', '#hero-panel', '#tower-panel'];
+  const sel = ['.merge-overlay', '.skilltree-overlay', '.mission-overlay', '#hero-panel', '#tower-panel', '.status-pop'];
   for (const s of sel) if (s !== keep) document.querySelectorAll(s).forEach(n => n.remove());
   if (keep !== '#tower-panel' && window.app && app.engine) app.engine.selectedTower = null;
   if (keep !== '#upgrade-sheet') { const u = document.getElementById('upgrade-sheet'); if (u && u.classList.contains('open')) { u.classList.remove('open'); document.querySelector('.upg-open-btn')?.classList.remove('active'); } }
@@ -22,7 +22,7 @@ window.closeOtherPanels = function (keep) {
 /* v6 3차: 창 빨리 닫기 — 창 바깥 아무 곳·같은 버튼·Esc로 닫힘. 바깥을 누른 한 번은 뒤의 타워·버튼까지 누르지 않음.
    꼭 골라야 하는 창(웨이브 보상 카드·영웅 진화)은 바깥을 누르면 위쪽 작은 버튼으로 접히고, 누르면 다시 열림. */
 (function () {
-  const CLOSABLE = '.merge-overlay:not(.recipe-pick), .skilltree-overlay, .mission-overlay, #hero-panel, #tower-panel, #upgrade-sheet.open, .pull-sheet:not([hidden])';
+  const CLOSABLE = '.merge-overlay:not(.recipe-pick), .skilltree-overlay, .mission-overlay, .status-pop, #hero-panel, #tower-panel, #upgrade-sheet.open, .pull-sheet:not([hidden])';
   const MUST = '.card-overlay:not(.deferred), .skin-picker.evo-pick:not(.deferred)';
   const IGNORE = '.merge-reveal, .skin-picker, .end-overlay, .pause-overlay, .card-overlay, .vs-overlay, .recipe-pick, .pick-chip, #rotate-hint';
   let swallowing = false, swallowTimer = null;

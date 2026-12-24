@@ -636,50 +636,37 @@ Object.assign(App.prototype, {
   },
 
   // v27-18: 종합 전력 요약 (요청E) - 타입별 배율/최고시너지/타워수를 한 화면에
+  // v8 2차: '현황' 작은 창 — 보유 포켓몬·메가·적용 중인 효과를 한곳에 (새 자동 팝업 없음, 위 막대의 전력 버튼으로만 열고 바깥 누르면 닫힘)
   openPowerSummary() {
-    window.closeOtherPanels && closeOtherPanels('.mission-overlay');
-    const existing = document.querySelector('.power-overlay');
+    const existing = document.querySelector('.status-pop');
     if (existing) { existing.remove(); return; }
-    if (!this.engine) return;
-    const overlay = document.createElement('div');
-    overlay.className = 'power-overlay mission-overlay';
-    const title = document.createElement('div');
-    title.className = 'skilltree-title';
-    title.textContent = '종합 전력 요약';
-    overlay.appendChild(title);
-
-    const list = document.createElement('div');
-    list.className = 'mission-list';
-    for (const typeKey in window.TypeUpgrades || {}) {
-      const info = window.TYPES?.[typeKey];
-      const lv = window.TypeUpgradeLevels?.[typeKey] || 0;
-      let mul = 1;
-      let flatTiers = 0;
-      for (let i = 0; i < lv; i++) { const u = window.getTypeUpgradeAt(typeKey, i); mul *= (1 + u.val); flatTiers += (u.flat || 0); }
-      const towerCount = this.engine.towers.filter(t => t.def?.type === typeKey).length;
-      const row = document.createElement('div');
-      row.className = 'mission-item';
-      row.innerHTML = `
-        <div>${info?.emoji || ''} ${info?.name || typeKey} (타워 ${towerCount}개)</div>
-        <div style="color:#ffc24b">레어 기준 +${Math.round((window.TYPE_FLAT_PER_TIER?.rare||5)*flatTiers)} · x${mul.toFixed(2)} (강화 ${lv}단계)</div>
-      `;
-      list.appendChild(row);
-    }
-    const totalRow = document.createElement('div');
-    totalRow.style.cssText = 'margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.15);font-size:12px;color:#ccc;';
-    totalRow.innerHTML = `
-      <div>총 배치 타워: ${this.engine.towers.length}개</div>
-      <div>보유 종류: ${this.missionTracker?.stats?.collectedIds?.size || 0}종</div>
-    `;
-    list.appendChild(totalRow);
-    overlay.appendChild(list);
-
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'shop-close-btn';
-    closeBtn.textContent = '닫기';
-    closeBtn.addEventListener('click', () => overlay.remove());
-    overlay.appendChild(closeBtn);
-    document.getElementById('game-screen').appendChild(overlay);
+    window.closeOtherPanels && closeOtherPanels('.status-pop');
+    const e = this.engine; if (!e) return;
+    const G = window.GRADES || {}, order = window.MERGE_ORDER || [];
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+    // 필드: 같은 종·같은 ★은 하나로 묶고, 높은 등급부터
+    const groups = new Map();
+    for (const t of e.towers) { if (!t.def) continue; const k = t.def.id + '@' + (t.def._stack || 1); const g = groups.get(k) || { def: t.def, n: 0 }; g.n++; groups.set(k, g); }
+    const field = [...groups.values()].sort((x, y) => order.indexOf(y.def.grade) - order.indexOf(x.def.grade) || (y.def._stack || 1) - (x.def._stack || 1));
+    const chip = g => `<span class="sp-pk" style="--gc:${(G[g.def.grade] || {}).color || '#aaa'}" title="${esc(g.def.name)}">${window.PKM ? PKM(g.def, 30) : ''}${(g.def._stack || 1) > 1 ? `<i>★${g.def._stack}</i>` : ''}${g.n > 1 ? `<b>×${g.n}</b>` : ''}</span>`;
+    const store = this._inventory || [];
+    // 메가: 필드의 메가 + 메가로 갈 수 있는 원본(★ / 필요 ★)
+    const megas = e.towers.filter(t => t.def && t.def.mega).map(t => t.def.name);
+    const need = typeof MEGA_NEED_STACK !== 'undefined' ? MEGA_NEED_STACK : 5;
+    const bases = e.towers.filter(t => t.def && !t.def.mega && window.MEGA_OF?.[t.def.id] && !e.towers.some(m => m.def && m.def.megaOf === t.def.id))
+      .map(t => `${esc(t.def.name)} ★${t.def._stack || 1}/${need}`);
+    // 효과: 판 특성 · 카드 · 타입 강화
+    const trait = document.getElementById('hud-trait')?.title || '';
+    const cards = (typeof CARD_DEFS !== 'undefined' && e._cards) ? Object.keys(e._cards).map(id => { const c = CARD_DEFS.find(x => x.id === id); if (!c) return ''; const lv = e._cards[id]; const nm = typeof cardName === 'function' ? cardName(c, lv, e) : c.name; return `<span class="sp-tag">${esc(nm)}${lv > 1 ? ' Lv' + lv : ''}</span>`; }).join('') : '';
+    const ups = Object.keys(window.TypeUpgradeLevels || {}).filter(k => window.TypeUpgradeLevels[k] > 0).map(k => `<span class="sp-tag">${esc(window.TYPES?.[k]?.name || k)} 강화 ${window.TypeUpgradeLevels[k]}</span>`).join('');
+    const pop = document.createElement('div');
+    pop.className = 'status-pop';
+    pop.innerHTML = `<div class="sp-head"><b>현황</b><span>배치 ${e.towers.length} · 보관 ${store.length} · 메가스톤 ${e._megaStones || 0}</span><button class="sp-x" aria-label="닫기">${window.ICON ? ICON('close', 14) : '닫기'}</button></div>
+      <div class="sp-sec"><div class="sp-lbl">배치한 포켓몬</div><div class="sp-row">${field.map(chip).join('') || '<em>아직 없어요</em>'}</div></div>
+      <div class="sp-sec"><div class="sp-lbl">메가</div><div class="sp-txt">${megas.length ? '<b>' + megas.map(esc).join(' · ') + '</b>' : '아직 없어요'}${bases.length ? `<br><small>키우는 중: ${bases.join(' · ')}</small>` : ''}</div></div>
+      <div class="sp-sec"><div class="sp-lbl">적용 중인 효과</div><div class="sp-row tags">${trait ? `<span class="sp-tag trait">${esc(trait.split(' — ')[0])}</span>` : ''}${cards}${ups}${!trait && !cards && !ups ? '<em>아직 없어요</em>' : ''}</div></div>`;
+    pop.querySelector('.sp-x').onclick = () => pop.remove();
+    document.getElementById('game-screen').appendChild(pop);
   },
 
   openSynergyChart() {
