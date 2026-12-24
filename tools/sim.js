@@ -137,6 +137,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
         const nd = tree.nodes.find(x => x.id === id), stt = nd && h.skillNodeState(nd);
         if (!nd || stt === 'have' || stt === 'fork') continue;
         if (stt !== 'can' || !h.unlockSkillNode(id, e)) break;
+        (ST.learnAt = ST.learnAt || {})[id] = e.currentWave; // 3차 측정: 스킬을 찍은 웨이브
       }
       if (e._heroItemPending) app._playHeroTransform();
     }
@@ -227,6 +228,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   };
   const keepD = d => e.towers.some(t => t.def && FEEDABLE(t) && (t.def.mega ? t.def.megaOf === d.id : (t.def.id === d.id && t.def.grade === d.grade))) || (MEGA_OF[d.id] && e.towers.some(t => t.def && (t.def.id === d.id || t.def.megaOf === d.id)));
   const FEEDABLE = t => t.def && (t.def.mega || ['epic', 'legend', 'unique'].includes(t.def.grade)) && ((t.def._stack || 1) < 5);
+  window.__kingDown = false; // 판마다 초기화 (같은 페이지에서 여러 판을 돌려 앞 판 기록이 남던 것)
   { const kd = e.onKingDefeated; e.onKingDefeated = (...a) => { window.__kingDown = true; return kd && kd(...a); }; }
   const DT = 1 / 30; let t = 0, lastBot = 0; const trace = [];
   const t0 = performance.now();
@@ -249,7 +251,7 @@ const RUN_IN_PAGE = async ({ hero, maxWave, STRAT }) => {
   const ds = e._dmgStats || {}, tot = Object.values(ds).reduce((a, r) => a + r.dmg, 0) || 1;
   const top = Object.entries(ds).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, 3).map(([k, r]) => [k, Math.round(r.dmg / tot * 100)]);
   const H0 = e.heroes && e.heroes[0];
-  return { rageCount: e._rageCount || 0, kingRaged: !!e._kingRaged, king: !!window.__kingDown, rageMax: Math.max(0, ...e.enemies.map(x => x._bossRage || 0)), vs: vsOut, skills: H0 ? [...H0.unlockedSkills].join(',') : '', build: H0 ? buildOf(H0.id).name : '', heroLv: H0 ? H0.level : 0, heroSP: H0 ? (H0.skillPoints + [...(H0.unlockedSkills||[])].reduce((a, id) => a + ((SkillTrees[H0.id]?.nodes.find(n => n.id === id)||{}).cost || 0), 0)) : 0, lvAt: ST.lvAt, wave: e.currentWave, over, top, towers: e.towers.length, sec: Math.round(t), ms: Math.round(performance.now() - t0), errs: e._errCount || 0, st: ST, maxStar: Math.max(1, ...e.towers.map(t => (t.def && t.def._stack) || 1)), megaOnField: e.towers.filter(t => t.def && t.def.mega).map(t => t.def.id + '★' + (t.def._stack || 1)), stones: e._megaStones || 0, trace, errLog: (e._errLog || []).slice(0, 3) };
+  return { learnAt: ST.learnAt || {}, rageCount: e._rageCount || 0, kingRaged: !!e._kingRaged, king: !!window.__kingDown, rageMax: Math.max(0, ...e.enemies.map(x => x._bossRage || 0)), vs: vsOut, skills: H0 ? [...H0.unlockedSkills].join(',') : '', build: H0 ? buildOf(H0.id).name : '', heroLv: H0 ? H0.level : 0, heroSP: H0 ? (H0.skillPoints + [...(H0.unlockedSkills||[])].reduce((a, id) => a + ((SkillTrees[H0.id]?.nodes.find(n => n.id === id)||{}).cost || 0), 0)) : 0, lvAt: ST.lvAt, wave: e.currentWave, over, top, towers: e.towers.length, sec: Math.round(t), ms: Math.round(performance.now() - t0), errs: e._errCount || 0, st: ST, maxStar: Math.max(1, ...e.towers.map(t => (t.def && t.def._stack) || 1)), megaOnField: e.towers.filter(t => t.def && t.def.mega).map(t => t.def.id + '★' + (t.def._stack || 1)), stones: e._megaStones || 0, trace, errLog: (e._errLog || []).slice(0, 3) };
 };
 
 // ===== 대전 자동 시험: 두 페이지 + 공용 방(메모리) + 게임 시간 맞춤 =====
