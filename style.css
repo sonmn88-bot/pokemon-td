@@ -3049,3 +3049,8 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
 .pb-adv { font-size:11px; color:#1f7a4a; font-weight:700; }
 .pb-hint-s { display:none; }
 @media (max-height:500px) and (min-aspect-ratio:1/1) { #pb-root .pb-hint-l { display:none; } #pb-root .pb-hint-s { display:inline; } }
+/* 대전 폰 가로: 알림 띠가 위쪽 대결 막대·보상 카드 버튼·다음 웨이브 칸을 가리지 않게, 보상 카드 버튼 아래 왼쪽 빈 곳(왼쪽 버튼 옆 ~ 다음 웨이브 칸 왼쪽)으로 */
+@media (max-height:500px) and (min-aspect-ratio:1/1) {
+  #game-screen.vs-mode #announce-stack { top:calc(var(--hud-h) + 56px) !important; left:calc(env(safe-area-inset-left,0px) + 172px) !important; right:auto; transform:none !important;
+    width:calc(100% - 172px - 170px - 196px - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)) !important; min-width:200px; max-width:300px; }
+}

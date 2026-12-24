@@ -238,6 +238,7 @@
       app._vsRng = _mapRng(room.seed || 1);                                             // 판 특성·강조 몬스터를 시드로 (이전 판 기록과 무관)
       try { app.startGame(); } finally { app._vsRng = null; }
       const e = app.engine;
+      document.getElementById('hud-field')?.setAttribute('title', '필드 몬스터 (대전은 150마리면 패배)');
       if (app.starterHero === 'pikachu' && !(e._togepiGoldMul > 1)) e._togepiGoldMul = 1.1; // 대전 전용: 피카츄도 골드 +10% (봇 27판 피카츄 2/15 승, 쓴 골드가 늘 적어 견제 싸움에서 밀림 · 판마다 엔진 새로 만들어 혼자 하기엔 안 남음)
       e._runSeed = room.seed || 1; window.__wavePlan = {};
       // v3.17 대전 경제: 웨이브가 시계대로 와서 혼자 할 때보다 준비 시간이 짧음 → 시작 골드 600, 처치·클리어 골드 ×1.6,
@@ -461,6 +462,7 @@
       if (window.app) window.app._cardRng = null;
       this._panel && this._panel.remove(); this._panel = null; this._done = false; this._stoneAt = 0; this._endOn = false; this._endT = 0; this._cardAt = 0;
       document.getElementById('game-screen')?.classList.remove('vs-mode');
+      document.getElementById('hud-field')?.setAttribute('title', '필드 몬스터 (200마리가 되면 패배)');
       { const tot = document.getElementById('wave-total'); if (tot && tot.parentElement) tot.parentElement.style.display = ''; } // 혼자 하기로 돌아가면 /24 표시 복구
       const tg = window.HeroDefs && HeroDefs.togepi && HeroDefs.togepi.attack;          // 대전 끝나면 혼자 하기 수치로 되돌림
       if (tg && this._tgDmg !== undefined) { tg.baseDamage = this._tgDmg; this._tgDmg = undefined; }
