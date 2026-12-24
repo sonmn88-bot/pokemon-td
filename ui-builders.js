@@ -623,6 +623,10 @@ Object.assign(App.prototype, {
     if (mission.reward && this.engine) {
       this.engine.addGold(mission.reward);
     }
+    // 대전 폰 가로: 오른쪽 팝업이 다음 웨이브 칸을 가려서, 한 줄 알림 띠로 합침 (급한 알림이 떠 있으면 생략)
+    if (window.Versus && Versus.active && window.matchMedia && matchMedia('(max-height:500px) and (min-aspect-ratio:1/1)').matches) {
+      this.showWaveAnnounce(`미션 완료 · ${mission.name} +${mission.reward}g`, '#7fd38b'); return;
+    }
     // 팝업
     document.querySelectorAll('.mission-popup').forEach(o => o.remove()); // v6 3차: 몰리면 최신 하나만
     const el = document.createElement('div');

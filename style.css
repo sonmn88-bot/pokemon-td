@@ -3049,8 +3049,14 @@ html.ui7 #map-select-screen .diff-btn img { filter:drop-shadow(0 6px 3px rgba(10
 .pb-adv { font-size:11px; color:#1f7a4a; font-weight:700; }
 .pb-hint-s { display:none; }
 @media (max-height:500px) and (min-aspect-ratio:1/1) { #pb-root .pb-hint-l { display:none; } #pb-root .pb-hint-s { display:inline; } }
-/* 대전 폰 가로: 알림 띠가 위쪽 대결 막대·보상 카드 버튼·다음 웨이브 칸을 가리지 않게, 보상 카드 버튼 아래 왼쪽 빈 곳(왼쪽 버튼 옆 ~ 다음 웨이브 칸 왼쪽)으로 */
+/* 대전 폰 가로: 알림은 한 번에 한 줄, 글자 길이만 한 작은 띠로 대결 막대 바로 밑(위쪽 HUD 줄 안)에 — 길·타워 칸·보상 카드 버튼·다음 웨이브 칸을 덮지 않게.
+   그 자리의 결전 안내(vs-head)는 알림이 떠 있는 동안만 숨김. 급하지 않은 알림(미션 완료·시간 초과)은 main.js에서 급한 알림이 없을 때만 같은 띠로 */
 @media (max-height:500px) and (min-aspect-ratio:1/1) {
-  #game-screen.vs-mode #announce-stack { top:calc(var(--hud-h) + 56px) !important; left:calc(env(safe-area-inset-left,0px) + 172px) !important; right:auto; transform:none !important;
-    width:calc(100% - 172px - 170px - 196px - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)) !important; min-width:200px; max-width:300px; }
+  #game-screen.vs-mode #announce-stack { top:calc(env(safe-area-inset-top,0px) + 34px) !important; right:calc(env(safe-area-inset-right,0px) + 170px) !important;
+    left:auto !important; transform:none !important; width:auto !important; min-width:0; max-width:196px; align-items:flex-end; gap:0 !important; }
+  #game-screen.vs-mode #announce-stack .wave-announce.band { width:auto !important; max-width:196px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    font-size:10.5px !important; line-height:1.3 !important; padding:2px 8px !important; border-radius:8px !important; }
+  #game-screen.vs-mode #announce-stack .wave-announce.band:not(:first-child) { display:none; }
+  #game-screen.vs-mode #announce-stack .wave-announce.band br { display:none; }
+  #game-screen.vs-mode:has(#announce-stack .wave-announce) #vs-panel .vs-head { visibility:hidden; }
 }

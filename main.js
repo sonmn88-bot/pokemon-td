@@ -1776,6 +1776,13 @@ class App {
     // v27-16: 배속(3x 등)에서 알림이 실시간 기준 2.2초 동안 안 사라져서 여러 개가 겹쳐 보이던 문제.
     // 활성 알림들을 배열로 관리해서 세로로 살짝 어긋나게 쌓고, 너무 많으면 오래된 것부터 즉시 정리.
     if (!this._activeAnnounces) this._activeAnnounces = [];
+    // 대전 폰 가로: 한 줄 띠 하나만 보임 → 급하지 않은 알림(미션 완료·시간 초과)은 급한 알림이 떠 있으면 건너뛰고, 급한 알림이 오면 비켜 줌
+    const vsLand = !!(window.Versus && Versus.active && window.matchMedia && matchMedia('(max-height:500px) and (min-aspect-ratio:1/1)').matches);
+    const lowPri = vsLand && /^(시간 초과|미션 완료)/.test(String(text).replace(/<[^>]+>/g, ''));
+    if (vsLand) {
+      if (lowPri && this._activeAnnounces.some(a => !a.low)) return;
+      if (!lowPri) this._activeAnnounces = this._activeAnnounces.filter(a => { if (a.low) { a.el.remove(); clearTimeout(a.timer); } return !a.low; });
+    }
     const MAX_STACK = 3;
     while (this._activeAnnounces.length >= MAX_STACK) {
       const old = this._activeAnnounces.shift();
@@ -1803,7 +1810,7 @@ class App {
     let stack = document.getElementById('announce-stack');
     if (!stack) { stack = document.createElement('div'); stack.id = 'announce-stack'; document.getElementById('game-screen').appendChild(stack); }
     stack.prepend(el);
-    const entry = { el, timer: null, text, getName: !!gm };
+    const entry = { el, timer: null, text, getName: !!gm, low: lowPri };
     this._activeAnnounces.push(entry);
     this._repositionAnnounces();
     entry.timer = setTimeout(() => {
