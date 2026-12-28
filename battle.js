@@ -770,6 +770,7 @@
     _forfeit() { if (!this.st || this.st.winner) return; this.st.winner = foeOf(this.me); this.st.why = '기권했어요'; if (!this.cpu) this.net.update(this.code, { [`${this.me}.left`]: true, state: 'ended', winner: this.st.winner, why: '상대가 기권했어요' }).catch(() => {}); },
     _result() {
       this._resultShown = true; this._closeTray(); const w = this.st.winner, win = w === this.me, draw = w === 'draw', M = this.st.side[this.me];
+      try { const B = window.GameAudio && GameAudio.bgm; if (B && (draw || !B.sting(win ? 'win' : 'lose'))) B.stop(); } catch (_) {} // 12-29 승리·패배 짧은 곡
       sfx(win ? 'record' : draw ? 'wave_clear' : 'gameover');
       const left = M.units.filter(u => u.hp > 0).length, ov = document.createElement('div'); ov.className = 'pb-result';
       ov.innerHTML = `<div class="pb-rbox" style="--tc:${TRAINERS[M.trainer].color}">${emblem(M.trainer, 72)}<div class="pb-h1 ${win ? 'win' : draw ? '' : 'lose'}">${win ? '승리' : draw ? '무승부' : '패배'}</div>

@@ -15,7 +15,11 @@
   const MAX_VOICES = 10;
   const BGM_FILES = { field: 'bgm_field.mp3', field2: 'bgm_field2.mp3', boss: 'bgm_boss.mp3', battle1: 'bgm_battle1.mp3', battle2: 'bgm_battle2.mp3', battle3: 'bgm_battle3.mp3', title: 'bgm_field.mp3' }; // title: 첫 화면(예전 숲 곡 재사용)
   // v7 새 곡(ACE-Step, assets/audio/v7): 숲 맵 전투곡·보스곡. ?bgm7=0 이면 예전 곡
-  if (!/[?&]bgm7=0/.test(location.search)) { BGM_FILES.field = 'v7/battle_forest.mp3'; BGM_FILES.boss = 'v7/boss.mp3'; }
+  const V7 = !/[?&]bgm7=0/.test(location.search);
+  if (V7) { BGM_FILES.field = 'v7/battle_forest.mp3'; BGM_FILES.boss = 'v7/boss.mp3';
+    // 12-29 2차 7곡: 첫 화면·동굴·도시·왕·대전·대전 결전 (승리·패배는 아래 STING, 한 번만 울림)
+    Object.assign(BGM_FILES, { title: 'v7/title.mp3', cave: 'v7/battle_cave.mp3', city: 'v7/battle_city.mp3', king: 'v7/king.mp3', versus: 'v7/versus.mp3', versus_final: 'v7/versus_final.mp3' }); }
+  const STING_FILES = V7 ? { win: 'v7/win.mp3', lose: 'v7/lose.mp3' } : {};
   const BGM_GAIN = { battle1: 0.5, battle2: 0.5, battle3: 0.5 }; // 곡마다 크기 보정 (기본 BGM_VOL 대비)
   const BGM_VOL = 0.32;
 
@@ -91,13 +95,29 @@
     _pick(mapId) {
       if (mapId === 'title') return 'title';
       if (mapId === 'battle') return 'battle' + (1 + Math.floor(Math.random() * 3)); // 포켓몬 배틀: 3곡 중 무작위
+      if (V7 && window.Versus && Versus.active) return Versus._endOn ? 'versus_final' : 'versus'; // 대전: 성장 12분 → 결전 (맵·보스 곡 대신)
+      if (mapId === 'king') return V7 ? 'king' : 'boss';
       if (mapId === 'boss' || mapId === 'infinite') return 'boss';
       const w = window.app?.engine?.pw || 0; // v6 환산 웨이브
       if (w >= 90) return 'boss';
+      if (V7 && (mapId === 'cave' || mapId === 'city')) return mapId; // 동굴·도시 지역 전용 곡
       return (mapId === 'cave' || mapId === 'city') ? 'field2' : 'field';
     },
     start(mapId) { const k = this._pick(mapId || 'forest'); this._want = k; if (ctx && ctx.state === 'running') this._play(k); },
-    stop() { this._want = null; this._fadeOut(); this._cur = null; },
+    stop() { this._want = null; this._fadeOut(); this._cur = null; this._stopSting(); },
+    // 판이 끝날 때 짧은 곡 한 번(반복 없음). 배경음이 꺼져 있거나 예전 곡 모드면 false → 부르는 쪽이 예전 효과음을 씀
+    sting(name) {
+      this._want = null; this._fadeOut(); this._cur = null; this._stopSting(); const token = ++this._token;
+      if (!STING_FILES[name] || !settings.bgm || !ensureCtx()) return false;
+      loadBuf(STING_FILES[name]).then(buf => {
+        if (token !== this._token || !settings.bgm) return;
+        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = false;
+        const g = ctx.createGain(); g.gain.value = BGM_VOL * 1.4; src.connect(g); g.connect(bgmBus); src.start();
+        this._sting = src; src.onended = () => { if (this._sting === src) this._sting = null; };
+      }).catch(() => {});
+      return true;
+    },
+    _stopSting() { const s = this._sting; this._sting = null; if (s) try { s.stop(); s.disconnect(); } catch (_) {} },
     _fadeOut() {
       if (!this._src) return;
       const s = this._src, g = this._gain, t = ctx.currentTime;
@@ -108,7 +128,7 @@
     async _play(k) {
       if (!settings.bgm || !ensureCtx()) return;
       if (this._cur === k && this._src) return;
-      this._cur = k; const token = ++this._token;
+      this._cur = k; const token = ++this._token; this._stopSting();
       let buf;
       try { buf = await loadBuf(BGM_FILES[k]); } catch (_) { return; }
       if (token !== this._token || this._want !== k) return; // 로딩 중 다른 곡 요청됨

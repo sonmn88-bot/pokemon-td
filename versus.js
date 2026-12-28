@@ -320,6 +320,7 @@
       const app = window.app, e = app.engine;
       if (!this._endOn) {
         this._endOn = true; this._endNext = 0; this._endCard = ENDLESS_CARD;
+        try { window.GameAudio && GameAudio.bgm.start('versus_final'); } catch (_) {} // 12-29 결전 곡
         app.showWaveAnnounce('결전 시작! 몬스터가 끊임없이 강해져요 · 골드도 같이 늘어요', '#ff5c7a');
         try { navigator.vibrate && navigator.vibrate([80, 40, 160]); } catch (_) {}
       }
@@ -447,6 +448,7 @@
       if (this._resultShown) return;
       this.ended = true; this._resultShown = true;
       const app = window.app, e = app.engine;
+      try { const B = window.GameAudio && GameAudio.bgm; if (B && (res === 'draw' || !B.sting(res))) B.stop(); } catch (_) {} // 12-29 승리·패배 짧은 곡 (무승부는 조용히)
       e && e.stop();
       const T = { win: ['승리!', '#ffd34d', '상대 필드가 먼저 가득 찼어요'], lose: ['패배', '#ff5c7a', '상대가 더 잘 버텼어요'], draw: ['무승부', '#9ecbff', '완전히 같은 기록이에요'] }[res];
       const ov = document.createElement('div'); ov.className = 'vs-overlay';

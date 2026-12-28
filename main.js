@@ -1017,7 +1017,7 @@ class App {
     this.engine.onBossAppear = (boss) => {
       const ts = this.engine._cardMods && this.engine._cardMods.timestop; // v3.5 카드 '시간 정지'
       if (ts) { for (const en of this.engine.enemies) { en.stunned = ts; en._stunImmune = 0; } this.showWaveAnnounce(`시간 정지 ${ts}초!`, '#ffc24b'); }
-      this.SFX.play('boss'); this.BGM.start('boss'); // v4 보스전 음악
+      this.SFX.play('boss'); this.BGM.start(boss._isKing ? 'king' : 'boss'); // v4 보스전 음악 · 12-29 왕은 전용 곡
       // v27-16: 보스 약점 타입 힌트 (요청1 - 타입상성 이제 실제 작동하니 시각화)
       let weakHint = '';
       if (window.TYPE_CYCLE && boss.typeTag) {
@@ -1832,7 +1832,7 @@ class App {
 
   showEndScreen(victory, stars, best) {
     this.engine.stop();
-    this.BGM.stop(); this.SFX.play(victory ? 'king_victory' : 'gameover');
+    if (!this.BGM.sting || !this.BGM.sting(victory ? 'win' : 'lose')) { this.BGM.stop(); this.SFX.play(victory ? 'king_victory' : 'gameover'); } // 12-29 승리·패배 짧은 곡
     try { // v3.6 판 요약 기록 (밸런스 조정용)
       const e = this.engine, ds = e._dmgStats || {};
       const top = Object.entries(ds).filter(([k]) => k !== 'other').sort((a, b) => b[1].dmg - a[1].dmg).slice(0, 3).map(([k, r]) => `${k}:${Math.round(r.dmg)}`);
