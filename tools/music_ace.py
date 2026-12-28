@@ -19,6 +19,29 @@ TRACKS = {
     "boss": dict(old="bgm_boss.mp3", tags=(
         "instrumental, epic orchestral, intense, tense, minor key, 140 bpm, powerful drums, timpani, taiko, "
         "driving staccato strings, brass stabs, energetic from the first bar, video game boss battle music")),
+    # 2차(docs/overhaul/MUSIC_BRIEF_R2.md). 'choir pad'는 사람 목소리 금지 규칙과 부딪혀 'warm string pad'로 바꿈.
+    "title": dict(dur=(60, 75), bpm=(96, 104), mode="major", tags=(
+        "instrumental, orchestral, warm strings, flute melody, acoustic guitar, light percussion, hopeful, adventurous, "
+        "wide open field, major key, 100 bpm, video game title screen music")),
+    "battle_cave": dict(dur=(60, 90), bpm=(116, 122), mode="minor", tags=(
+        "instrumental, orchestral, celesta, glockenspiel, low staccato strings, warm string pad, mysterious, starry, "
+        "slightly tense, dorian mode, 120 bpm, steady drums, video game battle music")),
+    "battle_city": dict(dur=(60, 90), bpm=(128, 134), mode="minor", tags=(
+        "instrumental, orchestral, bold brass riffs, driving strings, heavy percussion, light electric guitar, fiery, "
+        "determined, minor key, 130 bpm, video game battle music")),
+    "king": dict(dur=(70, 90), bpm=(140, 150), mode="minor", tags=(
+        "instrumental, epic orchestral, massive brass, warm string pad, timpani rolls, taiko, fast staccato strings, grand, "
+        "final battle, minor key, 145 bpm, energetic from the first bar, video game final boss music")),
+    "versus": dict(dur=(60, 90), bpm=(124, 128), mode="minor", tags=(
+        "instrumental, hybrid orchestral, synth bass, pulsing strings, steady kick drum, competitive, focused, minor key, "
+        "126 bpm, video game versus mode music")),
+    "versus_final": dict(dur=(60, 75), bpm=(150, 160), mode="minor", tags=(
+        "instrumental, hybrid orchestral, rising strings, fast drums, brass hits, synth arpeggio, intense, climax, "
+        "relentless, minor key, 155 bpm, video game final round music")),
+    "win": dict(jingle=True, mode="major", tags=(
+        "instrumental, orchestral fanfare, brass, bright strings, cymbal swell, triumphant, major key, short victory jingle")),
+    "lose": dict(jingle=True, mode="minor", tags=(
+        "instrumental, soft strings, solo piano, descending melody, gentle, sad, minor key, short defeat jingle")),
 }
 
 
@@ -131,7 +154,8 @@ def find_loop(y, track):
     for i in peaks:
         a = onset[i - pre:i + post]
         a = a - a.mean()
-        lo, hi = i + int(60 * fps), min(i + int(90 * fps), len(onset) - post)
+        dmin, dmax = TRACKS[track].get("dur", (60, 90))
+        lo, hi = i + int(dmin * fps), min(i + int(dmax * fps), len(onset) - post)
         if hi - lo < 10:
             continue
         seg = onset[lo - pre:hi + post]
@@ -245,6 +269,13 @@ def normalize(y, target=-16.0):
     return mid
 
 
+def normalize_once(y, target=-16.0):
+    """반복하지 않는 짧은 곡: 앞뒤를 이어 붙이지 않고 음량만 맞춤."""
+    gain = target - lufs(y)[0]
+    out = ffmpeg(PIPE + ["-i", "pipe:0", "-af", f"volume={gain}dB,alimiter=limit=0.84:level=false:latency=true"] + PIPE + ["pipe:1"], y.astype(np.float32).tobytes()).stdout
+    return np.frombuffer(out, np.float32).reshape(-1, 2).copy()
+
+
 def save_mp3(y, path, rate):
     ffmpeg(PIPE + ["-i", "pipe:0", "-c:a", "libmp3lame", "-b:a", rate, path], y.astype(np.float32).tobytes())
 
@@ -267,12 +298,13 @@ def master(folder, track, seed):
     if abs(off) > .15:
         loop = normalize(raw, -16.0 + off)
         save_mp3(loop, final, "160k")
-    old = normalize(load(os.path.join(ROOT, "assets", "audio", TRACKS[track]["old"]))[:15 * SR])
-    new = load(final)[:20 * SR]
-    ramp = np.linspace(0, 1, int(.03 * SR))[:, None]
-    old[-len(ramp):] *= ramp[::-1]
-    new[-len(ramp):] *= ramp[::-1]
-    save_mp3(np.concatenate([old, np.zeros((SR // 2, 2), np.float32), new]), os.path.join(OUT, "preview", f"compare_{track}.mp3"), "192k")
+    if "old" in TRACKS[track]:
+        old = normalize(load(os.path.join(ROOT, "assets", "audio", TRACKS[track]["old"]))[:15 * SR])
+        new = load(final)[:20 * SR]
+        ramp = np.linspace(0, 1, int(.03 * SR))[:, None]
+        old[-len(ramp):] *= ramp[::-1]
+        new[-len(ramp):] *= ramp[::-1]
+        save_mp3(np.concatenate([old, np.zeros((SR // 2, 2), np.float32), new]), os.path.join(OUT, "preview", f"compare_{track}.mp3"), "192k")
     i, peak = lufs(load(final))
     seam = float(np.abs(loop[0] - loop[-1]).max())
     typical = float(np.percentile(np.abs(np.diff(loop, axis=0)), 99.9))
